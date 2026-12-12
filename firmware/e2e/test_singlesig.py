@@ -382,6 +382,94 @@ def test_signed_qr_full_screen(dev):
     assert dev.screen == "WALLET"
 
 
+def signed_full_screen(dev, wallet, inputs):
+    """Sign a payment of that many coins and open its QR full screen."""
+    psbt = wallet.create_psbt([wallet.fund(i, 80_000) for i in range(inputs)],
+                              [(stranger_address(), 70_000 * inputs)], fee=5_000)
+    dev.tap("Scan QR")
+    dev.scan_animated(psbt_parts(psbt, fragment_len=200))
+    dev.tap("Check addresses")
+    while dev.screen == "PSBT_OUTPUT":
+        dev.tap("Next address" if "Next address" in dev.texts() else "Continue")
+    dev.slide()
+    dev.tap_icon("MAXIMIZE")
+    return psbt
+
+
+def signed_frame(dev):
+    frame = dev.read_qr()
+    dev.wait(200)
+    return frame
+
+
+def signed_qr_width(dev):
+    """Of the code itself, in the white square across the screen."""
+    row = dev.screenshot().convert("L").crop((0, 40, 240, 280))
+    dark = [x for x in range(240) if min(row.getpixel((x, y)) for y in range(240)) < 128]
+    return dark[-1] - dark[0] + 1
+
+
+def test_signed_qr_sizes(dev):
+    """Full screen, the button above the QR makes the frames finer or coarser
+    for a webcam that can't read what the signer picked: it shows the size on
+    the screen (6 px for this PSBT, as without the button) and goes down the
+    scale to 2 px and round again, each size the whole transaction. A size
+    stays what the button says as the part numbers grow. A PSBT this short is
+    a single 2 px frame."""
+    signed_full_screen(dev, linked_wallet(dev), 3)
+    assert "6 px" in dev.texts(), dev.text()
+    assert signed_qr_width(dev) == 33 * 6
+    first = read_psbt(lambda: signed_frame(dev)).serialize()
+    dev.wait(300 * 100)
+    assert int(dev.read_qr().split("/")[1].split("-")[0]) > 99 and signed_qr_width(dev) == 33 * 6
+    shown = "6 px"
+    for px, modules in [(5, 41), (4, 53), (3, 69), (2, None), (6, 33)]:
+        dev.tap(shown)
+        shown = "%d px" % px
+        assert shown in dev.texts(), dev.text()
+        if modules:
+            assert signed_qr_width(dev) == modules * px, shown
+        assert read_psbt(lambda: signed_frame(dev)).serialize() == first, shown
+    dev.cmd("tap 120 160")
+    dev.tap("Done")
+    assert dev.screen == "WALLET"
+
+
+def test_long_signed_qr_fills_the_screen(dev):
+    """A signed PSBT too long for 6 px frames opens full screen at 3 px: its
+    69-module QR as wide as the screen takes. One tap on: 2 px, a 105-module
+    QR of 690 bytes a frame, as wide again. Back on the Signed screen the
+    card has its own frames whatever the button said."""
+    wallet = linked_wallet(dev)
+    psbt = signed_full_screen(dev, wallet, 20)
+    assert "3 px" in dev.texts(), dev.text()
+    assert signed_qr_width(dev) == 69 * 3
+    first = read_psbt(lambda: signed_frame(dev)).serialize()
+    dev.tap("3 px")
+    assert "2 px" in dev.texts(), dev.text()
+    assert signed_qr_width(dev) == 105 * 2
+    assert read_psbt(lambda: signed_frame(dev)).serialize() == first
+    dev.cmd("tap 120 160")
+    dev.wait(400)
+    assert signed_frame(dev).startswith("UR:CRYPTO-PSBT/") and "-%d/" % -(-(len(first) + 3) // 256) in signed_frame(dev)
+    wallet.combine(psbt, read_psbt(lambda: signed_frame(dev)))
+    assert wallet.signers(psbt) == {Seed(MNEMONIC).fingerprint}
+
+
+def test_signed_qr_size_too_coarse_says_so(dev):
+    """A signed PSBT of 30 coins would take more than 128 frames at 6 px: full
+    screen says so in the QR's place, and the next size shows it again."""
+    wallet = linked_wallet(dev)
+    signed_full_screen(dev, wallet, 30)
+    for shown in ["3 px", "2 px"]:
+        dev.tap(shown)
+    assert "6 px" in dev.texts() and any("Too large for 6 px" in t for t in dev.texts()), dev.text()
+    dev.tap("6 px")
+    assert not any("Too large" in t for t in dev.texts()), dev.text()
+    assert signed_qr_width(dev) == 41 * 5
+    read_psbt(lambda: signed_frame(dev))
+
+
 def test_24_words_by_hand(dev):
     """Enter words starts at 12; "24 words" on the first word switches for a
     24-word backup, and the seed loads like any other."""

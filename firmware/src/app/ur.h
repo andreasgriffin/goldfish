@@ -9,6 +9,7 @@
 
 #define UR_MAX_MESSAGE 16384     // largest CBOR message we accept
 #define UR_MAX_FRAGMENTS 128
+#define UR_MAX_SEND_FRAGMENT 700  // bytes in a part we send (one we read: 256)
 
 enum UrResult {
     UR_NOT_UR = 0,     // not a ur: string
@@ -51,7 +52,8 @@ int ur_decoder_percent(const UrDecoder *d);
 // Encode `data` as crypto-psbt part number `seq` (1-based): parts 1..count are
 // the fragments, later ones fountain-coded mixes of them, as the bc-ur encoder.
 // Writes an upper-case string (QR alphanumeric mode). Returns its length, 0 on
-// error (including more than UR_MAX_FRAGMENTS fragments).
+// error (including more than UR_MAX_FRAGMENTS fragments, or a fragment_len
+// past UR_MAX_SEND_FRAGMENT).
 size_t ur_encode_part(const uint8_t *data, size_t len, size_t fragment_len,
                       uint32_t seq, char *out, size_t cap);
 // The same, with the message's checksum (ur_checksum) worked out once by a

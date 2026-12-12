@@ -293,6 +293,11 @@ static UrResult finish(UrDecoder *d, const uint8_t **payload, size_t *plen) {
     return unwrap(d, payload, plen);
 }
 
+// One part as bytes: the one being read, or the one being written (never both
+// at once: the signer scans, then shows).
+static uint8_t scratch[sizeof(QrPayload::data) / 2];
+static_assert(sizeof(scratch) >= UR_MAX_SEND_FRAGMENT + 32, "a part we send fits");
+
 UrResult ur_decoder_add(UrDecoder *d, const char *text, size_t len, const uint8_t **payload, size_t *plen) {
     if (len < 4 || strncasecmp(text, "ur:", 3) != 0) return UR_NOT_UR;
     const char *p = text + 3, *end = text + len;
@@ -307,12 +312,12 @@ UrResult ur_decoder_add(UrDecoder *d, const char *text, size_t len, const uint8_
 
     // One QR's worth: bytewords take two characters a byte. A multi-part
     // fragment is far smaller.
-    static uint8_t buf[sizeof(QrPayload::data) / 2];
+    uint8_t *buf = scratch;
     size_t n;
     const char *slash2 = (const char *)memchr(p, '/', size_t(end - p));
     if (!slash2) {
         // single-part UR: the whole message
-        if (!bytewords_decode(p, size_t(end - p), buf, sizeof(buf), &n)) return UR_BAD;
+        if (!bytewords_decode(p, size_t(end - p), buf, sizeof(scratch), &n)) return UR_BAD;
         ur_decoder_reset(d);
         memcpy(d->message, buf, n);
         d->message_len = uint32_t(n);
@@ -322,7 +327,7 @@ UrResult ur_decoder_add(UrDecoder *d, const char *text, size_t len, const uint8_
     }
 
     // multi-part: "seq-len/bytewords"
-    if (!bytewords_decode(slash2 + 1, size_t(end - slash2 - 1), buf, sizeof(buf), &n)) return UR_BAD;
+    if (!bytewords_decode(slash2 + 1, size_t(end - slash2 - 1), buf, sizeof(scratch), &n)) return UR_BAD;
     Cbor c = {buf, buf + n};
     uint8_t major; uint64_t arr, seq, seq_len, msg_len, checksum, frag_len;
     if (!cbor_head(&c, &major, &arr) || major != 4 || arr != 5) return UR_BAD;
@@ -381,12 +386,12 @@ size_t ur_encode_part(const uint8_t *data, size_t len, size_t fragment_len, uint
 
 size_t ur_encode_part(const uint8_t *data, size_t len, size_t fragment_len, uint32_t seq, uint32_t checksum,
                       char *out, size_t cap) {
-    if (fragment_len == 0 || fragment_len > 256) return 0;
+    if (fragment_len == 0 || fragment_len > UR_MAX_SEND_FRAGMENT) return 0;
     uint8_t head[9];
     size_t head_len = size_t(cbor_put(head, 2, len) - head);
     size_t msg_len = head_len + len;
     size_t count = (msg_len + fragment_len - 1) / fragment_len;
-    uint8_t part[300];
+    uint8_t *part = scratch;
 
     if (count == 1) {
         memcpy(part, head, head_len);

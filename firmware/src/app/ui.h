@@ -105,6 +105,7 @@ void ui_confirm(bool yes);     // the confirmation over the screen: its own butt
 void ui_next_output();         // "Next" on an output screen
 bool ui_swipe_sign();          // completes the swipe; false if signing failed
 void ui_qr_full_screen();      // tap the signed QR: full screen, or back
+void ui_qr_size();             // the full-screen QR's size button: the next size down the scale
 void ui_scan_zoom();           // Scan QR: tap the picture or its chip, 1x <-> 2x
 bool verify_done();            // the address check has a result
 void ui_multisig_use();        // "Use wallet" on the Multisig wallet screen

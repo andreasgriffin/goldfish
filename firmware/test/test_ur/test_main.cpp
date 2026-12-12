@@ -128,6 +128,19 @@ void test_encode_roundtrip() {
     TEST_ASSERT_EQUAL_MEMORY(psbt, p2, plen);
 }
 
+void test_encode_large_part() {
+    // The full-screen QR's 2 px size sends 690 bytes a part: more than we read
+    // ourselves (256), so only its shape is checked here; e2e reads it back.
+    static uint8_t msg[5777];
+    for (size_t i = 0; i < sizeof(msg); i++) msg[i] = uint8_t(i * 31 + 7);
+    static char big[1600];
+    TEST_ASSERT_EQUAL(9, ur_part_count(sizeof(msg), 690));
+    size_t n = ur_encode_part(msg, sizeof(msg), 690, 1, big, sizeof(big));
+    TEST_ASSERT_GREATER_THAN(2 * 690, n);
+    TEST_ASSERT_EQUAL_STRING_LEN("UR:CRYPTO-PSBT/1-9/", big, 19);
+    TEST_ASSERT_EQUAL(0, ur_encode_part(msg, sizeof(msg), UR_MAX_SEND_FRAGMENT + 1, 1, big, sizeof(big)));
+}
+
 void test_encode_fountain() {
     // A camera that joins after the pure fragments, or misses some, completes
     // from the fountain-coded parts that follow them.
@@ -165,6 +178,7 @@ int main() {
     RUN_TEST(test_not_ur);
     RUN_TEST(test_encode_roundtrip);
     RUN_TEST(test_encode_fountain);
+    RUN_TEST(test_encode_large_part);
     RUN_TEST(test_out_of_range_parts_rejected);
     RUN_TEST(test_too_big_message);
     RUN_TEST(test_top_draw_stays_in_range);

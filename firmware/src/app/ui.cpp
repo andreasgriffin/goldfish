@@ -247,8 +247,11 @@ static lv_obj_t *qr_card(lv_obj_t *parent, int y, lv_obj_t **qr_out) {
 // Draws text (NUL-terminated) into a qr_card's canvas, and into `also` if
 // given (the full-screen view of the same frame). Encoded once: choosing the
 // mask is most of a frame's time (153 ms of 212 for a 256-byte part).
+// A module is as large as fits QR_FIT pixels, or `module_px` where a canvas has
+// the room (the full-screen view's size button).
+constexpr int QR_FIT = 204;
 static void qr_set(lv_obj_t *canvas, const char *s, lv_obj_t *also = nullptr,
-                   qrcodegen_Mask mask = qrcodegen_Mask_AUTO) {
+                   qrcodegen_Mask mask = qrcodegen_Mask_AUTO, int module_px = 0) {
     static uint8_t qr[qrcodegen_BUFFER_LEN_MAX], tmp[qrcodegen_BUFFER_LEN_MAX];
     bool ok = qrcodegen_encodeText(s, tmp, qr, qrcodegen_Ecc_LOW, qrcodegen_VERSION_MIN, qrcodegen_VERSION_MAX,
                                    mask, false);
@@ -261,7 +264,9 @@ static void qr_set(lv_obj_t *canvas, const char *s, lv_obj_t *also = nullptr,
         int side = buf->header.w;   // square: QR_PX, or QR_FULL when tapped full screen
         memset(px, 0, stride * side);
         if (ok) {
-            int n = qrcodegen_getSize(qr), scale = side / n, off = (side - n * scale) / 2;
+            int n = qrcodegen_getSize(qr);
+            int scale = module_px && n * module_px <= side ? module_px : (side < QR_FIT ? side : QR_FIT) / n;
+            int off = (side - n * scale) / 2;
             for (int y = 0; y < n * scale; y++)
                 for (int x = 0; x < n * scale; x++)
                     if (qrcodegen_getModule(qr, x / scale, y / scale))
@@ -3792,29 +3797,58 @@ static void build_psbt_sign() {
 static lv_timer_t *anim_timer;
 static lv_obj_t *anim_qr;
 static uint32_t anim_seq;
-static size_t anim_frag;
 #define FRAGMENT_LEN 30   // SeedSigner's size: a 33-module QR, 5 px on the card, 6 px full screen
 // A PSBT past 64 parts of 30 bytes (about 1.9 KB: several inputs with their
 // previous transactions) goes in 256-byte parts instead, the most a part
-// takes: a 69-module QR, 2 px full screen. A webcam held still at the
-// screen reads every one (Sparrow at 480p too), so 5.8 KB comes in about
-// 12 s in Sparrow and 8 s in Dove, against some 50 s at 64 frames of 91
-// bytes (firmware/docs/dense-qr-test.md).
+// we read takes: a 69-module QR, 2 px on the card, 3 px full screen. A webcam
+// held still at the screen reads every one (Sparrow at 480p too), so 5.8 KB
+// comes in about 12 s in Sparrow and 8 s in Dove, against some 50 s at 64
+// frames of 91 bytes (firmware/docs/dense-qr-test.md).
 #define SIGNED_MAX_FRAMES 64
 #define DENSE_FRAGMENT_LEN 256
-static bool anim_dense;
 
 // Tap the QR: it fills the screen's width on black (33 modules at 6 px in a 3-module
 // light border); tap again to go back.
-constexpr int QR_FULL = 204;
+constexpr int QR_FULL = 212;   // drawn within QR_FIT, unless the size button asks for more
 static lv_obj_t *qr_full, *qr_full_canvas;
+
+// Full screen only, in the black above the QR: how fine the frames are, for a
+// webcam that can't read what the Signed screen picked. One scale, shown as
+// the pixels a module gets: the bytes in a part are set so that its QR is the
+// largest version with modules of that many pixels across the screen (33,
+// 41, 53, 69 and 105 modules), so every size fills the width, and stays
+// that version as the part numbers in a frame grow (6 px: 24 bytes, where
+// the card's 30 need a 37-module QR from part 24 on). Full screen
+// opens on 6 px, or on 3 px for a long PSBT (signed_long: the card's
+// 256-byte parts, which have 2 px there); the button goes down the scale
+// from there and round again. A size this PSBT is too long for (more than
+// UR_MAX_FRAGMENTS parts) says so in the QR's place. 6 px parts are sent as
+// ordinary ones, the others as dense ones (anim_tick). The card keeps its own
+// parts whatever the button says, and isn't drawn while this view covers it:
+// a 2 px part's QR would have 1 px there.
+static const struct { uint16_t fragment; uint8_t px; } QR_SIZES[] = {
+    {24, 6}, {62, 5}, {132, 4}, {DENSE_FRAGMENT_LEN, 3}, {690, 2},
+};
+static bool signed_long;   // past SIGNED_MAX_FRAMES ordinary parts
+static uint8_t qr_size;
+static lv_obj_t *qr_size_lbl, *qr_size_msg;
+static void anim_tick(lv_timer_t *);
+
+void ui_qr_size() {
+    qr_size = (qr_size + 1) % (sizeof(QR_SIZES) / sizeof(QR_SIZES[0]));
+    if (qr_size_lbl) lv_label_set_text_fmt(qr_size_lbl, "%d px", QR_SIZES[qr_size].px);
+    anim_seq = 0;
+    anim_tick(nullptr);
+}
 
 static void qr_full_close_cb(lv_event_t *) {
     lv_obj_delete(qr_full);
+    anim_tick(nullptr);   // the card's own first part, before it shows again
 }
 
 static void qr_full_deleted_cb(lv_event_t *) {
-    qr_full = qr_full_canvas = nullptr;
+    qr_full = qr_full_canvas = qr_size_lbl = qr_size_msg = nullptr;
+    anim_seq = 0;   // the card's own parts again, from the first
 }
 
 static void qr_full_open_cb(lv_event_t *) {
@@ -3839,6 +3873,27 @@ static void qr_full_open_cb(lv_event_t *) {
     static lv_draw_buf_t buf;
     qr_full_canvas = qr_canvas(sq, &buf, buf_data, sizeof(buf_data), QR_FULL);
     lv_obj_remove_flag(qr_full_canvas, LV_OBJ_FLAG_CLICKABLE);
+    // in the QR's place, for a size this PSBT is too long for (anim_tick)
+    qr_size_msg = text(sq, "", &inter_17_semi, lv_color_black());
+    lv_obj_set_width(qr_size_msg, W - 48);
+    lv_obj_set_style_text_align(qr_size_msg, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(qr_size_msg);
+    lv_obj_add_flag(qr_size_msg, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *sb = lv_button_create(qr_full);
+    lv_obj_remove_style_all(sb);
+    lv_obj_set_size(sb, 76, 28);
+    lv_obj_set_pos(sb, 8, 6);
+    lv_obj_set_style_radius(sb, 14, 0);
+    lv_obj_set_style_border_color(sb, TEXT_3, 0);
+    lv_obj_set_style_border_width(sb, 1, 0);
+    lv_obj_add_event_cb(sb, [](lv_event_t *) { ui_qr_size(); }, LV_EVENT_CLICKED, nullptr);
+    qr_size_lbl = text(sb, "", &inter_13, lv_color_white());
+    lv_label_set_text_fmt(qr_size_lbl, "%d px", QR_SIZES[qr_size].px);
+    lv_obj_center(qr_size_lbl);
+    // the way back, where the Signed screen has the way in (a tap anywhere does it too)
+    lv_obj_align(text(qr_full, ICON_CLOSE, &inter_17_semi, lv_color_white()), LV_ALIGN_TOP_RIGHT, -14, 11);
+    anim_seq = 0;   // this view's parts, from the first
+    anim_tick(nullptr);
 }
 
 void ui_qr_full_screen() {
@@ -3847,19 +3902,33 @@ void ui_qr_full_screen() {
 }
 
 static void anim_tick(lv_timer_t *) {
-    static char part[600];   // a 256-byte fragment as bytewords, with its header
+    // a part as text: two letters a byte. The camera's preview is idle here.
+    char *part = (char *)preview_buf;
+    static_assert(sizeof(preview_buf) >= 2 * UR_MAX_SEND_FRAGMENT + 128, "a part's text fits");
     anim_seq++;
-    size_t n = ur_encode_part(signed_buf, signed_len, anim_frag, anim_seq, signed_checksum, part, sizeof(part));
+    size_t frag = qr_full ? QR_SIZES[qr_size].fragment : signed_long ? DENSE_FRAGMENT_LEN : FRAGMENT_LEN;
+    bool dense = frag > FRAGMENT_LEN;
+    size_t n = ur_encode_part(signed_buf, signed_len, frag, anim_seq, signed_checksum, part, sizeof(preview_buf));
     // Dense parts with one fixed mask: choosing the best of the 8 is most of
     // a frame's time (153 of 212 ms at 256 bytes, against 19 for one), and
     // mask 0 read as well.
-    if (n) qr_set(anim_qr, part, qr_full_canvas, anim_dense ? qrcodegen_Mask_0 : qrcodegen_Mask_AUTO);
+    if (n) qr_set(qr_full ? qr_full_canvas : anim_qr, part, nullptr,
+                  dense ? qrcodegen_Mask_0 : qrcodegen_Mask_AUTO, qr_full ? QR_SIZES[qr_size].px : 0);
+    // A size that would take more parts than a UR of ours has (UR_MAX_FRAGMENTS):
+    // say so where the QR would be.
+    if (qr_full) {
+        lv_obj_update_flag(qr_full_canvas, LV_OBJ_FLAG_HIDDEN, !n);
+        lv_obj_update_flag(qr_size_msg, LV_OBJ_FLAG_HIDDEN, n);
+        if (!n)
+            lv_label_set_text_fmt(qr_size_msg, "Too large for %d px\nTap %d px for a finer size",
+                                  QR_SIZES[qr_size].px, QR_SIZES[qr_size].px);
+    }
     // Frames last 250 and 350 ms in turn, 300 on average: a wallet that samples
     // at a fixed period (Sparrow: every 200 ms) can't lock in step with them
     // and keep catching the change from one frame to the next. Dense ones 150
     // and 200 ms: shorter, and Sparrow starts missing them.
     if (anim_timer)
-        lv_timer_set_period(anim_timer, anim_dense ? (anim_seq & 1 ? 150 : 200) : (anim_seq & 1 ? 250 : 350));
+        lv_timer_set_period(anim_timer, dense ? (anim_seq & 1 ? 150 : 200) : (anim_seq & 1 ? 250 : 350));
 }
 
 static void signed_done_cb(lv_event_t *) {
@@ -3886,8 +3955,9 @@ static void build_psbt_signed() {
     lv_obj_add_event_cb(qc, qr_full_open_cb, LV_EVENT_CLICKED, nullptr);
     place_bottom(btn_primary(scr, "Done", signed_done_cb));
     show(scr);
-    anim_dense = ur_part_count(signed_len, FRAGMENT_LEN) > SIGNED_MAX_FRAMES;
-    anim_frag = anim_dense ? DENSE_FRAGMENT_LEN : FRAGMENT_LEN;
+    if (word_reader_holds(preview_buf)) word_reader_free();   // anim_tick writes a part's text there
+    signed_long = ur_part_count(signed_len, FRAGMENT_LEN) > SIGNED_MAX_FRAMES;
+    qr_size = signed_long ? 3 : 0;   // full screen opens on 3 px, or 6 px
     signed_checksum = ur_checksum(signed_buf, signed_len);
     anim_seq = 0;
     anim_tick(nullptr);

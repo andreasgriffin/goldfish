@@ -75,11 +75,22 @@ The seed lives in RAM only: Forget seed or unplugging removes it.
    send, so a wallet that missed a frame doesn't wait a whole loop for it.
    A signed PSBT past 64 of those parts (about 1.9 KB, say several inputs with
    their previous transactions) goes in 256-byte parts instead: a 69-module
-   QR, 2 px a module full screen, with one fixed mask and a new frame every 150
-   or 200 ms. A webcam held still close to the screen reads them (Sparrow at
-   480p too): 5.8 KB in about 12 s in Sparrow and 8 s in the companion, which
-   sets the webcam's focus and exposure for the screen
-   (`docs/dense-qr-test.md`).
+   QR, each module 2 px on the Signed screen and 3 px full screen, with one
+   fixed mask and a new frame every 150 or 200 ms. A webcam held still close
+   to the screen reads them (Sparrow at 480p too): at 2 px, 5.8 KB in about
+   12 s in Sparrow and 8 s in the companion, which sets the webcam's focus
+   and exposure for the screen (`docs/dense-qr-test.md`).
+   Full screen, a button above the QR changes how fine the frames are, for a
+   webcam that can't read what the signer picked. It shows the size on the
+   screen, in pixels a module (6 px, or 3 px for those 256-byte parts), and
+   each tap goes down the scale and round again: 6, 5, 4, 3, 2 px (24, 62,
+   132, 256 and 690 bytes a part: a 33-, 41-, 53-, 69- or 105-module QR,
+   each as wide as the screen takes). Coarser frames are easier to read and
+   take more of them; at a size that would take more than 128 parts the
+   screen says "Too large" for it in the QR's place. The 2 px size is new
+   and untried with wallet apps and webcams: a part of 690 bytes is more
+   than Goldfish itself reads (256). An x in the other corner goes back, as
+   a tap anywhere does, to the Signed screen's own frames.
    In Sparrow, set the QR density to Low (in versions up to 2.2, the
    "Decrease Density" button; Sparrow remembers it): Medium and High codes are too dense
    for the camera's 240x180 picture, and their fragments (over 256 bytes)
@@ -592,7 +603,7 @@ before finalizing the transaction. Coins are made up; nothing is broadcast.
 - Single-sig: a new seed from dice rolls, its words typed back in, the wallet
   linked from the xpub QR, a receive address verified, a transaction with
   change reviewed and signed; a 24-word seed typed in; SeedQR Standard and Compact; the QR card check;
-  an animated PSBT joined mid-cycle (fountain parts only) both ways and a base64 frame; the signed QR read in full screen;
+  an animated PSBT joined mid-cycle (fountain parts only) both ways and a base64 frame; the signed QR read in full screen; its size button (from 6 px down to 2 px and round again, each size the whole transaction; a long PSBT opening at 3 px, its 2 px frames of 690 bytes, and the card's own frames after);
   Scan QR's zoom chip, 1x to 2x and back, an address read at 2x, and the next scanner at 1x again;
   another seed's transaction, another wallet's address, and fake change;
   a payment to our own receive address, with it and the change each named with its list and number;
