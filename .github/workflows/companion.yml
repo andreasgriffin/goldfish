@@ -2,7 +2,8 @@ name: Companion
 
 # Its own workflow, so firmware-only PRs don't wait on a Rust and WebKit build.
 # It also runs when the firmware's app code or e2e harness changes, because
-# the companion's round trip drives the simulator.
+# the companion's round trip drives the simulator. The macOS, Windows and
+# .deb builds are in companion-build.yml, which runs only on companion/.
 on:
   push:
     branches: [master]
@@ -72,57 +73,3 @@ jobs:
           name: companion-e2e-failures
           path: firmware/e2e/failure_*.png
           if-no-files-found: ignore
-
-  # The release builds Dove for macOS and Windows too; this keeps their camera
-  # and drive code compiling. Nothing here can try a real camera.
-  # TODO: package and upload these builds too (.dmg, setup .exe), as
-  # build-linux below does, once someone is going to try them.
-  build:
-    name: Companion builds on ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [macos-15, windows-2022]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-        working-directory: companion/src-tauri
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            companion/src-tauri/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('companion/src-tauri/Cargo.lock') }}
-      - name: Unit tests
-        run: cargo test --locked
-      - name: App builds
-        run: cargo build --locked
-
-  # A .deb of this commit, to try a change without building it: it's under
-  # Artifacts on the run's page. For testing, not a release (no attestation).
-  # The runner and tauri-cli version are companion-release.yml's.
-  build-linux:
-    name: Companion builds on ubuntu-22.04
-    runs-on: ubuntu-22.04
-    defaults:
-      run:
-        working-directory: companion/src-tauri
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Tauri on Linux needs WebKitGTK; the camera's V4L2 bindings need libclang.
-      - run: >-
-          sudo apt-get update && sudo apt-get install -y
-          libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
-          librsvg2-dev libclang-dev
-      - name: Package the .deb
-        run: |
-          cargo install tauri-cli --version 2.12.6 --locked
-          cargo tauri build --ci --bundles deb -- --locked
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dove-amd64-deb
-          path: companion/src-tauri/target/release/bundle/deb/*.deb
-          if-no-files-found: error

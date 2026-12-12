@@ -428,8 +428,8 @@ gh attestation verify dove-0.3.0-amd64.deb --repo getAlby/goldfish \
   --signer-workflow getAlby/goldfish/.github/workflows/companion-release.yml --source-ref refs/tags/dove-v0.2.0
 ```
 
-To try a change before a release: `.github/workflows/companion.yml` builds a
-`.deb` (amd64) on every `master` and pull request run and keeps it under
+To try a change before a release: `.github/workflows/companion-build.yml` builds a
+`.deb` (amd64) on every `master` and pull request run that changes `companion/` and keeps it under
 Artifacts on the run's page (`dove-amd64-deb`). It carries no attestation, so
 it is for testing only.
 
