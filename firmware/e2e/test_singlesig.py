@@ -434,27 +434,39 @@ def signed_qr_width(dev):
     return dark[-1] - dark[0] + 1
 
 
+def zoom_lit(dev, name):
+    """The zoom button's icon is white (it does something), not grey (its end)."""
+    w = dev._find("label", "{ZOOM_%s}" % name)
+    return dev.screenshot().convert("L").crop((w.x1, w.y1, w.x2 + 1, w.y2 + 1)).getextrema()[1] > 200
+
+
 def test_signed_qr_sizes(dev):
-    """Full screen, the button above the QR makes the frames finer or coarser
-    for a webcam that can't read what the signer picked: it shows the size on
-    the screen (6 px for this PSBT, as without the button) and goes down the
-    scale to 2 px and round again, each size the whole transaction. A size
-    stays what the button says as the part numbers grow. A PSBT this short is
-    a single 2 px frame."""
+    """Full screen, the zoom buttons above the QR make the frames finer or
+    coarser for a webcam that can't read what the signer picked: no pixel
+    count on the screen, only zoom-out and zoom-in icons. It opens at 6 px
+    (as without the buttons), where zoom in is greyed and does nothing; zoom
+    out goes down the scale to 2 px, where it is greyed in turn, and zoom in
+    comes back up, each size the whole transaction. A size stays as the part
+    numbers grow. A PSBT this short is a single 2 px frame."""
     signed_full_screen(dev, linked_wallet(dev), 3)
-    assert "6 px" in dev.texts(), dev.text()
+    assert not any(" px" in t for t in dev.texts()), dev.text()
     assert signed_qr_width(dev) == 33 * 6
+    assert not zoom_lit(dev, "IN") and zoom_lit(dev, "OUT")
     first = read_psbt(lambda: signed_frame(dev)).serialize()
+    dev.tap_icon("ZOOM_IN")
+    assert signed_qr_width(dev) == 33 * 6
     dev.wait(300 * 100)
     assert int(dev.read_qr().split("/")[1].split("-")[0]) > 99 and signed_qr_width(dev) == 33 * 6
-    shown = "6 px"
-    for px, modules in [(5, 41), (4, 53), (3, 69), (2, None), (6, 33)]:
-        dev.tap(shown)
-        shown = "%d px" % px
-        assert shown in dev.texts(), dev.text()
+    for px, modules in [(5, 41), (4, 53), (3, 69), (2, None)]:
+        dev.tap_icon("ZOOM_OUT")
         if modules:
-            assert signed_qr_width(dev) == modules * px, shown
-        assert read_psbt(lambda: signed_frame(dev)).serialize() == first, shown
+            assert signed_qr_width(dev) == modules * px, px
+        assert read_psbt(lambda: signed_frame(dev)).serialize() == first, px
+    assert zoom_lit(dev, "IN") and not zoom_lit(dev, "OUT")
+    dev.tap_icon("ZOOM_OUT")
+    assert read_psbt(lambda: signed_frame(dev)).serialize() == first
+    dev.tap_icon("ZOOM_IN")
+    assert signed_qr_width(dev) == 69 * 3
     dev.cmd("tap 120 160")
     dev.tap("Done")
     assert dev.screen == "WALLET"
@@ -462,16 +474,14 @@ def test_signed_qr_sizes(dev):
 
 def test_long_signed_qr_fills_the_screen(dev):
     """A signed PSBT too long for 6 px frames opens full screen at 3 px: its
-    69-module QR as wide as the screen takes. One tap on: 2 px, a 105-module
+    69-module QR as wide as the screen takes. Zoom out: 2 px, a 105-module
     QR of 690 bytes a frame, as wide again. Back on the Signed screen the
-    card has its own frames whatever the button said."""
+    card has its own frames whatever the zoom said."""
     wallet = linked_wallet(dev)
     psbt = signed_full_screen(dev, wallet, 20)
-    assert "3 px" in dev.texts(), dev.text()
     assert signed_qr_width(dev) == 69 * 3
     first = read_psbt(lambda: signed_frame(dev)).serialize()
-    dev.tap("3 px")
-    assert "2 px" in dev.texts(), dev.text()
+    dev.tap_icon("ZOOM_OUT")
     assert signed_qr_width(dev) == 105 * 2
     assert read_psbt(lambda: signed_frame(dev)).serialize() == first
     dev.cmd("tap 120 160")
@@ -482,15 +492,16 @@ def test_long_signed_qr_fills_the_screen(dev):
 
 
 def test_signed_qr_size_too_coarse_says_so(dev):
-    """A signed PSBT of 30 coins would take more than 128 frames at 6 px: full
-    screen says so in the QR's place, and the next size shows it again."""
+    """A signed PSBT of 30 coins would take more than 128 frames at 6 px:
+    zoomed in that far, full screen says so in the QR's place, and zooming
+    out shows it again."""
     wallet = linked_wallet(dev)
     signed_full_screen(dev, wallet, 30)
-    for shown in ["3 px", "2 px"]:
-        dev.tap(shown)
-    assert "6 px" in dev.texts() and any("Too large for 6 px" in t for t in dev.texts()), dev.text()
-    dev.tap("6 px")
-    assert not any("Too large" in t for t in dev.texts()), dev.text()
+    for _ in range(3):
+        dev.tap_icon("ZOOM_IN")
+    assert any("Zoom out to see it" in t for t in dev.texts()), dev.text()
+    dev.tap_icon("ZOOM_OUT")
+    assert not any("Zoom out" in t for t in dev.texts()), dev.text()
     assert signed_qr_width(dev) == 41 * 5
     read_psbt(lambda: signed_frame(dev))
 

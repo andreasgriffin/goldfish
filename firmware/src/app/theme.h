@@ -55,6 +55,8 @@ LV_IMAGE_DECLARE(usb_off_13);        // Home: USB is power only, from images/usb
 #define ICON_TAILS        "\xEE\x87\xB2"   // binary: the number side
 #define ICON_MAXIMIZE     "\xEE\x84\x96"   // maximize, icons_17 only: full-screen QR
 #define ICON_ROTATE       "\xEE\x85\x8D"   // rotate-cw, icons_17 only: turn the camera around
+#define ICON_ZOOM_IN      "\xEE\x86\xB6"   // zoom-in, icons_17 only: full-screen QR, larger squares
+#define ICON_ZOOM_OUT     "\xEE\x86\xB7"   // zoom-out, icons_17 only: full-screen QR, smaller squares
 
 namespace th {
 extern const lv_color_t BG, SURFACE, SURFACE_2, BORDER, TEXT, TEXT_2, TEXT_3;

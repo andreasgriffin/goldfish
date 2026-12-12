@@ -248,7 +248,7 @@ static lv_obj_t *qr_card(lv_obj_t *parent, int y, lv_obj_t **qr_out) {
 // given (the full-screen view of the same frame). Encoded once: choosing the
 // mask is most of a frame's time (153 ms of 212 for a 256-byte part).
 // A module is as large as fits QR_FIT pixels, or `module_px` where a canvas has
-// the room (the full-screen view's size button).
+// the room (the full-screen view's zoom buttons).
 constexpr int QR_FIT = 204;
 static void qr_set(lv_obj_t *canvas, const char *s, lv_obj_t *also = nullptr,
                    qrcodegen_Mask mask = qrcodegen_Mask_AUTO, int module_px = 0) {
@@ -3809,7 +3809,7 @@ static uint32_t anim_seq;
 
 // Tap the QR: it fills the screen's width on black (33 modules at 6 px in a 3-module
 // light border); tap again to go back.
-constexpr int QR_FULL = 212;   // drawn within QR_FIT, unless the size button asks for more
+constexpr int QR_FULL = 212;   // drawn within QR_FIT, unless the zoom buttons ask for more
 static lv_obj_t *qr_full, *qr_full_canvas;
 
 // Full screen only, in the black above the QR: how fine the frames are, for a
@@ -3820,25 +3820,47 @@ static lv_obj_t *qr_full, *qr_full_canvas;
 // that version as the part numbers in a frame grow (6 px: 24 bytes, where
 // the card's 30 need a 37-module QR from part 24 on). Full screen
 // opens on 6 px, or on 3 px for a long PSBT (signed_long: the card's
-// 256-byte parts, which have 2 px there); the button goes down the scale
-// from there and round again. A size this PSBT is too long for (more than
-// UR_MAX_FRAGMENTS parts) says so in the QR's place. 6 px parts are sent as
+// 256-byte parts, which have 2 px there); zoom out goes down the scale, zoom
+// in up it, each greyed at its end. Icons, not the pixel count: a number of
+// pixels means nothing to someone holding the signer to a webcam. A size this
+// PSBT is too long for (more than UR_MAX_FRAGMENTS parts) says so in the QR's
+// place. 6 px parts are sent as
 // ordinary ones, the others as dense ones (anim_tick). The card keeps its own
-// parts whatever the button says, and isn't drawn while this view covers it:
+// parts whatever the zoom says, and isn't drawn while this view covers it:
 // a 2 px part's QR would have 1 px there.
 static const struct { uint16_t fragment; uint8_t px; } QR_SIZES[] = {
     {24, 6}, {62, 5}, {132, 4}, {DENSE_FRAGMENT_LEN, 3}, {690, 2},
 };
 static bool signed_long;   // past SIGNED_MAX_FRAMES ordinary parts
 static uint8_t qr_size;
-static lv_obj_t *qr_size_lbl, *qr_size_msg;
+static const uint8_t QR_SIZE_LAST = sizeof(QR_SIZES) / sizeof(QR_SIZES[0]) - 1;
+static lv_obj_t *qr_zoom_in_lbl, *qr_zoom_out_lbl, *qr_size_msg;
 static void anim_tick(lv_timer_t *);
 
-void ui_qr_size() {
-    qr_size = (qr_size + 1) % (sizeof(QR_SIZES) / sizeof(QR_SIZES[0]));
-    if (qr_size_lbl) lv_label_set_text_fmt(qr_size_lbl, "%d px", QR_SIZES[qr_size].px);
+static void qr_zoom_shade() {
+    if (qr_zoom_in_lbl) lv_obj_set_style_text_color(qr_zoom_in_lbl, qr_size ? lv_color_white() : TEXT_3, 0);
+    if (qr_zoom_out_lbl) lv_obj_set_style_text_color(qr_zoom_out_lbl, qr_size < QR_SIZE_LAST ? lv_color_white() : TEXT_3, 0);
+}
+
+void ui_qr_zoom(bool in) {
+    if (in ? qr_size == 0 : qr_size == QR_SIZE_LAST) return;
+    qr_size += in ? -1 : 1;
+    qr_zoom_shade();
     anim_seq = 0;
     anim_tick(nullptr);
+}
+
+// Above the QR, left of the way back: zoom out, then zoom in.
+static lv_obj_t *qr_zoom_button(lv_obj_t *parent, int x, bool in) {
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_size(b, 44, 40);
+    lv_obj_set_pos(b, x, 0);
+    lv_obj_add_event_cb(b, [](lv_event_t *e) { ui_qr_zoom(lv_event_get_user_data(e) != nullptr); },
+                        LV_EVENT_CLICKED, in ? (void *)1 : nullptr);
+    lv_obj_t *l = text(b, in ? ICON_ZOOM_IN : ICON_ZOOM_OUT, &icons_17, lv_color_white());
+    lv_obj_center(l);
+    return l;
 }
 
 static void qr_full_close_cb(lv_event_t *) {
@@ -3847,7 +3869,7 @@ static void qr_full_close_cb(lv_event_t *) {
 }
 
 static void qr_full_deleted_cb(lv_event_t *) {
-    qr_full = qr_full_canvas = qr_size_lbl = qr_size_msg = nullptr;
+    qr_full = qr_full_canvas = qr_zoom_in_lbl = qr_zoom_out_lbl = qr_size_msg = nullptr;
     anim_seq = 0;   // the card's own parts again, from the first
 }
 
@@ -3879,17 +3901,9 @@ static void qr_full_open_cb(lv_event_t *) {
     lv_obj_set_style_text_align(qr_size_msg, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(qr_size_msg);
     lv_obj_add_flag(qr_size_msg, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_t *sb = lv_button_create(qr_full);
-    lv_obj_remove_style_all(sb);
-    lv_obj_set_size(sb, 76, 28);
-    lv_obj_set_pos(sb, 8, 6);
-    lv_obj_set_style_radius(sb, 14, 0);
-    lv_obj_set_style_border_color(sb, TEXT_3, 0);
-    lv_obj_set_style_border_width(sb, 1, 0);
-    lv_obj_add_event_cb(sb, [](lv_event_t *) { ui_qr_size(); }, LV_EVENT_CLICKED, nullptr);
-    qr_size_lbl = text(sb, "", &inter_13, lv_color_white());
-    lv_label_set_text_fmt(qr_size_lbl, "%d px", QR_SIZES[qr_size].px);
-    lv_obj_center(qr_size_lbl);
+    qr_zoom_out_lbl = qr_zoom_button(qr_full, 2, false);
+    qr_zoom_in_lbl = qr_zoom_button(qr_full, 46, true);
+    qr_zoom_shade();
     // the way back, where the Signed screen has the way in (a tap anywhere does it too)
     lv_obj_align(text(qr_full, ICON_CLOSE, &inter_17_semi, lv_color_white()), LV_ALIGN_TOP_RIGHT, -14, 11);
     anim_seq = 0;   // this view's parts, from the first
@@ -3920,8 +3934,7 @@ static void anim_tick(lv_timer_t *) {
         lv_obj_update_flag(qr_full_canvas, LV_OBJ_FLAG_HIDDEN, !n);
         lv_obj_update_flag(qr_size_msg, LV_OBJ_FLAG_HIDDEN, n);
         if (!n)
-            lv_label_set_text_fmt(qr_size_msg, "Too large for %d px\nTap %d px for a finer size",
-                                  QR_SIZES[qr_size].px, QR_SIZES[qr_size].px);
+            lv_label_set_text(qr_size_msg, "Too long to show this large.\nZoom out to see it.");
     }
     // Frames last 250 and 350 ms in turn, 300 on average: a wallet that samples
     // at a fixed period (Sparrow: every 200 ms) can't lock in step with them
