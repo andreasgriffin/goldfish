@@ -6,6 +6,7 @@ All seeds here are public test seeds. Never real funds.
 """
 import pytest
 from embit import bip39, bip85
+from embit.psbt import PSBT
 from embit.script import Script
 
 from flows import (address_on_screen, connect_wallet, fingerprint_on_screen, load_by_qr, load_by_words,
@@ -82,6 +83,30 @@ def test_new_seed_to_signed_transaction(dev):
     assert wallet.signers(psbt) == {Seed(mnemonic).fingerprint}
     wallet.finalize(psbt)
     assert dev.screen == "WALLET"
+
+
+def test_signatures_are_deterministic(dev):
+    """The signer has no random number generator: a nonce comes from the key and
+    the transaction alone (RFC 6979, ground to a low R). The same transaction
+    signed twice gives the same bytes, and the very bytes embit gives."""
+    wallet = linked_wallet(dev)
+    coins = [wallet.fund(i, 50_000 + i) for i in range(4)]
+    psbt = wallet.create_psbt(coins, [(stranger_address(), 150_000)], fee=700, change_index=1)
+
+    def sigs():
+        dev.tap("Scan QR")
+        dev.scan_animated(psbt_parts(psbt))
+        signed, _ = review_and_sign(dev)
+        return [dict(scope.partial_sigs) for scope in signed.inputs]
+
+    first = sigs()
+    assert first == sigs()
+    embit = PSBT.parse(psbt.serialize())
+    Seed(MNEMONIC).sign(embit)
+    assert first == [dict(scope.partial_sigs) for scope in embit.inputs]
+    for scope in first:
+        (sig,) = scope.values()
+        assert sig[3] <= 32 and sig[4] < 0x80, "high R"   # DER: 30 len 02 rlen r ...
 
 
 @pytest.mark.parametrize("compact", [False, True], ids=["standard", "compact"])

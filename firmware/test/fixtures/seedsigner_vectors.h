@@ -47,4 +47,13 @@ static const char *SINGLESIG_PREVIOUS_TX =
     "291025fdffffff02aaaf02000000000017a9141dec34e6a16a27c4629ebc68b90b4e07c2c6035387a8610000000000001600"
     "1472bb0f6877acae4b4ca26658d5d17d76c06f5ee48e751f00";
 static const char *SINGLESIG_MNEMONIC = "height demise useless trap grow lion found off key clown transfer enroll";
+// This seed's signature on the frame's input, made with embit 0.8.0 (RFC 6979
+// with grinding by a counter, as libwally and Bitcoin Core do; embit stops at a
+// DER length of 70, they at a low R, which agree here): as it is, and
+// with the locktime one higher, where RFC 6979's first nonce gives a high R
+// (33-byte r) and grinding has to pick another.
+static const char *SINGLESIG_SIG =
+    "304402202507d0e0d7986bc711575faca13864dca01f29326b1b725d65eae72d08fa487c0220432daa2df9215e3f0079600c924bd03ce6ea5a588e407fe3e79928e2c7958c1a01";
+static const char *SINGLESIG_SIG_LOCKTIME_1 =
+    "304402200e6e28d4af0f88e4c6406d2f3bfdab8fb249c1ed60063da9038a14bad42cf66602200ae784b83b0b0b3397b47469d7d5336e072ac226721a0b71dd1da01bd547745501";
 // expected: input ₿25,000, spend ₿24,857, change 0, fee ₿143 (testnet)

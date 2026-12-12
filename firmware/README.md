@@ -534,10 +534,11 @@ pio test -e test
   PSBT, which signing refuses to hand out; and inputs at both `m/84'/0'` and
   `m/84'/1'`, refused in either order
 - Nonces: the same seed and PSBT give the same signature byte for byte
-  (single-sig and multisig, also after wiping and loading the seed again; the
-  multisig one is the signature embit gives), and a change of one unit of
-  amount, the locktime, a sequence number or one bit of an address gives
-  another nonce
+  (single-sig and multisig, also after wiping and loading the seed again, and
+  each the signature embit gives); a transaction whose first RFC 6979 nonce
+  has a high R is ground to embit's low-R signature; and a change of one unit
+  of amount, the locktime, a sequence number or one bit of an address gives
+  another nonce, always with a low R
 - Verify address: BIP84's three addresses (receive 0 and 1, change 0), URIs and their
   amounts, testnet, foreign addresses, and a different seed loaded afterwards;
   multisig receive and change addresses, with and without the descriptor, and a
@@ -602,7 +603,7 @@ before finalizing the transaction. Coins are made up; nothing is broadcast.
 
 - Single-sig: a new seed from dice rolls, its words typed back in, the wallet
   linked from the xpub QR, a receive address verified, a transaction with
-  change reviewed and signed; a 24-word seed typed in; SeedQR Standard and Compact; the QR card check;
+  change reviewed and signed; the same transaction signed twice giving the same bytes, embit's, all low R; a 24-word seed typed in; SeedQR Standard and Compact; the QR card check;
   an animated PSBT joined mid-cycle (fountain parts only) both ways and a base64 frame; the signed QR read in full screen; its size button (from 6 px down to 2 px and round again, each size the whole transaction; a long PSBT opening at 3 px, its 2 px frames of 690 bytes, and the card's own frames after);
   Scan QR's zoom chip, 1x to 2x and back, an address read at 2x, and the next scanner at 1x again;
   another seed's transaction, another wallet's address, and fake change;

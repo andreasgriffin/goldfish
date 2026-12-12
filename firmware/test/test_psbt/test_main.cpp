@@ -646,6 +646,22 @@ static std::string sig_r(const std::string &der) {
     return der.substr(4, size_t(der[3]));
 }
 
+// A signature equals the one another implementation gives, byte for byte.
+static void assert_sig_is(const char *hex, const std::string &der) {
+    uint8_t want[80];
+    size_t want_len = 0;
+    TEST_ASSERT_EQUAL(WALLY_OK, wally_hex_to_bytes(hex, want, sizeof(want), &want_len));
+    TEST_ASSERT_EQUAL(want_len, der.size());
+    TEST_ASSERT_EQUAL_MEMORY(want, der.data(), want_len);
+}
+
+// Low R: r fits in 32 bytes with its top bit clear, so DER needs no 0x00 pad.
+static void assert_low_r(const std::string &der) {
+    const std::string r = sig_r(der);
+    TEST_ASSERT_TRUE(r.size() <= 32);
+    TEST_ASSERT_TRUE((uint8_t)r[0] < 0x80);
+}
+
 // The same seed and PSBT give the same signature, byte for byte, also after
 // the seed was wiped and loaded again.
 void test_signing_is_deterministic() {
@@ -655,20 +671,29 @@ void test_signing_is_deterministic() {
     wallet_wipe();
     load_seed(SINGLESIG_MNEMONIC);
     TEST_ASSERT_TRUE(first == sign_raw());
+    // And the very bytes embit's RFC 6979 gives (its r is already low, so
+    // grinding changes nothing).
+    assert_sig_is(SINGLESIG_SIG, first);
 
-    // Multisig: the same, and the very bytes embit's RFC 6979 gives (its r is
-    // already low, so grinding changes nothing).
+    // Multisig: the same.
     load_multisig(MS_PSBT);
     const std::string ms = sign_raw();
     wallet_wipe();
     multisig_clear();
     load_multisig(MS_PSBT);
     TEST_ASSERT_TRUE(ms == sign_raw());
-    uint8_t embit_sig[80];
-    size_t embit_len = 0;
-    TEST_ASSERT_EQUAL(WALLY_OK, wally_hex_to_bytes(MS_SIG, embit_sig, sizeof(embit_sig), &embit_len));
-    TEST_ASSERT_EQUAL(embit_len, ms.size());
-    TEST_ASSERT_EQUAL_MEMORY(embit_sig, ms.data(), embit_len);
+    assert_sig_is(MS_SIG, ms);
+}
+
+// With the locktime one higher, RFC 6979's first nonce gives a high R, so the
+// signature is ground to a low one, as embit (and Bitcoin Core) grind it.
+// Without grinding the signature would be a byte longer and still valid.
+void test_low_r_grinding_matches_embit() {
+    load_seed(SINGLESIG_MNEMONIC);
+    edit_psbt([](struct wally_psbt *p) { p->tx->locktime += 1; });
+    const std::string der = sign_raw();
+    assert_low_r(der);
+    assert_sig_is(SINGLESIG_SIG_LOCKTIME_1, der);
 }
 
 // Spend two synthetic outputs to the same P2WPKH key. Only the output index
@@ -755,7 +780,9 @@ void test_any_change_gives_another_nonce() {
             if (multi) load_multisig(MS_PSBT);
             else load_seed(SINGLESIG_MNEMONIC);
             if (e) edit_psbt(edits[e - 1]);
-            const std::string r = sig_r(sign_raw());
+            const std::string der = sign_raw();
+            assert_low_r(der);
+            const std::string r = sig_r(der);
             for (size_t k = 0; k < n; k++) TEST_ASSERT_TRUE(r != seen[k]);
             seen[n++] = r;
         }
@@ -1314,6 +1341,7 @@ int main() {
     RUN_TEST(test_multisig_wrong_wallet);
     RUN_TEST(test_signing_is_deterministic);
     RUN_TEST(test_same_key_two_inputs_sign_deterministically);
+    RUN_TEST(test_low_r_grinding_matches_embit);
     RUN_TEST(test_any_change_gives_another_nonce);
     RUN_TEST(test_single_sig_with_descriptor_loaded);
     RUN_TEST(test_input_with_foreign_script_rejected);
