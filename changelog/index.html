@@ -223,19 +223,24 @@
   </section>
 
   <section class="week" id="dec-7" data-week="2026-12-07">
-    <div class="when"><h2><span class="ago"></span><span class="dates">7 December</span></h2></div>
+    <div class="when"><h2><span class="ago"></span><span class="dates">7–12 December</span></h2></div>
 
     <div class="also">
       <div class="grp "><h4>Goldfish</h4><ul>
         <li><b>Loading a multisig wallet</b> asks you to check its first address on another cosigner too, so you'd notice if a wallet app slipped in a key of its own.</li>
-        <li><b>Review</b> refuses a payment to a kind of address bitcoin doesn't use yet (bc1z… and the like), where any miner could take the coins. Dove won't build one either.</li>
+        <li><b>Review</b> refuses a payment to a kind of address bitcoin doesn't use yet (bc1z… and the like), where any miner could take the coins. Dove won't build one either. Your own addresses are named as your wallet app names them, like Receive address #5.</li>
+        <li><b>Your public key</b>, on Connect wallet and on Multisig's Show public key, says "Tap for extra details": a tap anywhere shows its fingerprint, path and the whole key.</li>
+        <li><b>Wallet options</b> are grouped by what each row works on, the ones you need most first. Network is a plain choice of mainnet or testnet, which also serves signet.</li>
       </ul></div>
       <div class="grp d"><h4>Dove</h4><ul>
-        <li><b>Sending</b> lets you pick which coins to spend: tick them in the list under the fee. All sends everything in them, less the fee, so sending All to your own address merges them into one.</li>
+        <li><b>Sending</b> lets you pick which coins to spend: tick them in the list under the fee. All sends everything in them, less the fee, so sending All to your own address merges them into one. Broadcast shows each step, and offers other ways to send if it's still waiting after 30 seconds.</li>
+        <li><b>Finding your payments</b> can come from your own Bitcoin Core node, a pruned one too, instead of Bitcoin's network over Tor.</li>
+        <li><b>Scanning Goldfish's screen</b> no longer goes black on some Linux laptops, and a dark preview shows how to hold up the QR. Big signed transactions come back in fewer frames.</li>
+        <li><b>Dove 0.3</b> comes for macOS and Windows too, though nobody has tried those on a real Mac or PC yet. Get it from <a href="../wallet/">Dove's page</a>.</li>
       </ul></div>
       <div class="grp s"><h4>Site and case</h4><ul>
         <li><b>Goldfish in your browser</b> shows its camera what to read by itself: tap Scan and the demo seed's card slides into view, Scan QR brings a sample transaction for it, and Check card reads the backup QR you just made.</li>
-        <li><b>The homepage</b> now opens with what sets Goldfish apart: most hardware wallets remember your keys, Goldfish forgets them. Its link preview says the same.</li>
+        <li><b>A new <a href="../blog/post-quantum-signatures-on-goldfish/">blog post</a></b> asks what post-quantum bitcoin means for a signer that forgets.</li>
       </ul></div>
     </div>
   </section>
