@@ -4,13 +4,13 @@ description: Quantum computers may one day break the keys that guard every bitco
 image: 08_slide_to_sign.png
 image_alt: A Goldfish signer showing its slide-to-sign screen
 ---
+<p><i>Updated December 14.</i></p>
+
 <p>A large enough quantum computer would break the math behind every Bitcoin signature in use today: given a public key,
 it could work out the private key. Nobody has such a machine yet, and estimates of when one could exist range widely.
 But changing Bitcoin takes years, so the work has started.</p>
 
-<p>One answer taking shape is a new signature scheme, <a href="https://github.com/SHRINCS/shrincs-bip">SHRINCS</a>,
-with a final spec planned for the end of January 2027
-(<a href="https://www.youtube.com/watch?v=SV4f6N3eBqM">Presidio Bitcoin Jam</a>).
+<p>One answer taking shape is a new signature scheme, <a href="https://github.com/SHRINCS/shrincs-bip">SHRINCS</a>.
 We wanted to know whether a $20 board, with no secure chip and nothing saved, could sign with it. So we tried.</p>
 
 <h2>What SHRINCS is</h2>
@@ -62,6 +62,11 @@ from a backup must not sign statefully at all.</p>
 can't keep a counter, and every Goldfish loads its seed from a backup, every time, which is exactly the case where the
 spec turns stateful signing off. So Goldfish signs stateless, always.</p>
 
+<p>It isn't only Goldfish. A device restored from a backup, or two devices with the same seed, can get the counting
+wrong, and then the key is no longer safe. Stateless signing has nothing to count, so there is nothing to get wrong.
+From our conversations with other developers working on this, that makes stateless a good way to go for user safety
+right now, on any signer.</p>
+
 <h2>What we built</h2>
 
 <p>The stateless half of SHRINCS isn't new. It is SLH-DSA, a signature standard that NIST, the US standards body,
@@ -86,29 +91,50 @@ signature (<a href="https://blog.blockstream.com/hardware-wallets-post-quantum-s
 <p>The code is <a href="https://github.com/getAlby/goldfish/pull/312">in a pull request</a>, as a module with its tests.
 No screen uses it yet.</p>
 
+<h2>Getting it back by QR</h2>
+
+<p>Signing time is fine. The next question for a signer that only talks through a camera is getting a signature this
+big back to the wallet.</p>
+
+<p>Goldfish hands the signed transaction back as an animated QR code: a loop of pictures that your wallet app reads off
+the screen through a webcam. The total is fixed, so there is one choice to make: how much goes in each picture. Put in
+more and there are fewer pictures to catch, but each has smaller squares that the camera must see clearly. Put in less
+and each picture is easy, but there are many more of them.</p>
+
+<p>At Goldfish's ordinary 6-pixel squares, each picture carries 30 bytes, and one SHRINCS signature would take about two
+minutes of holding the board up to a camera. So Goldfish now packs large signed transactions into much denser pictures. And in the
+full-screen view of the signed QR, a button sets the size of a square, from 6 pixels down to 2, so you can pick what
+your webcam reads best.</p>
+
+<p>This is how long a simple payment's signature takes to get back to the wallet:</p>
+
+<div class="bars" role="img" aria-label="Time to get one payment's signature back by QR: about 2 seconds today; about 2 minutes for a SHRINCS stateless signature at 6 pixels a square; read with a hand-held board and a full-HD webcam, 25 seconds at 5 pixels a square, 18 seconds at 4 pixels, about 10 seconds at 3 pixels.">
+  <div class="bar"><p><span>Today's signature</span><span>~2 s</span></p>
+    <div class="track"><i class="dim" style="width:1.5%"></i></div></div>
+  <div class="bar"><p><span>SHRINCS stateless, 6 px squares</span><span>~2 min</span></p>
+    <div class="track"><i class="dim" style="width:100%"></i></div></div>
+  <div class="bar"><p><span>SHRINCS stateless, 5 px squares</span><span>25 s</span></p>
+    <div class="track"><i style="width:20.8%"></i></div></div>
+  <div class="bar"><p><span>SHRINCS stateless, 4 px squares</span><span>18 s</span></p>
+    <div class="track"><i style="width:15%"></i></div></div>
+  <div class="bar"><p><span>SHRINCS stateless, 3 px squares</span><span>about 10 s</span></p>
+    <div class="track"><i style="width:8.3%"></i></div></div>
+</div>
+<p class="note">5, 4 and 3 px read with a regular full-HD USB webcam, the board held in the hand; the first two
+worked out from the frame rate we measured.</p>
+
+<p>The smaller the squares, the more exact and steady you must be when holding the QR in front of the webcam. 4 px
+works well with a standard webcam, and 18 seconds is an acceptable wait. A good webcam held still and close reads the
+densest frames in under ten seconds.</p>
+
+<p>So getting a SHRINCS signature back by QR works. Add about 11 seconds for the board to make it.</p>
+
+<p>The button helps today too. A six-coin spend from a 2-of-3 multisig wallet signs back as 1,607 bytes: 54 pictures
+at Goldfish's ordinary size, 13 at 4 px.</p>
+
 <h2>What's still hard</h2>
 
-<p>Signing time is fine. Size is what hurts, in two places.</p>
-
-<h3>Getting it back by QR</h3>
-
-<p>Goldfish hands the signed transaction back as an animated QR code, which your wallet app reads off the screen through
-a webcam. Today each frame carries 30 bytes. Here is how long a simple payment's signature takes to get back to the
-wallet:</p>
-
-<div class="bars" role="img" aria-label="Time to get one payment's signature back by QR: about 2 seconds today; about 2 minutes for a SHRINCS stateless signature at today's 30-byte frames; about 9 seconds with the densest frames Goldfish can draw.">
-  <div class="bar"><p><span>Today</span><span>~2 s</span></p>
-    <div class="track"><i class="dim" style="width:1.5%"></i></div></div>
-  <div class="bar"><p><span>SHRINCS stateless, today's frames</span><span>~2 min</span></p>
-    <div class="track"><i style="width:100%"></i></div></div>
-  <div class="bar"><p><span>SHRINCS stateless, densest frames</span><span>~9 s</span></p>
-    <div class="track"><i style="width:6.8%"></i></div></div>
-</div>
-<p class="note">Densest frames measured on the board (8 to 10 s); the other two worked out from the frame rate we measured.</p>
-
-<p>Packing more into each frame fixes most of it. That only works when the wallet app sets its webcam up for a small,
-bright screen close by, which today's apps don't do yet. And a transaction with ten inputs needs ten of these signatures,
-while Goldfish can hold only a couple at once, so it will need a way to hand them back in parts.</p>
+<p>For an ordinary payment, all of that works. Size hurts in two places: fees, and spending many coins at once.</p>
 
 <h3>Fees</h3>
 
@@ -127,22 +153,49 @@ outputs (the payment and the change), at a quiet ₿1/vB, a busier ₿10/vB and 
 SHRINCS sizes are our estimates: the spec doesn't yet fix how the outputs look on chain, and a soft fork could also
 change how much these bytes count toward fees.</p>
 
+<h3>Spending many coins at once</h3>
+
+<p>The limit we see today is consolidation, spending many coins in one transaction.</p>
+
+<ul>
+  <li><b>Every coin needs its own signature.</b> Each one is about 11 more seconds to make and 5.8 KB more to scan.</li>
+  <li><b>Room on the device.</b> Goldfish holds about 16 KB of signed transaction, so two of these signatures today.</li>
+  <li><b>Fees.</b> Each one adds about another 1,500 vB, where a whole single-key input weighs about 68 vB today.</li>
+</ul>
+
+<h2>The signature is shrinking</h2>
+
+<p>On December 3, Blockstream and Yukon opened <a href="https://blog.blockstream.com/shrincspl-us-challenge">a public
+challenge</a> to find the smallest stateless signature that fits Bitcoin's limits. AI agents, guided by people, submit
+schemes with machine-checked proofs, and the smallest signature ranks first.</p>
+
+<p>On December 12, nine days in, <a href="https://shrincspl.us/">the leaderboard</a> showed 224 results from 54
+solvers, and the best was <b>2,757 bytes</b>, down from 5,777. Less than half.</p>
+
+<p>Blockstream says plainly that nothing found there changes Bitcoin's rules, and the draft spec still says 5,777
+bytes. But it shows where this is going. At 2,757 bytes, Goldfish has room for five signatures, not two.</p>
+
+<p>It also means less than half the pictures in the QR code, so getting a signature back will be over twice as fast.
+And transaction fees will be about half.</p>
+
 <h2>Our take</h2>
 
-<p><b>Speed isn't the problem. Size is.</b> A $20 board makes a post-quantum signature in about 11 seconds, and
-Blockstream's numbers show the popular hardware wallets can too. What no device can avoid is a signature about 90 times
-bigger than today's. Wallets, QR codes and fees will have to be built around that.</p>
+<p><b>For SHRINCS as proposed, speed isn't the problem. Size is.</b> That comes from the scheme, not from the device
+that signs. A $20 board makes a post-quantum signature in about 11 seconds, and Blockstream's numbers show the popular
+hardware wallets can too. What no device can avoid is a signature dozens of times bigger than today's, and so higher
+fees. The challenge shows the size can still come down.</p>
+
+<p><b>Goldfish's hardware handles almost every case.</b> It makes the signature in about 11 seconds, and with 4-pixel
+squares hands it back by QR in about 18 seconds on a standard webcam. The exception is a large consolidation, many coins
+in one transaction. There, the board's microSD slot could carry the signed transaction in place of QR codes. Goldfish
+doesn't use the slot today.</p>
 
 <p><b>Plan for the big signature, not the small one.</b> Small stateful signatures need a counter that can never be lost or
 rolled back. The moment you restore a wallet from its seed words, it has to sign stateless, and most people will do that
-at some point. So every wallet needs the 5,777-byte path to work well, whether or not it also has the small one.</p>
+at some point. So every wallet needs the stateless path to work well, whether or not it also has the small one.</p>
 
 <p><b>How you hold your coins may matter more.</b> If every UTXO you spend carries a big signature, many small UTXOs
 get more expensive to spend than a few larger ones. How much that matters depends on rules that aren't settled yet, but
 it's worth keeping in mind when the time comes to move coins to post-quantum addresses.</p>
 
-<p><b>QR signers need new tricks.</b> Signers that only talk through a camera feel the size first. Denser frames, and
-new ways to hand back several big signatures, are the work ahead for Goldfish.</p>
-
-<p>The spec should be final by the end of January. We'll keep the code in step with it and write up what we learn along
-the way.</p>
+<p>We'll keep the code in step with the spec and write up what we learn along the way.</p>
