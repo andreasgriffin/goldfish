@@ -80,14 +80,18 @@
   }
 
   /* hero: words on the left, the device in a bowl of pixel water on the right */
-  .hero-fig { position: relative; margin: 0; min-height: 568px; }
-  .hero-fig .swatches { margin-top: 16px; }   /* just below the water, which is centred on the device */   /* the plugged-in height (cable, unplug, status), so the words beside it don't jump */
+  .hero-fig { position: relative; margin: 0; min-height: 568px; }   /* the plugged-in height (cable, unplug, status), so the words beside it don't jump */
+  .hero-fig .swatches { margin-top: 16px; }   /* just below the water, which is centred on the device */
 
   /* ---- hero */
   .hero { display: grid; grid-template-columns: 1fr 460px; column-gap: 48px; align-items: start; padding: 112px 24px 88px; }
   /* the words centred on the device (404px tall), not on the room kept below it for the cable */
   .hero > div:first-child { min-height: 404px; display: flex; flex-direction: column; justify-content: center; }
   .hero h1 { margin: 0; font-size: clamp(48px, 7vw, 76px); max-width: none; }
+  @media (min-width: 821px) and (max-width: 1000px) {   /* two columns still, so the words keep room */
+    .hero { grid-template-columns: 1fr 400px; column-gap: 32px; }
+    .hero h1 { font-size: 54px; }
+  }
   /* The bowl: the fish mark's rounded modules as water, drawn and stirred by the script below */
   .bowl { position: relative; isolation: isolate; display: grid; justify-items: center; align-content: start; }
   .water { position: absolute; z-index: -1; width: 399px; height: 399px; left: 50%; top: 3px; translate: -50% 0; pointer-events: none; }
@@ -103,7 +107,7 @@
   .turn:active { cursor: grabbing; }
   .turn img { width: 100%; height: 100%; pointer-events: none; }
   .turn.ready img { visibility: hidden; }
-    .swatches { display: flex; align-items: center; justify-content: center; gap: 8px; height: 28px; margin-top: 16px; font-size: 14px; color: var(--faint); }
+  .swatches { display: flex; align-items: center; justify-content: center; gap: 8px; height: 28px; margin-top: 16px; font-size: 14px; color: var(--faint); }
   /* an 18px dot in a 28px button, so it stays easy to tap. Borders, not box-shadows,
      draw the edge and the ring: Firefox anti-aliases a box-shadow on a circle badly. */
   .swatches button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -145,7 +149,7 @@
     background: var(--bg); font: inherit; font-size: 16px; font-weight: 600; color: var(--text); cursor: pointer; }
   .ghost:hover { border-color: var(--muted); }
   .ghost svg { width: 18px; height: 18px; }
-  .hero:has(.hero-fig.on) #power-on { visibility: hidden; }   /* keeps its room, so nothing moves */
+  .hero.on #power-on { visibility: hidden; }   /* keeps its room, so nothing moves */
   .hero-fig.on .swatches { display: none; }   /* the cable hangs there */
   /* Plugged in: how to unplug. */
   .camera { display: none; margin-top: 46px; max-width: 600px; margin-left: auto; margin-right: auto; text-align: left; }
@@ -436,7 +440,7 @@
       </figure>
     </div>
     <ul class="absent">
-      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="28" height="28" rx="7"/><circle cx="15.5" cy="15.5" r="2" fill="currentColor" stroke="none"/><circle cx="22" cy="22" r="2" fill="currentColor" stroke="none"/><circle cx="28.5" cy="28.5" r="2" fill="currentColor" stroke="none"/><path class="x" d="M8 38L36 6"/></svg><b>No random generator</b>New seeds come from your dice, coins or drawn words.</li>
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="28" height="28" rx="7"/><circle cx="15.5" cy="15.5" r="2" fill="currentColor" stroke="none"/><circle cx="22" cy="22" r="2" fill="currentColor" stroke="none"/><circle cx="28.5" cy="28.5" r="2" fill="currentColor" stroke="none"/><path class="x" d="M8 38L36 6"/></svg><b>No random numbers</b>New seeds come from your dice, coins or drawn words.</li>
       <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="22" r="6.5"/><path d="M20.5 22H37M31 22v5.5M36 22v4"/><path class="x" d="M8 38L36 6"/></svg><b>No stored keys</b>The seed lives in RAM and goes on unplug.</li>
       <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a21.5 21.5 0 0 1 30 0M12.5 24.5a13.5 13.5 0 0 1 19 0M18 30.5a5.5 5.5 0 0 1 8 0"/><path class="x" d="M8 38L36 6"/></svg><b>No Wi-Fi or Bluetooth</b>No radio hardware, and no USB data while it runs. Only QR codes.</li>
       <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="12" width="20" height="20" rx="4"/><path d="M18 12V7m8 5V7M18 37v-5m8 5v-5M12 18H7m5 8H7m30-8h-5m5 8h-5"/><path class="x" d="M8 38L36 6"/></svg><b>No secret chip</b>Open-source firmware on an off-the-shelf board.</li>
@@ -849,6 +853,7 @@ show(0);
   powerOn.addEventListener('click', () => {
     if (booting) return;
     fig.classList.add('on', 'booting');
+    fig.closest('.hero').classList.add('on');
     touched = true;
     use(colour).catch(() => {});
     spinTo(Math.round(frame / FRAMES) * FRAMES);
@@ -858,7 +863,7 @@ show(0);
       onFirstFrame: () => {
         fig.classList.remove('booting');
         fig.classList.add('screen-ready');
-        powerStatus.textContent = 'Demo only, never type a real seed here.';
+        powerStatus.textContent = 'Tap the screen to use it. Demo only, never type a real seed here.';
       },
       onReboot: () => { powerStatus.textContent = 'The device would now restart, ready for an update.'; },
     }).then((s) => {
@@ -881,6 +886,7 @@ show(0);
     if (sim) sim.unplug();
     sim = null; booting = null;
     fig.classList.remove('on', 'booting', 'screen-ready');
+    fig.closest('.hero').classList.remove('on');
   });
 
   addEventListener('load', () => {
@@ -895,7 +901,7 @@ show(0);
 
 // The hero's water: the fish mark's rounded modules in a circle. A slow swell of tints runs
 // through it, and the pointer leaves rings of deeper blue that spread and fade.
-// When it first comes into view a drop lands behind the device, so it's clear the water moves.
+// When it first comes into view two drops land beside the device, so it's clear the water moves.
 // Still for reduced motion; it only draws while on screen.
 (() => {
   const cv = document.getElementById('water'), bowl = cv.closest('.bowl');
@@ -928,7 +934,9 @@ show(0);
       if (glow > 0.01) col = mix(col, deep, Math.min(glow, 1) * 0.85);
       ctx.globalAlpha = c.edge ? 0.6 : 1;
       ctx.fillStyle = `rgb(${col})`;
-      ctx.beginPath(); ctx.roundRect(c.x - C / 2, c.y - C / 2, C, C, RX); ctx.fill();
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(c.x - C / 2, c.y - C / 2, C, C, RX); else ctx.rect(c.x - C / 2, c.y - C / 2, C, C);   // square modules where roundRect is missing (Safari < 16)
+      ctx.fill();
     }
     raf = !still && seen ? requestAnimationFrame(draw) : 0;
   };
