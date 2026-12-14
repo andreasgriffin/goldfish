@@ -59,10 +59,6 @@
   .alt a { color: inherit; }
   .alt a:hover { color: var(--text); }
   .dl-for a[data-dove] { margin: 0 4px; white-space: nowrap; }
-  .status { display: inline-flex; gap: 10px; align-items: baseline; text-align: left; margin-top: 24px; padding: 10px 16px;
-            border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 15px; max-width: 56ch; }
-  .status b { background: var(--raised); color: var(--text); font-size: 12px; font-weight: 600; letter-spacing: .08em;
-              text-transform: uppercase; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
 
   /* screenshots of the app, in a plain window frame */
   .win { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--raised);
@@ -130,7 +126,6 @@
       <a data-dove="deb" href="https://github.com/getAlby/goldfish/releases?q=dove&amp;expanded=true">Linux .deb</a>
       · or <a href="https://github.com/getAlby/goldfish/tree/master/companion#run">build it from source</a></p>
     <p class="alt" id="dove-win" hidden>Windows warns the first time, as Dove isn't signed for it yet: choose More info, then Run anyway.</p>
-    <div><p class="status"><b>Open source</b><span>Don't trust, verify.</span></p></div>
     <div class="win"><img src="img/wallet.webp" width="2000" height="840" alt="Dove's main window: the balance, Receive and Send, and recent activity, on signet"></div>
   </div>
 
