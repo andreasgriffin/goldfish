@@ -49,6 +49,13 @@ Measured off the photos in that drawing, good to about 0.3 mm:
   suggested 0.3 toward the USB end; a print with that hung the glass 0.5 mm
   past the case at the USB end. A print at 0.2 away from it hung the glass
   about 0.2 mm past the far end.
+- Where the PCB sits along the glass varies between boards: one measured
+  0.2 mm toward the USB end, Waveshare's photos show 0.3 to 0.4 mm toward the
+  far end. With 0.3 mm at the ends of the pocket, a board of the second kind
+  landed on the pocket's far edge, held the glass up at that end and was
+  pressed down on the screen, which damaged the LCD (issue #308). So the pocket
+  leaves 0.8 mm at each end (`lc`). At the USB end the socket cover (`bk`)
+  still stops 0.3 mm from the PCB.
 - The USB-C socket ends about 3.7 mm inside the outer wall, so the plug's
   shell has to pass through the wall. A block behind the end wall, up to the
   glass and ending at the socket's face (`port`), turns the opening into a
