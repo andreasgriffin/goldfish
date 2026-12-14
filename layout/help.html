@@ -1,0 +1,50 @@
+    <!-- Paid support measures interest: the form sends one PostHog event, support_interest, as the kit card
+         on /parts/ sends kit_interest (analytics.html), and nothing else stores it. Each request is answered by email. -->
+    <section class="help" id="help" data-price="149">
+      <div>
+        <h2>Need help?</h2>
+        <p>Ask in the Telegram community: the people building Goldfish are in there too. Or get paid support, one to one, from ordering parts to your first signed transaction.</p>
+      </div>
+      <div class="help-go">
+        <a class="help-btn" href="https://community.goldfish.getalby.com" target="_blank" rel="noopener">Join the community</a>
+        <button class="help-btn paid" type="button">Request paid support</button>
+        <small>Joining the community is a one-time 1,000 sats. It keeps the spam bots out.</small>
+      </div>
+      <form id="help-form" hidden>
+        <p>Paid support is <b>$149 an hour</b>.</p>
+        <label class="help-field"><span>Your email</span>
+          <input type="email" name="email" autocomplete="email" spellcheck="false" placeholder="you@example.com" required></label>
+        <button class="help-btn paid" type="submit">Send request</button>
+        <label class="help-check"><input type="checkbox" name="updates">Goldfish updates and bitcoin news from Alby, in my inbox</label>
+      </form>
+      <p class="help-sent" hidden><b>Request received!</b></p>
+      <p class="help-fail" hidden>That didn't go through: a content blocker may have stopped it. Allow this page and try again.</p>
+    </section>
+<script>
+// "Request paid support" opens the form. The analytics snippet always leaves a stub that only queues
+// events, so the form confirms only once PostHog has loaded; with a blocker in the way it says so.
+(() => {
+  const help = document.getElementById('help');
+  const form = help.querySelector('form');
+  const open = help.querySelector('.help-go button');
+  const fail = help.querySelector('.help-fail');
+  open.addEventListener('click', () => {
+    form.hidden = false;
+    open.hidden = true;
+    form.elements.email.focus();
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!window.posthog?.__loaded) { fail.hidden = false; return; }
+    fail.hidden = true;
+    const data = new FormData(form);
+    window.posthog.capture('support_interest', {
+      price_usd: Number(help.dataset.price),
+      email: String(data.get('email') || '').trim(),
+      alby_updates: data.get('updates') === 'on',
+    });
+    form.hidden = true;
+    help.querySelector('.help-sent').hidden = false;
+  });
+})();
+</script>

@@ -27,7 +27,7 @@ PAGES = {
     "landing":   dict(root="", here=None, note=NOTE),
     "changelog": dict(here="changelog", note=NOTE),
     "wallet":    dict(here="wallet", note=NOTE),
-    "parts":     dict(here=None, note=NOTE),
+    "parts":     dict(here=None, note=NOTE, help=True),   # the one page whose footer opens with "Need help?" (help.html)
     "flasher":   dict(here=None, note="The firmware is copied from this page to the board. Nothing is uploaded."),
     "contribute": dict(here=None, note="Pictures stay in this page until you download them. Nothing is uploaded."),
     "assemble":  dict(here=None, note=NOTE),
@@ -72,6 +72,7 @@ def render(cfg):
     header = header.replace("{{brand_href}}", root or "#").replace("{{links}}", links).replace("{{menu}}", rows)
     header += "\n" + re.sub(r"<!--.*?-->\s*", "", (LAYOUT / "analytics.html").read_text(), flags=re.S).strip()
     footer = (LAYOUT / "footer.html").read_text().strip()
+    footer = footer.replace("{{help}}", (LAYOUT / "help.html").read_text() if cfg.get("help") else "")
     footer = footer.replace("{{root}}", root).replace("{{note}}", cfg["note"])
     css = (LAYOUT / "layout.css").read_text().strip()
     return [header, footer, css]
