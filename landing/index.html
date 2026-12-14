@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='11' y='8' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='14' y='8' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='17' y='8' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='14' y='11' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='17' y='11' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='20' y='11' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='26' y='11' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='2' y='14' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='14' y='14' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='17' y='14' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='20' y='14' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='23' y='14' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='14' y='17' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='17' y='17' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='20' y='17' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='26' y='17' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='8' y='20' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='11' y='20' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='14' y='20' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='17' y='20' width='3' height='3' fill='%23FF7A2F'/%3E%3Crect x='5' y='11' width='9' height='9' fill='%2314222B'/%3E%3Crect x='6' y='12' width='7' height='7' fill='%23FFFFFF'/%3E%3Crect x='8' y='14' width='3' height='3' fill='%2314222B'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="brand.css" rel="stylesheet">
 <style>
   /* Goldfish brand: white ground, ink text, paper surfaces, one fish orange (the mark).
@@ -79,16 +79,18 @@
     width: calc(var(--w) * .17); height: calc(var(--w) * .032); border-radius: 99px; background: rgba(0, 0, 0, .5);
   }
 
-  /* hero: the device with hand-drawn notes around it */
-  .hero-fig { position: relative; width: 760px; max-width: 100%; margin: 0 auto 44px; }
-  .hero-fig > .device { margin: 0 auto; }
-  .hero-fig .notes { position: absolute; left: 50%; top: 0; translate: -50% 0; width: 760px; height: 440px; pointer-events: none; overflow: visible; }
-  .notes path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .notes text { font: 700 23px Caveat, "Segoe Print", "Comic Sans MS", cursive; fill: var(--accent); }
-  .notes-list { display: none; }
+  /* hero: words on the left, the device in a bowl of pixel water on the right */
+  .hero-fig { position: relative; margin: 0; min-height: 568px; }
+  .hero-fig .swatches { margin-top: 16px; }   /* just below the water, which is centred on the device */   /* the plugged-in height (cable, unplug, status), so the words beside it don't jump */
 
   /* ---- hero */
-  .hero { text-align: center; padding: 24px 0 96px; }
+  .hero { display: grid; grid-template-columns: 1fr 460px; column-gap: 48px; align-items: start; padding: 112px 24px 88px; }
+  /* the words centred on the device (404px tall), not on the room kept below it for the cable */
+  .hero > div:first-child { min-height: 404px; display: flex; flex-direction: column; justify-content: center; }
+  .hero h1 { margin: 0; font-size: clamp(48px, 7vw, 76px); max-width: none; }
+  /* The bowl: the fish mark's rounded modules as water, drawn and stirred by the script below */
+  .bowl { position: relative; isolation: isolate; display: grid; justify-items: center; align-content: start; }
+  .water { position: absolute; z-index: -1; width: 399px; height: 399px; left: 50%; top: 3px; translate: -50% 0; pointer-events: none; }
   /* The device turning round: frames of marketing/renders/turntable.py, one sprite
      sheet per case colour (6 frames a row), scrubbed by dragging. */
   .turn {
@@ -101,11 +103,7 @@
   .turn:active { cursor: grabbing; }
   .turn img { width: 100%; height: 100%; pointer-events: none; }
   .turn.ready img { visibility: hidden; }
-  .hero-fig .notes text, .hero-fig .notes path { transition: opacity 160ms var(--ease-out); }
-  /* Plugged in and booted: the notes about the hardware make way for one saying it's live */
-  .hero-fig .notes .live, .hero-fig.on .notes .idle { opacity: 0; }
-  .hero-fig.screen-ready .notes .live { opacity: 1; }
-  .swatches { display: flex; align-items: center; justify-content: center; gap: 8px; height: 28px; margin-top: 16px; font-size: 14px; color: var(--faint); }
+    .swatches { display: flex; align-items: center; justify-content: center; gap: 8px; height: 28px; margin-top: 16px; font-size: 14px; color: var(--faint); }
   /* an 18px dot in a 28px button, so it stays easy to tap. Borders, not box-shadows,
      draw the edge and the ring: Firefox anti-aliases a box-shadow on a circle badly. */
   .swatches button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -119,17 +117,13 @@
     display: none; touch-action: none; cursor: pointer;
   }
   .hero-fig.screen-ready.front .turn canvas { display: block; }
-  /* Unplugged and facing you: a tap on the dark screen plugs it in (see up() below) */
+  /* Unplugged and facing you: the home screen as a picture, so nobody looks at dark glass;
+     a tap on it plugs it in (see up() below) */
+  .turn .screen-still { position: absolute; left: 12.57%; top: 17.69%; width: 74.86%; height: 63.05%; border-radius: 2%; display: none; pointer-events: none; }
+  .turn.ready img.screen-still { visibility: visible; }
+  .hero-fig.front:not(.on) .screen-still { display: block; }
   .screen-hit { position: absolute; left: 12.57%; top: 17.69%; width: 74.86%; height: 63.05%; display: none; cursor: pointer; }
   .hero-fig.front:not(.on) .screen-hit { display: flex; }
-  /* ...and says so, in the notes' hand, on the dark glass */
-  .screen-hit { align-items: center; justify-content: center; }
-  .screen-hit span {
-    display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border-radius: 99px;
-    background: var(--bg); color: var(--text); font-size: 14px; font-weight: 600;
-  }
-  .screen-hit svg { width: 15px; height: 15px; }
-  .screen-hit:hover span { opacity: .88; }
   /* While the firmware (~2 MB) downloads and boots: a spinner on the blank screen */
   .boot {
     position: absolute; left: 12.57%; top: 17.69%; width: 74.86%; height: 63.05%;
@@ -146,8 +140,12 @@
   @keyframes boot-spin { to { rotate: 1turn; } }
   .hero-fig.on.front.booting .boot { display: flex; }
   /* The way in is the pill on the dark screen; this button stays for keyboards and screen readers only */
-  .power { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .hero-fig.on .power { display: none; }
+  /* Next to "Get yours": plugs the device in; gone while it is plugged in */
+  .ghost { display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 20px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--bg); font: inherit; font-size: 16px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .ghost:hover { border-color: var(--muted); }
+  .ghost svg { width: 18px; height: 18px; }
+  .hero:has(.hero-fig.on) #power-on { visibility: hidden; }   /* keeps its room, so nothing moves */
   .hero-fig.on .swatches { display: none; }   /* the cable hangs there */
   /* Plugged in: how to unplug. */
   .camera { display: none; margin-top: 46px; max-width: 600px; margin-left: auto; margin-right: auto; text-align: left; }
@@ -172,16 +170,17 @@
   .camera button:hover { border-color: var(--muted); }
   .camera > small { display: block; margin-top: 12px; text-align: center; color: var(--faint); font-size: 13px; }
   h1 { font-size: clamp(42px, 7.6vw, 72px); letter-spacing: -0.02em; line-height: 1.02; max-width: 12ch; margin: 0 auto; }
-  .hero .sub { color: var(--muted); font-size: clamp(17px, 2.2vw, 20px); margin: 20px auto 0; max-width: 48ch; text-wrap: balance; }
+  .hero .sub { color: var(--muted); font-size: clamp(17px, 2.2vw, 20px); margin: 20px 0 0; max-width: 34ch; }
   /* What isn't inside: an outline icon in a soft circle, struck through in orange */
-  .absent { list-style: none; padding: 0; margin: 30px auto 8px; display: grid; grid-template-columns: repeat(4, 160px); justify-content: center; gap: 16px; }
-  .absent li { white-space: nowrap; display: grid; justify-items: center; align-content: start; gap: 12px; font-size: 15px; color: var(--muted); line-height: 1.3; text-align: center; }
-  .absent svg { width: 56px; height: 56px; padding: 14px; box-sizing: content-box; border-radius: 50%; background: var(--raised); color: var(--muted); }
+  .absent { grid-column: 1 / -1; list-style: none; padding: 0; margin: 64px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+  .absent li { padding: 22px 20px 0; border-left: 1px solid var(--line); font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .absent li:first-child { border-left: 0; padding-left: 0; }
+  .absent b { display: block; margin: 12px 0 2px; font-size: 16px; font-weight: 600; color: var(--text); }
+  .absent svg { width: 24px; height: 24px; padding: 9px; box-sizing: content-box; border-radius: 12px; background: #FFF1E8; color: var(--text); display: block; }
   .absent .x { stroke: var(--fish); stroke-width: 3; }
   @media (max-width: 760px) {
-    .hero .sub br { display: none; }
-    .absent { grid-template-columns: repeat(2, 150px); gap: 20px 14px; }
-    .absent svg { width: 40px; height: 40px; padding: 12px; }
+    .absent { grid-template-columns: 1fr 1fr; gap: 24px 0; margin-top: 48px; }
+    .absent li:nth-child(odd) { border-left: 0; padding-left: 0; }
   }
   .cta {
     display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 24px; margin-top: 32px;
@@ -191,7 +190,8 @@
   .cta:active { transform: scale(.98); }
   .cta svg { width: 18px; height: 18px; }
   /* the hero's button, with the open-source line under it */
-  .actions { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 32px; }
+  .actions { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 32px; }
+  .actions .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
   .actions .cta { margin-top: 0; }
   .actions p { color: var(--muted); font-size: 13px; }
 
@@ -342,10 +342,12 @@
 
 
   @media (max-width: 820px) {
-    .hero-fig .notes { display: none; }
-    .notes-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 16px 0 0; padding: 0; list-style: none;
-      font: 700 21px Caveat, "Segoe Print", cursive; color: var(--accent); }
-    .hero { padding: 32px 0 72px; }
+    .hero { grid-template-columns: 1fr; padding: 32px 24px 64px; }
+    .hero > div:first-child { min-height: 0; }
+    .hero-fig { min-height: 0; }   /* stacked, nothing sits beside it */
+    .hero-fig .swatches { margin-top: 36px; }
+    .bowl { min-height: 0; margin-top: 40px; padding: 20px 0; }
+    .water { width: min(440px, 100%); height: auto; aspect-ratio: 1; top: 20px; }
     .turn { height: 340px; }
     .camera { margin-top: 20px; }
     .hero-fig.on .camera { margin-top: 84px; }
@@ -383,71 +385,62 @@
 
 <main>
   <div class="wrap hero">
-    <figure class="hero-fig">
-      <button type="button" class="turn" id="turn" aria-label="Goldfish, the screen on its front and the camera on its back. Turn it round">
-        <img id="turn-first" src="img/turn/orange-0.webp" alt="" draggable="false">
-        <canvas id="screen" width="240" height="320" aria-label="The device's screen"></canvas>
-        <span class="screen-hit" aria-hidden="true"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v4M15 2v4M6 6h12v5a6 6 0 0 1-12 0zM12 17v5"/></svg>Plug it in</span></span>
-        <span class="boot" aria-hidden="true">Loading firmware…</span>
-        <svg class="plug" viewBox="0 0 46 120" aria-hidden="true">
-          <defs><linearGradient id="cord-fade" x1="0" y1="42" x2="0" y2="120" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#2B3338"/><stop offset="1" stop-color="#2B3338" stop-opacity="0"/></linearGradient></defs>
-          <rect x="6" y="8" width="34" height="34" rx="8" fill="#2B3338"/>
-          <path d="M23 40v80" stroke="url(#cord-fade)" stroke-width="9"/>
-        </svg>
-      </button>
-      <div class="swatches" role="group" aria-label="Case colour">
-        <button type="button" data-c="orange" aria-pressed="true" aria-label="Orange" style="--sw: var(--case-orange)"></button>
-        <button type="button" data-c="black" aria-pressed="false" aria-label="Black" style="--sw: var(--case-black)"></button>
-        <button type="button" data-c="blue" aria-pressed="false" aria-label="Blue" style="--sw: var(--case-blue)"></button>
-        <button type="button" data-c="white" aria-pressed="false" aria-label="White" style="--sw: var(--case-white)"></button>
-      </div>
-      <svg class="notes" viewBox="0 0 760 440" aria-hidden="true">
-        <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L8.5 5 L1 9"/></marker></defs>
-        <text class="idle" x="44" y="78">2″ touch screen</text>
-        <path class="idle" d="M120 92 C 150 120, 205 112, 252 130" marker-end="url(#ah)"/>
-        <text class="idle" x="16" y="262">off-the-shelf hardware</text>
-        <path class="idle" d="M150 274 C 185 290, 212 262, 236 240" marker-end="url(#ah)"/>
-        <text class="idle" x="552" y="262">open-source firmware</text>
-        <path class="idle" d="M566 276 C 552 304, 532 300, 508 290" marker-end="url(#ah)"/>
-        <text class="idle" x="560" y="88">camera on the back</text>
-        <path class="idle" d="M612 100 C 602 140, 570 156, 526 160" marker-end="url(#ah)"/>
-        <text class="live" x="40" y="150">it's running!</text>
-        <text class="live" x="40" y="176">tap the screen</text>
-        <path class="live" d="M150 190 C 180 214, 214 206, 250 196" marker-end="url(#ah)"/>
-      </svg>
-      <div class="power">
-        <button type="button" id="power-on">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v4M15 2v4M6 6h12v5a6 6 0 0 1-12 0zM12 17v5"/></svg>
-          Plug it in, to run the real firmware here in your browser
-        </button>
-      </div>
-      <div class="camera" role="group" aria-label="Things to try">
-        <div class="unplug">
-          <button type="button" id="power-off">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v4M15 2v4M6 6h12v5a6 6 0 0 1-12 0zM12 17v5"/><path d="M3 3l18 18"/></svg>
-            Unplug to forget
+    <div>
+      <h1>Less to trust.</h1>
+      <p class="sub">A ~$20 bitcoin signer, built from off&#8209;the&#8209;shelf parts. It reads your backup with its camera, signs through QR&nbsp;codes, and forgets everything when you unplug it.</p>
+      <div class="actions">
+        <div class="buttons">
+          <a class="cta" href="parts/">
+            Get yours
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </a>
+          <button type="button" class="ghost" id="power-on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v4M15 2v4M6 6h12v5a6 6 0 0 1-12 0zM12 17v5"/></svg>
+            Try it
           </button>
         </div>
-        <small id="power-status">Starting…</small>
+        <p>Open source. Don't trust, <a href="#verify">verify</a>.</p>
       </div>
-      <figcaption><ul class="notes-list"><li>2″ touch screen</li><li>camera on the back</li><li>off-the-shelf hardware</li><li>open-source firmware</li></ul></figcaption>
-    </figure>
-    <h1>Less to trust.</h1>
-    <p class="sub">A ~$20 bitcoin signer, built from off&#8209;the&#8209;shelf parts.<br> It reads your backup with its camera, signs through QR&nbsp;codes, and forgets everything when you unplug it.</p>
-    <ul class="absent">
-      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="28" height="28" rx="7"/><circle cx="15.5" cy="15.5" r="2" fill="currentColor" stroke="none"/><circle cx="22" cy="22" r="2" fill="currentColor" stroke="none"/><circle cx="28.5" cy="28.5" r="2" fill="currentColor" stroke="none"/><path class="x" d="M8 38L36 6"/></svg><span>No random generator</span></li>
-      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="22" r="6.5"/><path d="M20.5 22H37M31 22v5.5M36 22v4"/><path class="x" d="M8 38L36 6"/></svg><span>No stored keys</span></li>
-      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a21.5 21.5 0 0 1 30 0M12.5 24.5a13.5 13.5 0 0 1 19 0M18 30.5a5.5 5.5 0 0 1 8 0"/><path class="x" d="M8 38L36 6"/></svg><span>No Wi-Fi or Bluetooth</span></li>
-      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="12" width="20" height="20" rx="4"/><path d="M18 12V7m8 5V7M18 37v-5m8 5v-5M12 18H7m5 8H7m30-8h-5m5 8h-5"/><path class="x" d="M8 38L36 6"/></svg><span>No secret chip</span></li>
-    </ul>
-    <div class="actions">
-      <a class="cta" href="parts/">
-        Get yours
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
-      <p>Open source. Don't trust, <a href="#verify">verify</a>.</p>
     </div>
+    <div class="bowl">
+      <canvas class="water" id="water" aria-hidden="true"></canvas>
+      <figure class="hero-fig">
+        <button type="button" class="turn" id="turn" aria-label="Goldfish, the screen on its front and the camera on its back. Turn it round">
+          <img id="turn-first" src="img/turn/orange-0.webp" alt="" draggable="false">
+          <img class="screen-still" src="img/screens/1_home.png" alt="" draggable="false">
+          <canvas id="screen" width="240" height="320" aria-label="The device's screen"></canvas>
+          <span class="screen-hit" aria-hidden="true"></span>
+          <span class="boot" aria-hidden="true">Starting…</span>
+          <svg class="plug" viewBox="0 0 46 120" aria-hidden="true">
+            <defs><linearGradient id="cord-fade" x1="0" y1="42" x2="0" y2="120" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#2B3338"/><stop offset="1" stop-color="#2B3338" stop-opacity="0"/></linearGradient></defs>
+            <rect x="6" y="8" width="34" height="34" rx="8" fill="#2B3338"/>
+            <path d="M23 40v80" stroke="url(#cord-fade)" stroke-width="9"/>
+          </svg>
+        </button>
+        <div class="swatches" role="group" aria-label="Case colour">
+          <button type="button" data-c="orange" aria-pressed="true" aria-label="Orange" style="--sw: var(--case-orange)"></button>
+          <button type="button" data-c="black" aria-pressed="false" aria-label="Black" style="--sw: var(--case-black)"></button>
+          <button type="button" data-c="blue" aria-pressed="false" aria-label="Blue" style="--sw: var(--case-blue)"></button>
+          <button type="button" data-c="white" aria-pressed="false" aria-label="White" style="--sw: var(--case-white)"></button>
+        </div>
+        <div class="camera" role="group" aria-label="Things to try">
+          <div class="unplug">
+            <button type="button" id="power-off">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v4M15 2v4M6 6h12v5a6 6 0 0 1-12 0zM12 17v5"/><path d="M3 3l18 18"/></svg>
+              Unplug to forget
+            </button>
+          </div>
+          <small id="power-status">Starting…</small>
+        </div>
+      </figure>
+    </div>
+    <ul class="absent">
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="28" height="28" rx="7"/><circle cx="15.5" cy="15.5" r="2" fill="currentColor" stroke="none"/><circle cx="22" cy="22" r="2" fill="currentColor" stroke="none"/><circle cx="28.5" cy="28.5" r="2" fill="currentColor" stroke="none"/><path class="x" d="M8 38L36 6"/></svg><b>No random generator</b>New seeds come from your dice, coins or drawn words.</li>
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="22" r="6.5"/><path d="M20.5 22H37M31 22v5.5M36 22v4"/><path class="x" d="M8 38L36 6"/></svg><b>No stored keys</b>The seed lives in RAM and goes on unplug.</li>
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a21.5 21.5 0 0 1 30 0M12.5 24.5a13.5 13.5 0 0 1 19 0M18 30.5a5.5 5.5 0 0 1 8 0"/><path class="x" d="M8 38L36 6"/></svg><b>No Wi-Fi or Bluetooth</b>No radio hardware, and no USB data while it runs. Only QR codes.</li>
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="12" width="20" height="20" rx="4"/><path d="M18 12V7m8 5V7M18 37v-5m8 5v-5M12 18H7m5 8H7m30-8h-5m5 8h-5"/><path class="x" d="M8 38L36 6"/></svg><b>No secret chip</b>Open-source firmware on an off-the-shelf board.</li>
+    </ul>
   </div>
 
   <section id="how">
@@ -859,7 +852,7 @@ show(0);
     touched = true;
     use(colour).catch(() => {});
     spinTo(Math.round(frame / FRAMES) * FRAMES);
-    powerStatus.textContent = 'Loading the firmware…';
+    powerStatus.textContent = 'Starting…';
     booting = goldfishSim(canvas, {
       base: 'sim/',
       onFirstFrame: () => {
@@ -867,12 +860,12 @@ show(0);
         fig.classList.add('screen-ready');
         powerStatus.textContent = 'Demo only, never type a real seed here.';
       },
-      onReboot: () => { powerStatus.textContent = 'The device would now restart as a USB drive, to take new firmware.'; },
+      onReboot: () => { powerStatus.textContent = 'The device would now restart, ready for an update.'; },
     }).then((s) => {
       sim = s;
     }).catch(() => {
       fig.classList.remove('booting', 'screen-ready');
-      powerStatus.textContent = 'This browser could not start the firmware.';
+      powerStatus.textContent = 'This browser couldn\'t start it.';
       booting = null;
     });
   });
@@ -898,6 +891,66 @@ show(0);
     }).catch(() => {});
     swatches.forEach((b) => { if (b.dataset.c !== colour) load(b.dataset.c).catch(() => {}); });
   });
+})();
+
+// The hero's water: the fish mark's rounded modules in a circle. A slow swell of tints runs
+// through it, and the pointer leaves rings of deeper blue that spread and fade.
+// When it first comes into view a drop lands behind the device, so it's clear the water moves.
+// Still for reduced motion; it only draws while on screen.
+(() => {
+  const cv = document.getElementById('water'), bowl = cv.closest('.bowl');
+  const N = 21, P = 19, C = 16.4, RX = 3.6, R = N * P / 2, W = N * P, H = W;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lo = [230, 244, 248], hi = [190, 225, 236], deep = [104, 176, 210];
+  const cells = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = i * P + P / 2, y = j * P + P / 2, d = Math.hypot(x - R, y - R);
+    if (d > R - 2) continue;
+    cells.push({ x, y, i, j, edge: d > R - P, seed: ((i * 73856093) ^ (j * 19349663)) % 97 / 97 });
+  }
+  const ctx = cv.getContext('2d');
+  const size = () => { const dpr = devicePixelRatio || 1, w = cv.clientWidth; cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr * H / W); ctx.setTransform(w * dpr / W, 0, 0, w * dpr / W, 0, 0); };
+  const rings = [];
+  let last = 0, seen = true, raf = 0, splashed = false;
+  const mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+  const draw = (now) => {
+    const t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+    for (let k = rings.length - 1; k >= 0; k--) if (t - rings[k].t > rings[k].life) rings.splice(k, 1);
+    for (const c of cells) {
+      const swell = still ? c.seed : 0.5 + 0.5 * Math.sin(c.i * 0.45 + c.j * 0.3 - t * 1.1 + c.seed * 2.4);
+      let col = mix(lo, hi, 0.25 + 0.55 * swell);
+      let glow = 0;
+      for (const g of rings) {
+        const age = t - g.t, r = age * g.v, d = Math.hypot(c.x - g.x, c.y - g.y);
+        glow = Math.max(glow, Math.exp(-(((d - r) / g.w) ** 2)) * (1 - age / g.life) * g.k);
+      }
+      if (glow > 0.01) col = mix(col, deep, Math.min(glow, 1) * 0.85);
+      ctx.globalAlpha = c.edge ? 0.6 : 1;
+      ctx.fillStyle = `rgb(${col})`;
+      ctx.beginPath(); ctx.roundRect(c.x - C / 2, c.y - C / 2, C, C, RX); ctx.fill();
+    }
+    raf = !still && seen ? requestAnimationFrame(draw) : 0;
+  };
+  const at = (e, k) => {
+    if (still) return;
+    const b = cv.getBoundingClientRect(), s = W / b.width;
+    rings.push({ x: (e.clientX - b.left) * s, y: (e.clientY - b.top) * s, t: performance.now() / 1000, k, v: 170, w: 16, life: 1.8 });
+  };
+  const splash = () => {
+    if (still || splashed) return;
+    splashed = true;
+    // two drops on the water beside the device, left then right
+    [[0, -0.78, 0.1], [450, 0.8, -0.25]].forEach(([ms, dx, dy]) => setTimeout(() =>
+      rings.push({ x: R + dx * R, y: R + dy * R, t: performance.now() / 1000, k: 1.15, v: 120, w: 18, life: 2.2 }), 900 + ms));
+  };
+  bowl.closest('.hero').addEventListener('pointermove', (e) => {
+    const now = performance.now();
+    if (now - last > 140) { last = now; at(e, 0.55); }
+  });
+  bowl.addEventListener('pointerdown', (e) => at(e, 1));
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) splash(); if (seen && !raf) raf = requestAnimationFrame(draw); }).observe(cv);
+  new ResizeObserver(() => { size(); if (!raf) draw(performance.now()); }).observe(cv);
 })();
 </script>
 </body>
