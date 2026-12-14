@@ -13,8 +13,8 @@ case "$here" in
   */.claude/worktrees/*) echo "Warning: $here is a worktree; the dock entry stops working once it is removed. Run this from the main checkout to keep it." >&2 ;;
 esac
 data=${XDG_DATA_HOME:-$HOME/.local/share}
-mkdir -p "$data/applications" "$data/icons/hicolor/256x256/apps"
-cp "$here/src-tauri/icons/icon.png" "$data/icons/hicolor/256x256/apps/goldfish-companion.png"
+mkdir -p "$data/applications" "$data/icons/hicolor/512x512/apps"
+cp "$here/src-tauri/icons/icon.png" "$data/icons/hicolor/512x512/apps/goldfish-companion.png"
 cat > "$data/applications/goldfish-companion.desktop" <<EOF
 [Desktop Entry]
 Type=Application

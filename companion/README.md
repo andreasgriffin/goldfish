@@ -391,8 +391,10 @@ must match `ui/`.
 - Test vectors: read `firmware/test/fixtures/` and `firmware/sim/samples/`
   rather than copying them.
 - Marks come from `marketing/companion/`: `ui/dove.svg` is a copy of
-  `dove-mark.svg`, and `src-tauri/icons/icon.png` is `dove-icon.svg` drawn at
-  256 px.
+  `dove-mark.svg`, and the PNGs in `src-tauri/icons/` are `dove-icon.svg` drawn
+  at 32, 64, 128 and 512 px (`cargo tauri icon ../marketing/companion/dove-icon.svg`,
+  keeping only those PNGs), so Linux launchers and docks get a sharp icon at
+  every size.
 
 ## Run
 
@@ -406,7 +408,9 @@ cargo test                # logic tests; the regtest ones need bitcoind and bitc
 cd .. && uv run --with-requirements ../firmware/e2e/requirements.txt pytest e2e   # with the simulator
 ```
 
-The dock shows a generic icon until a desktop entry names the app: run
+Installed from the `.deb`, the command is `dove` (`mainBinaryName` in
+`tauri.conf.json`; the Rust package stays `goldfish-companion`). With `cargo
+run` the dock shows a generic icon until a desktop entry names the app: run
 `./desktop-entry.sh` once (it writes `goldfish-companion.desktop` and the icon
 into `~/.local/share`, launching the debug build of this checkout, so run it
 from the main checkout rather than a worktree).
