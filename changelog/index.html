@@ -114,6 +114,7 @@
   .big h3 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; margin: 0 0 16px; }
   .big p { font-size: 18px; max-width: 40ch; }
   .big .device { --w: 210px; margin-right: 12px; rotate: 3deg; }
+  .big .win.shot { width: 230px; margin-right: 12px; rotate: 3deg; }
   .note { display: inline-block; margin-left: 8px; font: 700 26px/1 var(--hand); color: var(--fish); rotate: -8deg; }
 
   /* the rest worth a picture */
@@ -225,6 +226,15 @@
   <section class="week" id="dec-7" data-week="2026-12-07">
     <div class="when"><h2><span class="ago"></span><span class="dates">7–12 December</span></h2></div>
 
+    <article class="big ink">
+      <div>
+        <p class="kicker">Find payments</p>
+        <h3>Private, with or without your own node.</h3>
+        <p>Dove finds your payments with compact block filters (BIP 157/158), over its built-in Tor by default, so no server learns your addresses. Now you can turn on decoy blocks, so the peers that send blocks can't tell which are yours, and if you run Bitcoin Core, even pruned, Dove can use it instead.</p>
+      </div>
+      <div class="win shot"><img src="../wallet/img/find_private.webp" width="953" height="1616" alt="Dove's Find payments settings: Private, Use Tor and Decoy blocks switched on" loading="lazy"></div>
+    </article>
+
     <div class="also">
       <div class="grp "><h4>Goldfish</h4><ul>
         <li><b>Loading a multisig wallet</b> asks you to check its first address on another cosigner too, so you'd notice if a wallet app slipped in a key of its own.</li>
@@ -234,7 +244,6 @@
       </ul></div>
       <div class="grp d"><h4>Dove</h4><ul>
         <li><b>Sending</b> lets you pick which coins to spend: tick them in the list under the fee. All sends everything in them, less the fee, so sending All to your own address merges them into one. Broadcast shows each step, and offers other ways to send if it's still waiting after 30 seconds.</li>
-        <li><b>Finding your payments</b> can come from your own Bitcoin Core node, a pruned one too, instead of Bitcoin's network over Tor.</li>
         <li><b>Scanning Goldfish's screen</b> no longer goes black on some Linux laptops, and a dark preview shows how to hold up the QR. Big signed transactions come back in fewer frames.</li>
         <li><b>Dove 0.3</b> comes for macOS and Windows too, though nobody has tried those on a real Mac or PC yet. Get it from <a href="../wallet/">Dove's page</a>.</li>
       </ul></div>
@@ -254,7 +263,7 @@
         <h3>Your handwriting, read in more places.</h3>
         <p>Dim rooms, blurry photos, three columns, a title above the list: Goldfish reads far more of your words now. When it's too dark it asks for more light, and a new camera button takes the picture when you're ready.</p>
       </div>
-      <div class="device"><div class="glass"><img src="../img/screens/3_seed_loaded.png" alt="Ready to sign: the seed read from a handwritten backup, fingerprint 8b21 8e81" loading="lazy"></div></div>
+      <div class="device"><div class="glass"><img src="../img/screens/2_scan.webp" alt="Scan seed screen: a handwritten word card in the camera view, above the camera button" loading="lazy"></div></div>
     </article>
 
     <div class="also">
