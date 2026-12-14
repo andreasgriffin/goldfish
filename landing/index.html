@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Goldfish: sign and forget</title>
-<meta name="description" content="Most hardware wallets remember your keys. Goldfish forgets them. It reads your paper backup, signs, and forgets everything when you unplug it.">
+<meta name="description" content="A ~$20 bitcoin signer, built from off-the-shelf parts. It reads your backup with its camera, signs through QR codes, and forgets everything when you unplug it.">
 <link rel="canonical" href="https://goldfish.getalby.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Goldfish">
 <meta property="og:title" content="Goldfish: sign and forget">
-<meta property="og:description" content="Most hardware wallets remember your keys. Goldfish forgets them. It reads your paper backup, signs, and forgets everything when you unplug it. Off-the-shelf parts, snapped into a case.">
+<meta property="og:description" content="A ~$20 bitcoin signer, built from off-the-shelf parts. It reads your backup with its camera, signs through QR codes, and forgets everything when you unplug it.">
 <meta property="og:url" content="https://goldfish.getalby.com/">
 <meta property="og:image" content="https://goldfish.getalby.com/img/social/landing.png">
 <meta property="og:image:width" content="1200">
@@ -102,12 +102,9 @@
   .turn img { width: 100%; height: 100%; pointer-events: none; }
   .turn.ready img { visibility: hidden; }
   .hero-fig .notes text, .hero-fig .notes path { transition: opacity 160ms var(--ease-out); }
-  .hero-fig.away .notes .front { opacity: 0; }
   /* Plugged in and booted: the notes about the hardware make way for one saying it's live */
   .hero-fig .notes .live, .hero-fig.on .notes .idle { opacity: 0; }
   .hero-fig.screen-ready .notes .live { opacity: 1; }
-  /* Plugged in: "power via USB" points at the cable */
-  .hero-fig:not(.on) .notes .wired { opacity: 0; }
   .swatches { display: flex; align-items: center; justify-content: center; gap: 8px; height: 28px; margin-top: 16px; font-size: 14px; color: var(--faint); }
   /* an 18px dot in a 28px button, so it stays easy to tap. Borders, not box-shadows,
      draw the edge and the ring: Firefox anti-aliases a box-shadow on a circle badly. */
@@ -175,7 +172,17 @@
   .camera button:hover { border-color: var(--muted); }
   .camera > small { display: block; margin-top: 12px; text-align: center; color: var(--faint); font-size: 13px; }
   h1 { font-size: clamp(42px, 7.6vw, 72px); letter-spacing: -0.02em; line-height: 1.02; max-width: 12ch; margin: 0 auto; }
-  .hero .sub { color: var(--muted); font-size: clamp(17px, 2.2vw, 20px); margin: 20px auto 0; max-width: 34ch; }
+  .hero .sub { color: var(--muted); font-size: clamp(17px, 2.2vw, 20px); margin: 20px auto 0; max-width: 48ch; text-wrap: balance; }
+  /* What isn't inside: an outline icon in a soft circle, struck through in orange */
+  .absent { list-style: none; padding: 0; margin: 30px auto 8px; display: grid; grid-template-columns: repeat(4, 160px); justify-content: center; gap: 16px; }
+  .absent li { white-space: nowrap; display: grid; justify-items: center; align-content: start; gap: 12px; font-size: 15px; color: var(--muted); line-height: 1.3; text-align: center; }
+  .absent svg { width: 56px; height: 56px; padding: 14px; box-sizing: content-box; border-radius: 50%; background: var(--raised); color: var(--muted); }
+  .absent .x { stroke: var(--fish); stroke-width: 3; }
+  @media (max-width: 760px) {
+    .hero .sub br { display: none; }
+    .absent { grid-template-columns: repeat(2, 150px); gap: 20px 14px; }
+    .absent svg { width: 40px; height: 40px; padding: 12px; }
+  }
   .cta {
     display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 24px; margin-top: 32px;
     border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 600; font-size: 16px; text-decoration: none;
@@ -183,17 +190,10 @@
   }
   .cta:active { transform: scale(.98); }
   .cta svg { width: 18px; height: 18px; }
-  .more { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 22px; margin-top: 18px; font-size: 14px; color: var(--muted); }
-  .more a { text-underline-offset: 3px; text-decoration-color: var(--line); }
-  .more a:hover { color: var(--text); }
-  .status {
-    display: inline-flex; gap: 10px; align-items: baseline; text-align: left; margin-top: 44px; padding: 10px 16px;
-    border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 15px; max-width: 56ch;
-  }
-  .status b {                  /* the hero's small tag */
-    background: var(--raised); color: var(--text); font-size: 12px; font-weight: 600; letter-spacing: .08em;
-    text-transform: uppercase; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
-  }
+  /* the hero's button, with the open-source line under it */
+  .actions { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 32px; }
+  .actions .cta { margin-top: 0; }
+  .actions p { color: var(--muted); font-size: 13px; }
 
   section { padding: 88px 0; border-top: 1px solid var(--line); }
 
@@ -242,6 +242,8 @@
   .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 48px; }
   .facts svg { width: 44px; height: 44px; margin-bottom: 16px; }
   .facts p { color: var(--muted); margin-top: 6px; font-size: 16px; }
+  .facts.four { grid-template-columns: repeat(4, 1fr); gap: 32px; }
+  @media (max-width: 1000px) { .facts.four { grid-template-columns: repeat(2, 1fr); } }
 
   /* ---- text beside a picture */
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
@@ -253,11 +255,15 @@
   .trio .device:nth-child(1) { --case: var(--case-black); }
   .trio .device:nth-child(2) { translate: 0 -24px; z-index: 1; }
   .trio .device:nth-child(3) { --case: var(--case-white); }
+  /* multisig: Goldfish next to two signers of any other make */
+  .cosigners { display: flex; justify-content: center; align-items: center; gap: 14px; }
+  .cosigners .device { --w: 120px; }
+  .cosigners .plus { font-size: 28px; font-weight: 600; color: var(--faint); }
+  .cosigners .other {
+    width: calc(120px * 1.14); aspect-ratio: 137 / 197; flex: none; display: grid; place-items: center;
+    border: 2px dashed var(--line); border-radius: 11px; font-size: 56px; font-weight: 600; color: var(--faint);
+  }
   .photo { border-radius: 20px; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-  .ways { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 14px; }
-  .ways li { display: grid; grid-template-columns: 10px 1fr; gap: 14px; align-items: baseline; color: var(--muted); }
-  .ways li::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
-  .ways b { color: var(--text); font-weight: 600; }
 
   .also { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 40px; margin-top: 40px; }
   .also p { color: var(--muted); font-size: 16px; margin-top: 4px; }
@@ -269,22 +275,6 @@
   .companion p { color: var(--muted); font-size: 16px; margin-top: 4px; }
   .companion .cta { margin: 0; white-space: nowrap; }
   @media (max-width: 760px) { .companion { grid-template-columns: 1fr; } .companion .cta { justify-self: start; } }
-
-  /* ---- build */
-  .build { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
-  .build div { padding: 22px; border-radius: 16px; background: var(--raised); }
-  .build p { color: var(--muted); font-size: 15px; margin-top: 4px; }
-  /* the 3D assembly demo (assemble/demo.js) fills this panel when the section comes near;
-     until then it says it is loading, and where 3D can't be shown the panel is taken away */
-  .assembly { margin-top: 32px; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; background: var(--raised);
-              display: grid; place-items: center; color: var(--faint); font-size: 15px; }
-  .assembly[hidden] { display: none; }
-  .build ~ .photo { margin-top: 24px; aspect-ratio: 16 / 7; object-position: 50% 42%; }
-  @media (max-width: 640px) { .assembly { aspect-ratio: 4 / 5; } }
-  .build { margin-top: 16px; }
-  .build-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px; }
-  .build-head .cta { margin: 0; }
-  .cta.below { display: none; }   /* phones: the button goes after the cards, not between heading and intro */
 
   /* ---- questions: a disclosure list */
   .faq { max-width: 760px; margin-top: 40px; border-top: 1px solid var(--line); }
@@ -352,8 +342,6 @@
 
 
   @media (max-width: 820px) {
-    .build-head .cta { display: none; }
-    .cta.below { display: flex; justify-content: center; margin-top: 20px; }
     .hero-fig .notes { display: none; }
     .notes-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 16px 0 0; padding: 0; list-style: none;
       font: 700 21px Caveat, "Segoe Print", cursive; color: var(--accent); }
@@ -371,9 +359,12 @@
     .school .swim:first-of-type .say { left: 62%; }   /* off the tank's left edge while it drifts */
     .demo, .split { grid-template-columns: 1fr; gap: 40px; }
     .stage { margin: 0 auto; order: -1; }   /* device above the steps, so a tap on a step shows */
-    .facts, .also, .build { grid-template-columns: 1fr; gap: 28px; }
-    .build { gap: 12px; }
+    .facts, .facts.four, .also { grid-template-columns: 1fr; gap: 28px; }
     .trio .device { --w: 112px; }
+    .cosigners { gap: 8px; }
+    .cosigners .device { --w: 76px; }
+    .cosigners .other { width: calc(76px * 1.14); border-radius: 7px; font-size: 36px; }
+    .cosigners .plus { font-size: 20px; }
     .trio .device + .device { margin-left: -30px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -413,20 +404,17 @@
       </div>
       <svg class="notes" viewBox="0 0 760 440" aria-hidden="true">
         <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L8.5 5 L1 9"/></marker></defs>
-        <text class="front idle" x="44" y="78">2″ touch screen</text>
-        <path class="front idle" d="M120 92 C 150 120, 205 112, 252 130" marker-end="url(#ah)"/>
-        <text class="front idle" x="20" y="262">no Wi-Fi, no Bluetooth</text>
-        <path class="front idle" d="M150 274 C 185 290, 212 262, 236 240" marker-end="url(#ah)"/>
+        <text class="idle" x="44" y="78">2″ touch screen</text>
+        <path class="idle" d="M120 92 C 150 120, 205 112, 252 130" marker-end="url(#ah)"/>
+        <text class="idle" x="16" y="262">off-the-shelf hardware</text>
+        <path class="idle" d="M150 274 C 185 290, 212 262, 236 240" marker-end="url(#ah)"/>
+        <text class="idle" x="552" y="262">open-source firmware</text>
+        <path class="idle" d="M566 276 C 552 304, 532 300, 508 290" marker-end="url(#ah)"/>
         <text class="idle" x="560" y="88">camera on the back</text>
         <path class="idle" d="M612 100 C 602 140, 570 156, 526 160" marker-end="url(#ah)"/>
         <text class="live" x="40" y="150">it's running!</text>
         <text class="live" x="40" y="176">tap the screen</text>
         <path class="live" d="M150 190 C 180 214, 214 206, 250 196" marker-end="url(#ah)"/>
-        <text class="front" x="550" y="254">your seed is</text>
-        <text class="front" x="550" y="278">never saved</text>
-        <path class="front" d="M562 292 C 548 318, 530 312, 506 300" marker-end="url(#ah)"/>
-        <text class="front wired" x="462" y="440">power via USB</text>
-        <path class="front wired" d="M456 432 C 434 430, 420 420, 412 402" marker-end="url(#ah)"/>
       </svg>
       <div class="power">
         <button type="button" id="power-on">
@@ -443,19 +431,23 @@
         </div>
         <small id="power-status">Starting…</small>
       </div>
-      <figcaption><ul class="notes-list"><li>2″ touch screen</li><li>no Wi-Fi, no Bluetooth</li><li>camera on the back</li><li>your seed is never saved</li><li>power via USB</li></ul></figcaption>
+      <figcaption><ul class="notes-list"><li>2″ touch screen</li><li>camera on the back</li><li>off-the-shelf hardware</li><li>open-source firmware</li></ul></figcaption>
     </figure>
-    <h1>Sign and forget.</h1>
-    <p class="sub">Most hardware wallets remember your keys. Goldfish forgets them. It reads your paper backup, signs, and forgets everything when you unplug it. Off-the-shelf parts, snapped into a case.</p>
-    <a class="cta" href="#build">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-      Build one yourself
-    </a>
-    <div class="more">
-      <a href="#how">How it works</a>
-      <a href="https://github.com/getAlby/goldfish">Source on GitHub</a>
+    <h1>Less to trust.</h1>
+    <p class="sub">A ~$20 bitcoin signer, built from off&#8209;the&#8209;shelf parts.<br> It reads your backup with its camera, signs through QR&nbsp;codes, and forgets everything when you unplug it.</p>
+    <ul class="absent">
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="28" height="28" rx="7"/><circle cx="15.5" cy="15.5" r="2" fill="currentColor" stroke="none"/><circle cx="22" cy="22" r="2" fill="currentColor" stroke="none"/><circle cx="28.5" cy="28.5" r="2" fill="currentColor" stroke="none"/><path class="x" d="M8 38L36 6"/></svg><span>No random generator</span></li>
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="22" r="6.5"/><path d="M20.5 22H37M31 22v5.5M36 22v4"/><path class="x" d="M8 38L36 6"/></svg><span>No stored keys</span></li>
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a21.5 21.5 0 0 1 30 0M12.5 24.5a13.5 13.5 0 0 1 19 0M18 30.5a5.5 5.5 0 0 1 8 0"/><path class="x" d="M8 38L36 6"/></svg><span>No Wi-Fi or Bluetooth</span></li>
+      <li><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="12" width="20" height="20" rx="4"/><path d="M18 12V7m8 5V7M18 37v-5m8 5v-5M12 18H7m5 8H7m30-8h-5m5 8h-5"/><path class="x" d="M8 38L36 6"/></svg><span>No secret chip</span></li>
+    </ul>
+    <div class="actions">
+      <a class="cta" href="parts/">
+        Get yours
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <p>Open source. Don't trust, <a href="#verify">verify</a>.</p>
     </div>
-    <div><p class="status"><b>Open source</b><span>Don't trust, <a href="#verify">verify</a>.</span></p></div>
   </div>
 
   <section id="how">
@@ -511,22 +503,27 @@
 
   <section>
     <div class="wrap">
-      <h2>Less to trust</h2>
-      <div class="facts">
+      <h2>How it stays simple</h2>
+      <div class="facts four">
         <div>
           <svg viewBox="0 0 44 44" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="9" width="30" height="26" rx="6" fill="#FF7A2F"/><path d="M15 9V5m7 4V5m7 4V5M15 39v-4m7 4v-4m7 4v-4" stroke="#FF7A2F" stroke-width="3"/><path d="M17 18l10 8m0-8l-10 8" stroke="#14222B" stroke-width="3"/></svg>
           <h3>Nothing is saved</h3>
-          <p>The seed lives in memory only. The firmware never writes to storage, so an unplugged device holds nothing. Leave it on your desk: your paper backup is the one thing to keep safe.</p>
+          <p>The seed lives in memory only, never in storage. Unplugged, the device holds nothing, so no one who steals or finds it can extract your seed from it.</p>
         </div>
         <div>
           <svg viewBox="0 0 44 44" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a23 23 0 0 1 32 0M12 25a14.5 14.5 0 0 1 20 0" stroke="#FF7A2F" stroke-width="4"/><circle cx="22" cy="33" r="3.5" fill="#FF7A2F"/><path d="M7 39L37 6" stroke="#14222B" stroke-width="4"/></svg>
           <h3>No radio, no USB data</h3>
-          <p>The board has no Wi-Fi or Bluetooth hardware, and the firmware has no USB stack: the cable only powers it. Use a charger or a power bank.</p>
+          <p>The board has no Wi-Fi or Bluetooth hardware, so nothing can reach it over the air and your seed can't be sent out that way. The firmware has no USB stack either: the cable only powers it.</p>
         </div>
         <div>
           <svg viewBox="0 0 44 44" aria-hidden="true"><g fill="#FF7A2F"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="25" y="5" width="14" height="14" rx="3"/><rect x="5" y="25" width="14" height="14" rx="3"/><rect x="25" y="25" width="6" height="6" rx="1.5"/><rect x="33" y="33" width="6" height="6" rx="1.5"/></g><g fill="#14222B"><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="29.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="29.5" width="5" height="5" rx="1"/></g></svg>
           <h3>QR codes in, QR codes out</h3>
-          <p>Seeds, transactions and addresses come in through the camera. Signatures leave on the screen.</p>
+          <p>Seeds, transactions and addresses come in through the camera, and signatures leave on the screen. One communication channel, and no other, keeps the attack surface small.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 44 44" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 21v-8a8 8 0 0 1 16 0v1" stroke="#FF7A2F" stroke-width="4"/><rect x="7" y="19" width="30" height="20" rx="6" fill="#FF7A2F"/><circle cx="22" cy="27" r="3" fill="#14222B"/><path d="M22 28v5" stroke="#14222B" stroke-width="3"/></svg>
+          <h3>No secret chip</h3>
+          <p>Signers that store keys need a special chip to guard them. Goldfish stores nothing, so it needs none: open-source firmware on a general-purpose microcontroller.</p>
         </div>
       </div>
     </div>
@@ -536,12 +533,8 @@
     <div class="wrap split">
       <div>
         <h2>You are the random number generator</h2>
-        <p class="lede">The firmware has none. A new seed is made only from what you put in.</p>
-        <ul class="ways">
-          <li><span><b>Roll a die</b> 50 times for 12 words.</span></li>
-          <li><span><b>Flip a coin</b> 128 times.</span></li>
-          <li><span><b>Draw 11 words</b> yourself. The last one comes from coin flips.</span></li>
-        </ul>
+        <p class="lede">Bad randomness has broken more than one wallet: seeds weak enough to guess, and signatures that gave the key away. Goldfish has no random number generator at all. Your seed comes only from what you put in, and every signature is worked out the same way each time.</p>
+        <p class="lede">Roll a die, flip a coin or pick words. The device walks you through it.</p>
       </div>
       <div class="trio">
         <div class="device"><div class="glass"><img src="img/screens/16_dice.png" alt="Dice rolls screen: 23 of 50 rolls entered"></div></div>
@@ -562,6 +555,38 @@
     </div>
   </section>
 
+  <section id="multisig">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <h2>One key in a multi-vendor multisig</h2>
+          <p class="lede">A multisig wallet with signers from different makers has no single maker to trust: a bug or a backdoor in one of them can't move your coins alone. At about $20, Goldfish is a cheap way to add a key of another kind.</p>
+        </div>
+        <div class="cosigners" role="img" aria-label="Goldfish plus two signers from other makers">
+          <div class="device"><div class="glass"><img src="img/screens/44_multisig_wallet.png" alt=""></div></div>
+          <span class="plus" aria-hidden="true">+</span>
+          <div class="other" aria-hidden="true">?</div>
+          <span class="plus" aria-hidden="true">+</span>
+          <div class="other" aria-hidden="true">?</div>
+        </div>
+      </div>
+      <div class="facts">
+        <div>
+          <h3>Another design</h3>
+          <p>Its own open firmware on a general-purpose board with a camera: not a second copy of a signer you already own.</p>
+        </div>
+        <div>
+          <h3>Your own randomness</h3>
+          <p>Its seed comes from your dice or coins, so a weak random number generator in another signer can't weaken this key.</p>
+        </div>
+        <div>
+          <h3>Standard formats</h3>
+          <p>Native segwit sorted multisig, up to 15 keys. Scan the wallet's descriptor, check it on the device, sign your part. Set up, signed and broadcast as a 2-of-3 with Sparrow.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section>
     <div class="wrap">
       <h2>Also in there</h2>
@@ -571,7 +596,7 @@
         <div><h3>Child seeds</h3><p>Derive a BIP-85 child seed and back it up like a new one.</p></div>
         <div><h3>Passphrase</h3><p>Add a BIP-39 passphrase. Only the derived key is kept, and only until you unplug.</p></div>
         <div><h3>Connect a wallet</h3><p>Show your xpub as a QR so a wallet app can watch your balance and build transactions.</p></div>
-        <div><h3>Native segwit only</h3><p>Single-sig and sorted multisig, on mainnet and testnet.</p></div>
+        <div><h3>Mainnet and testnet</h3><p>Practise on testnet first, then sign for real. Native segwit addresses, single-sig or multisig.</p></div>
       </div>
       <div class="companion">
         <div class="pair"><img src="wallet/goldfish-icon.svg" alt=""><img src="wallet/dove-icon.svg" alt=""></div>
@@ -581,29 +606,15 @@
     </div>
   </section>
 
-  <section id="build">
-    <div class="wrap">
-      <div class="build-head">
-        <h2>Build one</h2>
-        <a class="cta" href="parts/">Start building →</a>
-      </div>
-      <p class="lede">One off-the-shelf board with a touch screen and camera, one printed case. No soldering.</p>
-      <div class="assembly" id="assembly" data-assembly-demo="short" hidden><span>Loading the assembly demo…</span></div>
-      <div class="build">
-        <div><h3>What it costs</h3><p>About $20 for the board with its camera, from Waveshare (ships worldwide), Amazon or Newegg in the US, or Switch Science in Japan. Plus printing the case.</p></div>
-        <div><h3>What you need</h3><p>A computer and a USB-C data cable to flash it. A 3D printer, or a printing service that posts you the case.</p></div>
-        <div><h3>How hard it is</h3><p>No soldering and no tools. The camera's ribbon cable is the only fiddly part, and the guide shows it step by step.</p></div>
-      </div>
-      <a class="cta below" href="parts/">Start building →</a>
-      <img class="photo" src="img/renders/06_lineup.png" alt="Render: four signers in graphite, white and orange cases showing different screens" loading="lazy">
-    </div>
-  </section>
-
   <section id="faq">
     <div class="wrap">
       <h2>Questions</h2>
       <p class="lede">What people ask before they trust a signer with their seed.</p>
       <div class="faq">
+        <details>
+          <summary>How easy is it to build?</summary>
+          <p>No soldering and no tools: it's basically an all-in-one board. The camera needs to be plugged in, and the <a href="assemble/">animated guide</a> shows it step by step. Once you have the parts, putting it together takes a couple of minutes.</p>
+        </details>
         <details>
           <summary>Can data leak over the USB cable?</summary>
           <p>The firmware has no USB stack, so while it runs the cable only powers it and a computer doesn't see it. The chip's built-in bootloader stays reachable over USB whatever the firmware does, so power it from a charger or a power bank, not a computer, while a seed is loaded. Update firmware is the one time it talks over USB: you choose it on the home screen, with no seed loaded, and the board restarts as a USB drive.</p>
@@ -611,6 +622,14 @@
         <details>
           <summary>Does it have Wi-Fi or Bluetooth?</summary>
           <p>No. The board has no radio hardware at all, so there is nothing to remove or switch off.</p>
+        </details>
+        <details>
+          <summary>Does the firmware use any randomness?</summary>
+          <p>No, not for seeds and not for signing. A new seed is made only from your dice rolls, coin flips or drawn words. Signing is fully deterministic: the same seed and the same transaction give the same signature, byte for byte, every time.</p>
+        </details>
+        <details>
+          <summary>Is the device ready for post-quantum signatures?</summary>
+          <p>There is no consensus yet on what will replace the signatures bitcoin uses today, so this is based on what is known today. One scheme being drafted is SHRINCS: signatures made from hashes only, 5,777 bytes each where today's is 64. In tests, signing with SHRINCS on Goldfish takes about 11 seconds, and sending the signature back by QR code takes 10 to 20 seconds. It is a test, not part of the released firmware. <a href="blog/post-quantum-signatures-on-goldfish/">More in the blog</a>.</p>
         </details>
         <details>
           <summary>What stays in memory, and when is it gone?</summary>
@@ -679,8 +698,6 @@ Start your answer with a plain yes or no: did you find a way I could lose money,
 
 <!-- layout:footer -->
 
-<!-- "Build one" shows the 3D assembly demo in place: it loads when the section comes near (assemble/demo-loader.js) -->
-<script src="assemble/demo-loader.js" defer></script>
 <script src="sim/sim.js"></script>
 <script>
 // Run the decorative swim loops only while the school is visible.
@@ -759,7 +776,6 @@ show(0);
     if (f === lastDrawn) return;
     lastDrawn = f;
     turn.style.backgroundPosition = `${(f % COLS) / (COLS - 1) * 100}% ${Math.floor(f / COLS) / (ROWS - 1) * 100}%`;
-    fig.classList.toggle('away', f > 2 && f < FRAMES - 2);
     fig.classList.toggle('front', f === 0);
   }
   async function use(c) {

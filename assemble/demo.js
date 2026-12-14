@@ -1,5 +1,5 @@
-// The 3D assembly demo: board, camera and case going together, on /assemble/ and the landing
-// page's "Build one". Everything is drawn here in code (no model files): sizes and positions
+// The 3D assembly demo: board, camera and case going together, on /assemble/.
+// Everything is drawn here in code (no model files): sizes and positions
 // come from case/parts/board.gcad and case/parts/case.gcad, the small parts on the back of the
 // board from Waveshare's product photos. It is a picture of the steps, not a fit check; the
 // gcad files stay the source for that. Captions must match the steps on assemble/index.html.
