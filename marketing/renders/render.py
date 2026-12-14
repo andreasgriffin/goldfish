@@ -48,11 +48,11 @@ def want(n):
 
 
 if want("1"):   # hero: reviewing a transaction
-    device("dev_a", GRAPHITE, "7_psbt_overview", (0, 0, UP), (0, 0, math.radians(22)))
+    device("dev_a", SIGNAL, "7_psbt_overview", (0, 0, UP), (0, 0, math.radians(22)))
     shoot("01_hero_review.png", (9, -16, 15), (0, 0.2, 0.8), (0, 0.3, 1.7))
     clear_devices()
 if want("2"):   # back: camera
-    device("dev_b", GRAPHITE, "4_seed_menu", (0, 0, DOWN), (0, math.pi, math.radians(15)))
+    device("dev_b", SIGNAL, "4_seed_menu", (0, 0, DOWN), (0, math.pi, math.radians(15)))
     shoot("02_back.png", (-10, -15, 12), (0, 0.2, 0.6), (0, 0.5, 1.7))
     clear_devices()
 if want("3"):   # colourways across the flow
@@ -67,7 +67,7 @@ if want("4"):   # edge: USB-C and buttons
     shoot("04_edge.png", (13, -20, 6), (0, -0.6, 0.9), (1.2, -1.8, 0.9), lens=100)
     clear_devices()
 if want("5"):   # top-down wallet menu, close
-    device("dev_g", BONE, "4_seed_menu", (0, 0, UP), (0, 0, math.radians(-8)))
+    device("dev_g", SIGNAL, "4_seed_menu", (0, 0, UP), (0, 0, math.radians(-8)))
     shoot("05_wallet_topdown.png", (2.5, -10, 21), (0, 0.4, 0.8), (0, 0.2, 1.7), lens=85)
     clear_devices()
 if want("6"):   # lineup: start, new seed, wallet menu, connect wallet
@@ -78,7 +78,7 @@ if want("6"):   # lineup: start, new seed, wallet menu, connect wallet
     shoot("06_lineup.png", (0, -20, 40), (0, 0.6, 0.8), (0, 0, 1.7), lens=78)
     clear_devices()
 if want("7"):   # hero: start screen, whole device in view
-    device("dev_l", GRAPHITE, "1_home", (0, 0, UP), (0, 0, math.radians(18)))
+    device("dev_l", SIGNAL, "1_home", (0, 0, UP), (0, 0, math.radians(18)))
     shoot("07_hero_home.png", (7, -15, 17), (0.3, -0.6, 0.9), (0, 0.4, 1.7), lens=70)
     clear_devices()
 if want("8"):   # slide to sign, close
@@ -86,7 +86,7 @@ if want("8"):   # slide to sign, close
     shoot("08_slide_to_sign.png", (-6, -14, 18), (0.4, -0.4, 0.9), (0, 0.4, 1.7), lens=75)
     clear_devices()
 if want("9"):   # new seed from dice rolls, close
-    device("dev_n", BONE, "16_dice", (0, 0, UP), (0, 0, math.radians(14)))
+    device("dev_n", SIGNAL, "16_dice", (0, 0, UP), (0, 0, math.radians(14)))
     shoot("09_new_seed_dice.png", (6, -14, 18), (-0.2, -0.4, 0.9), (0, 0.4, 1.7), lens=75)
     clear_devices()
 if want("10"):  # the signing flow, three devices filling the frame
