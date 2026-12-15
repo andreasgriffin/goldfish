@@ -13,6 +13,16 @@ Written once per release, not per PR: draft the section from
 (`changelog/index.html`), keep only what a user would notice, and merge it in a
 small release PR before pushing the tag.
 
+## 0.3.1 · 15 December 2026
+
+A fix for Dove not starting on macOS, and the right name for its command on
+Linux.
+
+- **Opening Dove on a Mac** works again: 0.3.0 looked for a library at launch
+  that most Macs don't have, and quit.
+- **Starting Dove from a terminal** on Linux: the command is now `dove`, and
+  its icon is sharp at every size in launchers and docks.
+
 ## 0.3.0 · 11 December 2026
 
 Private sync over Bitcoin's own network or your own node, coin picking, and
