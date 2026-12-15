@@ -51,6 +51,11 @@ tor-proto = { version = "0.48", default-features = false, features = ["stream-ct
 tauri-plugin-dialog = "2.8"
 rand = "0.8"
 
+# Arti's XZ decoder can pick up Homebrew's liblzma on the build machine.
+# Link it statically so the signed app doesn't try to load that dylib at launch.
+[target.'cfg(target_os = "macos")'.dependencies]
+liblzma = { version = "0.4", default-features = false, features = ["static"] }
+
 # The camera: V4L2 on Linux, AVFoundation on macOS, Media Foundation on Windows.
 [target.'cfg(target_os = "linux")'.dependencies]
 v4l = "0.14"

@@ -46,6 +46,10 @@ jobs:
         run: cargo test --locked
       - name: App builds
         run: cargo build --locked
+      # Only this runner's arch (arm64); the x86_64 slice is checked at release.
+      - name: Check macOS library dependencies
+        if: runner.os == 'macOS'
+        run: ../check-macos-libs.sh target/debug/goldfish-companion
 
   # A .deb of this commit, to try a change without building it: it's under
   # Artifacts on the run's page. For testing, not a release (no attestation).

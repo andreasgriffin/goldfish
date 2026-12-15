@@ -111,6 +111,9 @@ jobs:
           APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_USERNAME || '' }}
           APPLE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+      - name: Check macOS library dependencies
+        if: runner.os == 'macOS'
+        run: ../check-macos-libs.sh target/universal-apple-darwin/release/bundle/macos/Dove.app/Contents/MacOS/dove
       - name: Collect files
         run: |
           # Tauri names them Dove_<version>_<arch>.*; publish lowercase, like dove-0.1.0-amd64.deb.
