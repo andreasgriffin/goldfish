@@ -76,6 +76,14 @@ def picture(site, root, name):
     return f"{root}img/renders/{webp if (site / 'img' / 'renders' / webp).exists() else name}"
 
 
+def card_image(site, name):
+    """A post's link preview: its render cut to 1200x630 when the site has one (pages.yml makes them), else the render."""
+    jpg = pathlib.Path(name).with_suffix(".jpg").name
+    if (site / "img" / "social" / "renders" / jpg).exists():
+        return f"{SITE}/img/social/renders/{jpg}"
+    return f"{SITE}/img/renders/{name}"
+
+
 def build(site):
     posts = sorted((read(p) for p in (BLOG / "posts").glob("*.html")), key=lambda p: (p["day"], p["slug"]), reverse=True)
     out = site / "blog"
@@ -83,7 +91,7 @@ def build(site):
         esc = {k: html.escape(p[k]) for k in ("title", "description", "image_alt")}
         body = re.sub(r"\{\{renders\}\}([\w.-]+)", lambda m: picture(site, "../../", m.group(1)), p["body"])
         page = fill("post.html", "../../", url=f"{SITE}/blog/{p['slug']}/", og_type="article",
-                    og_image=f"{SITE}/img/renders/{p['image']}", image=picture(site, "../../", p["image"]),
+                    og_image=card_image(site, p["image"]), image=picture(site, "../../", p["image"]),
                     
                     date=p["date"], date_words=words(p["day"]),
                     author=" · " + html.escape(p["author"]) if p["author"] else "", body=body, **esc)
@@ -107,7 +115,7 @@ def build(site):
         listing = '  <p class="none">The first post is on its way.</p>'
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(fill("index.html", "../", here="blog", title="Blog", description=ABOUT, url=f"{SITE}/blog/",
-                                         og_type="website", og_image=f"{SITE}/img/social/landing.png", posts=listing))
+                                         og_type="website", og_image=f"{SITE}/img/social/blog.png", posts=listing))
     feed = "\n".join(
         f"  <item><title>{html.escape(p['title'])}</title><link>{SITE}/blog/{p['slug']}/</link>"
         f"<guid>{SITE}/blog/{p['slug']}/</guid><pubDate>{p['day']:%a, %d %b %Y} 00:00:00 +0000</pubDate>"

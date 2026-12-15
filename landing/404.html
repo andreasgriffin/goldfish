@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · Goldfish</title>
+<!-- GitHub Pages serves this for any address the site doesn't have, so its links start at the site's root. -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Follows the landing page's brand (landing/index.html), same as metal/ and parts/. */
+  :root {
+    --bg: #FFFFFF; --raised: #EDF2F4; --rule: #D9E2E6;
+    --text: #14222B; --muted: #5A6B75; --faint: #75858E; --accent: #C2501A;
+    --sans: "Rethink Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  a { color: var(--accent); }
+
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  /* layout:css */
+
+  main.wrap { padding-top: 96px; padding-bottom: 128px; }
+  h1 { font-size: clamp(36px, 5.6vw, 52px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; margin: 0; }
+  .lede { color: var(--muted); max-width: 58ch; margin: 14px 0 0; }
+  .go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  .go a { padding: 12px 20px; border-radius: 999px; background: var(--raised); color: var(--text); font-weight: 600; text-decoration: none; }
+  .go a:first-child { background: var(--text); color: var(--bg); }
+</style>
+</head>
+<body>
+
+<!-- layout:header -->
+
+<main class="wrap">
+  <h1>Nothing here.</h1>
+  <p class="lede">Like a goldfish, this page forgot. The rest of the site is still here.</p>
+  <div class="go">
+    <a href="/">Home</a>
+    <a href="/parts/">Build one</a>
+    <a href="/blog/">Blog</a>
+  </div>
+</main>
+
+<!-- layout:footer -->
+
+</body>
+</html>

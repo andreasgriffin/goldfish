@@ -103,6 +103,16 @@
     wallet: { title: "Dove", line: "The wallet app for Goldfish. It never holds your keys.", bg: "#E7F1FA", dove: true,
       art: `<div class="shadow" style="left:556px;top:150px;width:640px;height:250px;border-radius:16px;overflow:hidden;background:#F4F7F8">
               <img src="../../wallet/img/wallet.webp" style="width:640px;display:block"></div>` },
+    // Goldfish next to the hub's own line drawings of other signers (copied in below once compare/index.html has loaded)
+    compare: { title: "Compare", line: "See what each signer asks you to trust.", bg: "#F6F0E6",
+      art: `<iframe id="compare" src="../../compare/index.html" style="visibility:hidden;width:1200px;height:900px;border:0"></iframe>
+            <img src="${RENDERS}07_hero_home.png" style="left:410px;top:80px;height:500px;-webkit-mask-image:radial-gradient(165px 250px at 326px 250px,#000 75%,transparent 100%)">
+            <div style="left:870px;top:300px;font-size:22px;font-weight:700;letter-spacing:.08em;color:#5A6B75">VS</div>
+            <div id="others" style="left:920px;top:95px;width:250px;display:grid;grid-template-columns:repeat(2,125px);grid-auto-rows:220px"></div>` },
+    // the colourways render, the picture of the first post
+    blog: { title: "Blog", line: "How we build Goldfish, and why.", bg: "#EEE8DE",
+      art: `<img src="${RENDERS}03_colorways.png" style="left:540px;top:70px;width:800px;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 160px)">
+            <div style="inset:0;background:linear-gradient(90deg,#EEE8DE 0,#EEE8DE 590px,rgba(238,232,222,.93) 640px,rgba(238,232,222,.75) 690px,rgba(238,232,222,.45) 740px,rgba(238,232,222,.18) 790px,rgba(238,232,222,0) 840px)"></div>` },
   };
 
   const p = PAGES[new URLSearchParams(location.search).get("p")] || PAGES.landing;
@@ -125,6 +135,20 @@
       root.append(card.cloneNode(true));
     }
     frame.remove();
+  };
+  // compare: four of the hub's drawings, styled as the hub draws them
+  const hub = document.getElementById("compare");
+  if (hub) hub.onload = () => {
+    const doc = hub.contentDocument, box = document.getElementById("others");
+    for (const name of ["SeedSigner", "Jade", "Trezor", "Coldcard"]) {
+      const svg = doc.querySelector(`.others svg[data-name="${name}"]`).cloneNode(true);
+      svg.removeAttribute("class");
+      svg.setAttribute("style", "position:static;width:125px;height:210px;fill:#fff;stroke:#14222B;stroke-width:3;stroke-linejoin:round;stroke-linecap:round");
+      svg.querySelectorAll(".scr").forEach(e => e.setAttribute("style", "fill:#14222B;stroke:none"));
+      svg.querySelectorAll(".key").forEach(e => e.setAttribute("style", "fill:#EDE6DA"));
+      box.append(svg);
+    }
+    hub.remove();
   };
 </script>
 </body>

@@ -25,6 +25,7 @@ NOTE = "Goldfish is open source. Don't trust, verify."
 # page -> where it is in the nav ("here"), and the footer's note
 PAGES = {
     "landing":   dict(root="", here=None, note=NOTE),
+    "404":       dict(root="/", here=None, note=NOTE),   # landing/404.html, served for any missing address: links from the root
     "changelog": dict(here="changelog", note=NOTE),
     "wallet":    dict(here="wallet", note=NOTE),
     "parts":     dict(here=None, note=NOTE, help=True),   # the one page whose footer opens with "Need help?" (help.html)
@@ -85,18 +86,27 @@ def render(cfg):
     return [header, footer, css]
 
 
+def where(page):
+    """A page's file in the repo, and where it is served in the site."""
+    if page == "landing":
+        return "landing/index.html", "index.html"
+    if page == "404":
+        return "landing/404.html", "404.html"
+    return f"{page}/index.html", f"{page}/index.html"
+
+
 def main():
     if sys.argv[1:] == ["--check"]:
-        bad = [p for p in PAGES
-               if not all((ROOT / p / "index.html").read_text().count(m) == 1 for m in MARKERS)]
+        bad = [where(p)[0] for p in PAGES
+               if not all((ROOT / where(p)[0]).read_text().count(m) == 1 for m in MARKERS)]
         if bad:
-            sys.exit("Needs each layout marker once: " + ", ".join(f"{p}/index.html" for p in bad))
+            sys.exit("Needs each layout marker once: " + ", ".join(bad))
         return
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     site = pathlib.Path(sys.argv[1])
     for page, cfg in PAGES.items():
-        path = site / "index.html" if page == "landing" else site / page / "index.html"
+        path = site / where(page)[1]
         text = path.read_text()
         for marker, body in zip(MARKERS, render(cfg)):
             if text.count(marker) != 1:

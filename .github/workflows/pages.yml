@@ -1,7 +1,8 @@
 name: Website
 
 # Publishes the project website on GitHub Pages:
-#   /          landing/ (the Goldfish landing page, with its screens and renders;
+#   /          landing/ (the Goldfish landing page, with its screens and renders, plus
+#              robots.txt, the favicons and 404.html; sitemap.xml is made last;
 #              the screens retaken from the latest release, so they show its tag)
 #   /flasher/  flasher/index.html plus firmware.uf2 and firmware.json
 #   /cards/    cards/index.html (blank backup cards to print)
@@ -263,13 +264,31 @@ jobs:
           "$RUNNER_TEMP/pillow/bin/python" -I - site/img/renders <<'EOF'
           import pathlib, sys
           from PIL import Image
-          for png in pathlib.Path(sys.argv[1]).glob("*.png"):
-              Image.open(png).convert("RGB").save(png.with_suffix(".webp"), quality=85, method=6)
+          renders = pathlib.Path(sys.argv[1])
+          cards = renders.parent / "social" / "renders"   # link previews for blog posts: 1200x630, cut from the middle
+          cards.mkdir(parents=True, exist_ok=True)
+          for png in renders.glob("*.png"):
+              im = Image.open(png).convert("RGB")
+              im.save(png.with_suffix(".webp"), quality=85, method=6)
+              h = round(im.width * 630 / 1200)
+              top = (im.height - h) // 2
+              im.crop((0, top, im.width, top + h)).resize((1200, 630), Image.LANCZOS).save(cards / (png.stem + ".jpg"), quality=85)
           EOF
           sed -i -E 's#(img/renders/[A-Za-z0-9_]+)\.png#\1.webp#g' site/index.html site/parts/index.html site/metal/index.html
           # the blog: /blog/, a page per post and its feed, from blog/posts.
           # After the step above, so its pictures are the WebP copies.
           python3 blog/build.py site
+          # sitemap.xml: every page of the site (robots.txt, from landing/, points to it), the simulator and noindex pages left out
+          python3 -I - site <<'EOF'
+          import pathlib, sys
+          site = pathlib.Path(sys.argv[1])
+          pages = sorted(p.parent.relative_to(site).as_posix() for p in site.rglob("index.html")
+                         if not p.relative_to(site).parts[0] == "sim" and 'name="robots" content="noindex"' not in p.read_text())
+          urls = "\n".join(f"  <url><loc>https://goldfish.getalby.com/{'' if p == '.' else p + '/'}</loc></url>" for p in pages)
+          (site / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+              f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n')
+          print(len(pages), "pages in sitemap.xml")
+          EOF
           cp "$RUNNER_TEMP/fw/firmware.uf2" "$RUNNER_TEMP/fw/firmware.json" site/flasher/
           cp "$RUNNER_TEMP/fw/camdump.uf2" "$RUNNER_TEMP/fw/camdump.json" site/contribute/
       # Checked again on the file about to go out, against a fresh copy of the
