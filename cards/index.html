@@ -33,7 +33,7 @@
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
   }
   :root {
-    --ink: #14222B; --grey: #7a766e; --line: #d2cdc4;
+    --ink: #14222B; --grey: #75858E; --line: #D9E2E6;
     --sans: "Rethink Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --bg: #FFFFFF; --raised: #EDF2F4; --rule: #D9E2E6;
@@ -296,8 +296,8 @@ function gridSvg(n, cell, { qz = 3, all = false, sparse = false, ticks = true } 
   s += `<g transform="translate(${pad} ${pad})">`;
   let minor = '', major = '';
   const edge = (x1, y1, x2, y2, m) => {
-    if (m) major += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#7a766e" stroke-width="${thick}"/>`;
-    else minor += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d2cdc4" stroke-width="${thin}"/>`;
+    if (m) major += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#75858E" stroke-width="${thick}"/>`;
+    else minor += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D9E2E6" stroke-width="${thin}"/>`;
   };
   for (let i = 0; i <= n; i++) for (let j = 0; j < n; j++) {
     const m = blockEdge(i, n);
@@ -308,12 +308,12 @@ function gridSvg(n, cell, { qz = 3, all = false, sparse = false, ticks = true } 
   for (const [m, dark] of fixed)
     if (dark) s += `<rect x="${(m % n) * cell}" y="${Math.floor(m / n) * cell}" width="${cell}" height="${cell}" fill="#000"/>`;
   const gap = cell * 0.7, t = (x, y, a, txt) =>
-    `<text x="${x}" y="${y}" font-size="${fs}" fill="#7a766e" text-anchor="${a}" dominant-baseline="central" font-family="Inter, Helvetica, Arial, sans-serif">${txt}</text>`;
+    `<text x="${x}" y="${y}" font-size="${fs}" fill="#75858E" text-anchor="${a}" dominant-baseline="central" font-family="Inter, Helvetica, Arial, sans-serif">${txt}</text>`;
   // Corner ticks frame the code, well clear of it, since its outline has gaps
   // where nothing is to be filled in. Wallet cards have their cut line instead.
   const o = Math.min(2.2, qz - 0.4) * cell, k = cell;
   if (ticks) for (const [x, y, dx, dy] of [[-o, -o, 1, 1], [size + o, -o, -1, 1], [-o, size + o, 1, -1], [size + o, size + o, -1, -1]])
-    s += `<path d="M${x} ${y + dy * k}V${y}H${x + dx * k}" fill="none" stroke="#7a766e" stroke-width="${thin * 1.6}"/>`;
+    s += `<path d="M${x} ${y + dy * k}V${y}H${x + dx * k}" fill="none" stroke="#75858E" stroke-width="${thin * 1.6}"/>`;
   for (let i = 0; i < n; i++) {
     // Sparse (wallet cards): only where a part starts, and the last row/column.
     if (sparse && i % 5 && i !== n - 1) continue;
