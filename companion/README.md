@@ -428,7 +428,7 @@ Goldfish's, whose tags are `v*`. These builds aren't reproducible, unlike the
 firmware.
 
 ```bash
-gh attestation verify dove-0.3.1-amd64.deb --repo getAlby/goldfish \
+gh attestation verify dove-0.3.2-amd64.deb --repo getAlby/goldfish \
   --signer-workflow getAlby/goldfish/.github/workflows/companion-release.yml --source-ref refs/tags/dove-v0.2.0
 ```
 

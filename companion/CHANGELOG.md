@@ -13,7 +13,7 @@ Written once per release, not per PR: draft the section from
 (`changelog/index.html`), keep only what a user would notice, and merge it in a
 small release PR before pushing the tag.
 
-## 0.3.1 · 15 December 2026
+## 0.3.2 · 15 December 2026
 
 A fix for Dove not starting on macOS, and the right name for its command on
 Linux.
