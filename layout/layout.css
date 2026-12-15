@@ -35,10 +35,17 @@
   @media (max-width: 820px) { nav a.link { display: none; } .burger { display: block; } }
   @media (min-width: 821px) { .menu { display: none; } }
   @media (max-width: 520px) { .thought { display: none; } .brand { margin-right: auto; } .menu a.new { display: block; } }
-  footer { border-top: 1px solid #D9E2E6; padding: 32px 0 48px; color: #75858E; font-size: 14px; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
-  footer .wrap > span a { color: inherit; }
-  footer .wrap > span a:hover { color: #14222B; }
+  footer { border-top: 1px solid #D9E2E6; padding: 48px 0 56px; color: #75858E; font-size: 14px; background: #F7F9FA; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 40px 64px; justify-content: space-between; }
+  footer .foot-brand { flex: 1 1 260px; max-width: 340px; }
+  footer .foot-brand .brand { display: inline-flex; margin: 0 0 12px; }
+  footer .foot-note { margin: 0; font-size: 14px; line-height: 1.5; color: #75858E; }
+  footer .foot-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 64px; height: auto; }
+  footer .foot-cols div { display: flex; flex-direction: column; gap: 10px; min-width: 120px; }
+  footer .foot-cols h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #14222B; }
+  footer .foot-cols a { color: #5A6B75; font-size: 15px; text-decoration: none; }
+  footer .foot-cols a:hover { color: #C2501A; }
+  @media (max-width: 520px) { footer .foot-cols { gap: 32px 40px; } footer .foot-cols div { min-width: 0; } }
   /* "Need help?", above the footer's line of links on /parts/ only (help.html): the community, or paid support (its form measures interest). Every property a page's own p, h2, input or button rules could change is set here. */
   footer .help { flex: 0 0 100%; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; gap: 20px 40px;
                  align-items: center; margin: 0 0 24px; padding: 28px 32px; border-radius: 20px; background: #EDF2F4; }

@@ -79,6 +79,7 @@ def render(cfg):
     header += "\n" + re.sub(r"<!--.*?-->\s*", "", (LAYOUT / "analytics.html").read_text(), flags=re.S).strip()
     footer = (LAYOUT / "footer.html").read_text().strip()
     footer = footer.replace("{{help}}", (LAYOUT / "help.html").read_text() if cfg.get("help") else "")
+    footer = footer.replace("{{mark}}", mark).replace("{{brand_href}}", root or "#")
     footer = footer.replace("{{root}}", root).replace("{{note}}", cfg["note"])
     css = (LAYOUT / "layout.css").read_text().strip()
     return [header, footer, css]

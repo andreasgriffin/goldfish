@@ -1,6 +1,32 @@
 <footer>
   <div class="wrap">
-{{help}}    <span>{{note}}</span>
-    <span><a href="{{root}}blog/">Blog</a> · <a href="{{root}}compare/">Compare</a> · <a href="{{root}}changelog/">What's new</a> · <a href="https://github.com/getAlby/goldfish">GitHub</a></span>
+{{help}}    <div class="foot-brand">
+      <a class="brand" href="{{brand_href}}">
+        {{mark}}
+        goldfish
+      </a>
+      <p class="foot-note">{{note}}</p>
+    </div>
+    <nav class="foot-cols" aria-label="Footer">
+      <div>
+        <h3>Goldfish</h3>
+        <a href="{{root}}#how">How it works</a>
+        <a href="{{root}}#plug">Try it</a>
+        <a href="{{root}}parts/">Build one</a>
+        <a href="{{root}}wallet/">Wallet</a>
+      </div>
+      <div>
+        <h3>Learn</h3>
+        <a href="{{root}}blog/">Blog</a>
+        <a href="{{root}}compare/">Compare</a>
+        <a href="{{root}}changelog/">What's new</a>
+        <a href="{{root}}cards/">Backup cards</a>
+      </div>
+      <div>
+        <h3>Community</h3>
+        <a href="https://community.goldfish.getalby.com" target="_blank" rel="noopener">Telegram</a>
+        <a href="https://github.com/getAlby/goldfish">GitHub</a>
+      </div>
+    </nav>
   </div>
 </footer>
