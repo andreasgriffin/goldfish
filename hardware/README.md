@@ -24,6 +24,7 @@ found in November 2026 (prices and stock change, check the listing):
 | Worldwide | [Waveshare](https://www.waveshare.com/rp2350-touch-lcd-2.htm?sku=30718) | -C and base | $19.99 with camera, $14.99 without |
 | US | [Amazon](https://www.amazon.com/Waveshare-Capacitive-Display-Development-Interface/dp/B0F38FP89S), [Newegg](https://www.newegg.com/p/3D0-006J-002N4) | -C and base | |
 | EU | [OpenELAB](https://openelab.io/products/waveshare-rp2350-2inch-capacitive-touch-display-dev-board-240x320) | base (30711) | ~€17, ships from Germany |
+| EU | [Amazon](https://www.amazon.de/dp/B0F38FP89S) | -C | ~€34, takes ~3 weeks (sent by Waveshare) |
 | UK | [The Pi Hut](https://thepihut.com/products/rp2350-2-capacitive-touch-display-dev-board-with-6-axis-imu) | base (30711) | |
 | Australia | [Little Bird](https://littlebirdelectronics.com.au/products/rp2350-2-touchscreen-board-240x320-ips-camera-interface-ws-30711) | base (30711) | |
 | Japan | [Switch Science](https://www.switch-science.com/products/10387) | -C | ¥4,059 |
