@@ -7,7 +7,7 @@ name: Website
 #   /cards/    cards/index.html (blank backup cards to print)
 #   /metal/    metal/index.html (stamping the seed into steel washers)
 #   /changelog/ changelog/index.html (recent changes, written by hand, newest first)
-#   /compare/  compare/index.html and compare/seedsigner/ (Goldfish next to other signers)
+#   /compare/  compare/index.html and a folder per signer (Goldfish next to other signers)
 #   /blog/     built by blog/build.py from blog/posts
 #   /wallet/   wallet/index.html (Dove, the companion wallet app; marks from marketing/, screenshots in wallet/img)
 #   /parts/    parts/ (what to buy, and the case files from case/exports to print)

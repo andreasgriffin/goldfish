@@ -36,6 +36,12 @@ PAGES = {
     "metal":     dict(here=None, note=NOTE),
     "compare":   dict(here=None, note=NOTE),
     "compare/seedsigner": dict(root="../../", here=None, note=NOTE),
+    "compare/seedsigner-esp32": dict(root="../../", here=None, note=NOTE),
+    "compare/specter-diy": dict(root="../../", here=None, note=NOTE),
+    "compare/krux": dict(root="../../", here=None, note=NOTE),
+    "compare/kern": dict(root="../../", here=None, note=NOTE),
+    "compare/kiss": dict(root="../../", here=None, note=NOTE),
+    "compare/jade-diy": dict(root="../../", here=None, note=NOTE),
 }
 
 MARKERS = ["<!-- layout:header -->", "<!-- layout:footer -->", "/* layout:css */"]

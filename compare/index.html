@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compare · Goldfish</title>
-<meta name="description" content="How Goldfish compares with other Bitcoin signers, starting with SeedSigner: parts, price, building it and using it.">
+<meta name="description" content="How Goldfish compares with other Bitcoin signers made from off-the-shelf hardware: SeedSigner, Specter DIY, Krux, Kern, KISS Signer and Jade DIY.">
 <link rel="canonical" href="https://goldfish.getalby.com/compare/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Goldfish">
 <meta property="og:title" content="Compare · Goldfish">
-<meta property="og:description" content="How Goldfish compares with other Bitcoin signers, starting with SeedSigner: parts, price, building it and using it.">
+<meta property="og:description" content="How Goldfish compares with other Bitcoin signers made from off-the-shelf hardware: SeedSigner, Specter DIY, Krux, Kern, KISS Signer and Jade DIY.">
 <meta property="og:url" content="https://goldfish.getalby.com/compare/">
 <meta property="og:image" content="https://goldfish.getalby.com/img/social/landing.png">
 <meta property="og:image:width" content="1200">
@@ -66,7 +66,7 @@
   @media (max-width: 820px) { .top { grid-template-columns: 1fr; gap: 28px; } .versus { justify-content: center; } .spin, .others { height: 170px; } .others { width: 150px; } }
   @media (prefers-reduced-motion: reduce) { .others svg { transition: none; } }
 
-  /* the first comparison, large; later ones join as smaller cards in .more */
+  /* the first comparison, large; the others are smaller cards in .more */
   .big { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: center; margin-top: 40px; padding: 48px;
          border-radius: 28px; background: linear-gradient(135deg, #1B2C37, #14222B); color: #fff; text-decoration: none; }
   .big .kicker { color: var(--fish); }
@@ -88,6 +88,17 @@
   .fact p { font-size: 16px; margin: 6px 0 0; }
   @media (max-width: 820px) { .big { grid-template-columns: 1fr; padding: 36px 28px; } .pair { justify-content: center; margin: 0; } .pair img { height: 170px; } .pair svg { width: 150px; } .facts { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { .big .go { transition: none; } }
+  /* the other signers, a card each: its drawing, a line on what it is */
+  .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 16px; }
+  .card { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 24px; padding: 28px; text-decoration: none; }
+  .card:hover { border-color: var(--text); }
+  .card svg { height: 64px; width: auto; align-self: flex-start; margin: 0 0 18px -18px; fill: var(--bg); stroke: var(--text); stroke-width: 4; stroke-linejoin: round; }
+  .card .scr { fill: var(--text); stroke: none; }
+  .card .key { fill: var(--raised); stroke-width: 3; }
+  .card h3 { color: var(--text); }
+  .card p { font-size: 16px; margin: 6px 0 0; flex: 1; }
+  .card .go { margin-top: 16px; font-size: 16px; font-weight: 600; color: var(--accent); }
+  @media (max-width: 820px) { .more { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -98,8 +109,9 @@
   <div class="top">
     <div>
       <h1>How Goldfish compares</h1>
-      <p class="lede">Goldfish is one way to keep your keys off your computer, and there are good others.
-         These pages put it next to them, with what each does better. Do not trust, verify.</p>
+      <p class="lede">Goldfish is one of several good ways to keep your keys off your computer.
+         It works great in a multisig setup too, alongside signers from other makers.
+         The information is a best effort and may contain mistakes. Do not trust, verify.</p>
     </div>
     <div class="versus" aria-hidden="true">
       <div class="spin" id="spin"><img src="../img/turn/orange-0.webp" alt=""></div>
@@ -114,23 +126,19 @@
           <circle class="key" cx="62" cy="150" r="19"/>
           <rect class="key" x="222" y="108" width="36" height="20" rx="10"/><rect class="key" x="222" y="140" width="36" height="20" rx="10"/><rect class="key" x="222" y="172" width="36" height="20" rx="10"/>
         </svg>
-        <!-- Coldcard: a wide screen over a number pad -->
-        <svg viewBox="0 0 300 300" data-name="Coldcard">
-          <rect x="75" y="18" width="150" height="264" rx="14"/>
-          <rect class="scr" x="89" y="34" width="122" height="74" rx="5"/>
-          <g class="key"><rect x="89" y="124" width="34" height="30" rx="6"/><rect x="133" y="124" width="34" height="30" rx="6"/><rect x="177" y="124" width="34" height="30" rx="6"/><rect x="89" y="162" width="34" height="30" rx="6"/><rect x="133" y="162" width="34" height="30" rx="6"/><rect x="177" y="162" width="34" height="30" rx="6"/><rect x="89" y="200" width="34" height="30" rx="6"/><rect x="133" y="200" width="34" height="30" rx="6"/><rect x="177" y="200" width="34" height="30" rx="6"/><rect x="89" y="238" width="34" height="30" rx="6"/><rect x="133" y="238" width="34" height="30" rx="6"/><rect x="177" y="238" width="34" height="30" rx="6"/></g>
-        </svg>
         <!-- Jade: an upright slab, mostly screen, buttons on its side -->
         <svg viewBox="0 0 300 300" data-name="Jade">
           <rect class="key" x="82" y="70" width="12" height="34" rx="4"/><rect class="key" x="82" y="184" width="12" height="34" rx="4"/>
           <rect x="88" y="22" width="124" height="256" rx="14"/>
           <rect class="scr" x="102" y="36" width="96" height="176" rx="5"/>
         </svg>
-        <!-- Trezor: square shoulders tapering to a blunt end; a screen and two buttons -->
+        <!-- Trezor Safe 7, front view, measured from Trezor's product picture: straight sides for the top two thirds,
+             then both sides slope in to a flat base a little over half as wide; the screen fills the face inside a thin
+             rim and its lower corners slope the same way; a small lock mark on the chin -->
         <svg viewBox="0 0 300 300" data-name="Trezor">
-          <path d="M108 28H192Q210 28 210 46V150Q210 165 204 180L188 244Q182 268 160 268H140Q118 268 112 244L96 180Q90 165 90 150V46Q90 28 108 28Z"/>
-          <rect class="scr" x="106" y="58" width="88" height="54" rx="5"/>
-          <rect class="key" x="107" y="130" width="38" height="20" rx="10"/><rect class="key" x="155" y="130" width="38" height="20" rx="10"/>
+          <path d="M85 18H215Q229 18 229 32V191L199 274Q196 282 187 282H113Q104 282 101 274L71 191V32Q71 18 85 18Z"/>
+          <path class="scr" d="M94 29H206Q218 29 218 41V193L206 227Q204 234 196 234H104Q96 234 94 227L82 193V41Q82 29 94 29Z"/>
+          <rect class="key" x="144" y="254" width="12" height="10" rx="2.5" stroke-width="1.5"/><path d="M146.5 254V251A3.5 3.5 0 0 1 153.5 251V254" fill="none" stroke-width="1.5"/>
         </svg>
         <!-- Ledger: a bar with a screen, and a cover of the same shape swung open on its pivot -->
         <svg viewBox="0 0 300 300" data-name="Ledger">
@@ -139,10 +147,16 @@
           <rect class="scr" x="163" y="66" width="30" height="104" rx="5"/>
           <circle class="key" cx="178" cy="232" r="12"/>
         </svg>
-        <!-- Bitkey: a soft hexagon, a round sensor near the top, no screen -->
+        <!-- Bitkey: a soft hexagon with no screen; a round fingerprint sensor, dark in a metal ring, centred, three quarters of the way down -->
         <svg viewBox="0 0 300 300" data-name="Bitkey">
           <path d="M124 53Q150 38 176 53L220 79Q246 94 246 124L246 176Q246 206 220 221L176 247Q150 262 124 247L80 221Q54 206 54 176L54 124Q54 94 80 79Z"/>
-          <circle class="key" cx="150" cy="100" r="24"/>
+          <circle class="key" cx="150" cy="207" r="23"/><circle class="scr" cx="150" cy="207" r="15"/>
+        </svg>
+        <!-- Coldcard: a wide screen over a number pad -->
+        <svg viewBox="0 0 300 300" data-name="Coldcard">
+          <rect x="75" y="18" width="150" height="264" rx="14"/>
+          <rect class="scr" x="89" y="34" width="122" height="74" rx="5"/>
+          <g class="key"><rect x="89" y="124" width="34" height="30" rx="6"/><rect x="133" y="124" width="34" height="30" rx="6"/><rect x="177" y="124" width="34" height="30" rx="6"/><rect x="89" y="162" width="34" height="30" rx="6"/><rect x="133" y="162" width="34" height="30" rx="6"/><rect x="177" y="162" width="34" height="30" rx="6"/><rect x="89" y="200" width="34" height="30" rx="6"/><rect x="133" y="200" width="34" height="30" rx="6"/><rect x="177" y="200" width="34" height="30" rx="6"/><rect x="89" y="238" width="34" height="30" rx="6"/><rect x="133" y="238" width="34" height="30" rx="6"/><rect x="177" y="238" width="34" height="30" rx="6"/></g>
         </svg>
         <span id="other-cap">SeedSigner</span>
       </div>
@@ -168,13 +182,53 @@
     </div>
   </a>
 
+  <h2>More signers from off-the-shelf hardware</h2>
+  <p>Shorter pages, from each project's own documentation.</p>
+  <div class="more">
+    <a class="card" href="seedsigner-esp32/">
+      <svg viewBox="0 0 300 170" aria-hidden="true"><rect x="40" y="16" width="220" height="138" rx="12"/><rect class="scr" x="54" y="29" width="192" height="112" rx="5"/></svg>
+      <h3>SeedSigner on ESP32</h3>
+      <p>SeedSigner's port to ESP32-P4 touch boards: one board, touch screen, camera. A preview, not for real funds yet.</p>
+      <span class="go">Compare →</span>
+    </a>
+    <a class="card" href="specter-diy/">
+      <svg viewBox="0 0 300 170" aria-hidden="true"><rect x="78" y="8" width="104" height="154" rx="10"/><rect class="scr" x="89" y="19" width="82" height="118" rx="5"/><rect class="key" x="196" y="96" width="44" height="52" rx="6"/><circle class="key" cx="218" cy="122" r="9"/></svg>
+      <h3>Specter DIY</h3>
+      <p>A developer board with a 4 inch touch screen and a QR scanner wired to it. Releases since 2019, built for multisig.</p>
+      <span class="go">Compare →</span>
+    </a>
+    <a class="card" href="krux/">
+      <svg viewBox="0 0 300 170" aria-hidden="true"><rect x="108" y="8" width="84" height="154" rx="12"/><rect class="scr" x="120" y="22" width="60" height="78" rx="5"/><circle class="key" cx="150" cy="130" r="15"/></svg>
+      <h3>Krux</h3>
+      <p>Firmware for ready-made camera devices such as the M5StickV. Forgets the seed by default, talks in QR codes.</p>
+      <span class="go">Compare →</span>
+    </a>
+    <a class="card" href="kern/">
+      <svg viewBox="0 0 300 170" aria-hidden="true"><rect x="100" y="8" width="100" height="154" rx="12"/><rect class="scr" x="111" y="20" width="78" height="130" rx="5"/></svg>
+      <h3>Kern</h3>
+      <p>A research project by Krux's developer on ESP32-P4 touch boards, built for experiments and testnet.</p>
+      <span class="go">Compare →</span>
+    </a>
+    <a class="card" href="kiss/">
+      <svg viewBox="0 0 300 170" aria-hidden="true"><rect x="40" y="16" width="220" height="138" rx="12"/><rect class="scr" x="54" y="29" width="192" height="112" rx="5"/></svg>
+      <h3>KISS Signer</h3>
+      <p>A single-sig signer hidden behind an arcade game, on ESP32-P4 touch boards. Beta firmware.</p>
+      <span class="go">Compare →</span>
+    </a>
+    <a class="card" href="jade-diy/">
+      <svg viewBox="0 0 300 170" aria-hidden="true"><rect x="112" y="8" width="76" height="154" rx="8"/><rect class="scr" x="122" y="20" width="56" height="96" rx="4"/><circle class="key" cx="135" cy="140" r="8"/><circle class="key" cx="165" cy="140" r="8"/></svg>
+      <h3>Jade DIY</h3>
+      <p>Blockstream's Jade firmware on an ESP32 board you buy yourself. Keeps the seed behind a PIN; USB, Bluetooth or QR.</p>
+      <span class="go">Compare →</span>
+    </a>
+  </div>
+
   <div class="facts">
     <div class="fact"><h3>What is compared</h3><p>What you buy, what you have to do to build it, what it costs, and what it is like to use.</p></div>
     <div class="fact"><h3>Where it comes from</h3><p>Each project's own documentation, linked, with the date it was read. Anything tried first-hand is marked.</p></div>
     <div class="fact"><h3>Found a mistake?</h3><p><a href="https://github.com/getAlby/goldfish/issues">Open an issue</a> and the page gets fixed.</p></div>
   </div>
 
-  <p class="small">More signers will follow, one page each.</p>
 </main>
 
 <!-- layout:footer -->
