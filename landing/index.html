@@ -546,7 +546,7 @@
       <img class="photo" src="img/renders/13_backup_copy.png" alt="Render: a signer showing a new seed's words next to a paper card they are being written on" loading="lazy">
       <div>
         <h2>Back it up with a pen</h2>
-        <p class="lede">Write down the words. That paper is what you scan next time: the device reads your handwriting, and you check every word before it is used. Reading handwriting is still new, so a paper QR card works too.</p>
+        <p class="lede">Write down the words. That paper is what you scan next time: the device reads your handwriting, and you check every word before it is used.</p>
         <p class="tryit"><a href="cards/">Print blank cards for a 12-word seed →</a><br><a href="metal/">Or stamp it into steel washers →</a></p>
       </div>
     </div>
@@ -641,8 +641,16 @@
           <p>Each <a href="https://github.com/getAlby/goldfish/releases/latest">GitHub release</a> says what changed, and has <code>firmware.uf2</code>, its <code>SHA256SUMS</code> and a build provenance attestation. This site checks both before the flasher offers the file, and the flasher shows the file's SHA-256, worked out in your browser. The page and the file come from the same place, though, so compare that hash with the release, run <code>gh attestation verify</code>, or build the release yourself: the build is reproducible.</p>
         </details>
         <details>
+          <summary>Can I flash without a USB cable via microSD?</summary>
+          <p>The board supports it. We plan to add this feature soon.</p>
+        </details>
+        <details>
           <summary>Is it air-gapped?</summary>
           <p>Yes, when you power it from a charger or a power bank: no radio, no USB data, only the camera and the screen. If you plug it into a computer, a power-only USB cable or a USB data blocker leaves nothing on the wire but power.</p>
+        </details>
+        <details>
+          <summary>How is it different from SeedSigner, Specter, Krux, Jade, etc?</summary>
+          <p>Goldfish is a single board for about $20, plus a printed case. It goes together in about 2 minutes with nothing to solder, forgets your seed when unplugged, and talks only in QR codes. The others each do some things better. The <a href="compare/">comparison pages</a> put Goldfish next to them, starting with SeedSigner.</p>
         </details>
         <details id="verify">
           <summary>Has it been audited?</summary>
