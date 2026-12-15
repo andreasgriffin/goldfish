@@ -2,7 +2,8 @@
 
 ## Brand
 
-**Goldfish**, tagline **Sign and forget.** The mark is a fish built from QR
+**Goldfish**, tagline **Less to trust.** (the signer's home screen still says
+"Sign and forget.", how it works rather than why to pick it). The mark is a fish built from QR
 modules on a 9 × 5 grid, with a QR finder pattern for an eye. The SVGs in
 `mascot/` are the source of truth; don't redraw it:
 

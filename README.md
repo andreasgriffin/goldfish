@@ -2,7 +2,7 @@
 
 # Goldfish
 
-**Sign and forget.** A Bitcoin signer you build from an off-the-shelf board and a printed case.
+**Less to trust.** A Bitcoin signer you build from an off-the-shelf board and a printed case.
 Load your seed from a QR code, review and sign transactions, unplug and it forgets.
 Nothing is ever saved on the device, the board has no Wi-Fi or Bluetooth
 hardware, and the firmware has no USB stack, so the USB cable only powers it:
