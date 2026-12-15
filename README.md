@@ -94,3 +94,9 @@ simulator's test images, and [`case/README.md`](case/README.md) for printing.
 
 Tracked as [issues](https://github.com/getAlby/goldfish/issues):
 address explorer and more.
+
+## Thanks
+
+The handwriting reader was trained and tested with data from
+[Haller-1](https://github.com/haller-project/haller) (MIT): its gptimage2
+photos, its list of handwriting fonts and its photos of blank writing supports.
