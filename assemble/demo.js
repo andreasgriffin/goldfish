@@ -251,14 +251,14 @@ function buildCamera() {
 }
 
 // The printed case, from case.gcad: floor with the lens hole, walls (thinner beside the pocket the
-// LCD and PCB drop into), the USB-C opening, four posts with sockets, the frame around the camera.
+// LCD and PCB drop into), the USB-C opening, four posts with sockets, the frame around the camera and the collar round its hole.
 function buildCase() {
   const g = new THREE.Group();
   const mat = std('#ff9a55', 0.62, 0, { side: THREE.DoubleSide });
   const caps = mat.clone(); caps.polygonOffset = true; caps.polygonOffsetFactor = 2; caps.polygonOffsetUnits = 8;
   const add = (m) => { m.material = m.geometry.groups.length > 1 ? [caps, mat] : mat; g.add(m); return m; };
   const outer = () => rr(GW, CASE_H, GR);
-  const floor = outer(); const lensHole = new THREE.Path(); lensHole.absarc(0, CAM_Y, 3.4, 0, Math.PI * 2, true); floor.holes.push(lensHole);
+  const floor = outer(); const lensHole = new THREE.Path(); lensHole.absarc(0, CAM_Y, 2.5, 0, Math.PI * 2, true); floor.holes.push(lensHole);
   add(slab(floor, CASE_ZB, CASE_ZB + WALL, mat));
   const H = CASE_H / 2, h = H - WALL, USBW = 6.8;
   const ring = (iw) => { const s = outer(); s.holes.push(rr(iw, 2 * h, 1)); return s; };
@@ -290,6 +290,9 @@ function buildCase() {
   }
   const frame = rr(11, 11, 1); frame.holes.push(rr(9, 9, 0.3));
   const f = add(slab(frame, CASE_ZB + WALL, CASE_ZB + WALL + 2, mat)); f.position.y = CAM_Y;
+  const collar = new THREE.Shape(); collar.absarc(0, 0, 3.75, 0, Math.PI * 2, false);
+  const bore = new THREE.Path(); bore.absarc(0, 0, 2.5, 0, Math.PI * 2, true); collar.holes.push(bore);
+  const c = add(slab(collar, CASE_ZB + WALL, CASE_ZB + WALL + 1.05, mat)); c.position.y = CAM_Y;   // the tube up to the lens
   return g;
 }
 

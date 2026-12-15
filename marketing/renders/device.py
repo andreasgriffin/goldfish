@@ -148,10 +148,12 @@ def device(name, body_color, screen, loc, rot):
     disp.data.materials.append(screen_mat(screen))
     # USB-C receptacle seen through the cutout
     usb_receptacle(name, root)
-    # camera lens in the back
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.12, vertices=96, location=(0, CAMY, LENSZ + 0.12))
+    # camera lens in the back: an open barrel whose front is the lens front, the glass dome level with it
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.12, vertices=96, end_fill_type='NOTHING', location=(0, CAMY, LENSZ + 0.06))
     barrel = bpy.context.object; barrel.parent = root; barrel.data.materials.append(m_dark)
     bpy.ops.object.shade_smooth()
+    bpy.ops.mesh.primitive_circle_add(radius=0.3, vertices=96, fill_type='NGON', location=(0, CAMY, LENSZ + 0.115))
+    back = bpy.context.object; back.parent = root; back.data.materials.append(m_dark)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.2, segments=64, ring_count=32, location=(0, CAMY, LENSZ + 0.06))
     lens = bpy.context.object; lens.scale = (1, 1, 0.3); lens.parent = root
     lens.data.materials.append(m_lens); bpy.ops.object.shade_smooth()
