@@ -211,8 +211,8 @@ merely fits would make one wrong word a valid seed with two. Scan seed has a "Wr
 words instead?" link for anyone who points the QR scanner at paper. The
 reader's own test (`handwriting/`: 52 shots of cards with 12 test words
 written by hand, taken with the board's own camera and put through its steps)
-puts 55% of the words in their place. In bright light that is 85% for block
-capitals and 19% for joined-up lowercase; in dim light 32%. It offered 2 words
+puts 58% of the words in their place. In bright light that is 95% for block
+capitals and 20% for joined-up lowercase; in dim light 32%. It offered 2 words
 that weren't on the card, read every word on 14 of the 52 shots, and left the
 rest to fix. On 24-word pages the last strips often don't fit in
 memory; real text that isn't a seed word is sometimes read as one. The simulator, which does as the board does (the image file fitted into

@@ -151,16 +151,17 @@ eleven focus settings):
 
 | | shots | words in their place | offered, not on the card | every word read |
 |---|---|---|---|---|
-| by hand, bright: block capitals (F01, F02, F05, F06, F07) | 20 | 205 of 240 (85%) | 0 | 12 |
-| by hand, bright: joined-up lowercase (F03, F04) | 8 | 18 of 96 (19%) | 1 | 0 |
+| by hand, bright: block capitals (F01, F02, F05, F06, F07) | 20 | 228 of 240 (95%) | 0 | 12 |
+| by hand, bright: joined-up lowercase (F03, F04) | 8 | 19 of 96 (20%) | 1 | 0 |
 | by hand, dim (four setups, capitals) | 20 | 77 of 240 (32%) | 0 | 0 |
 | by hand, issue shots (2026-11-29, capitals) | 4 | 41 of 48 (85%) | 1 | 2 |
-| **by hand, all** | 52 | 341 of 624 (55%) | 2 | 14 |
-| printed font, bright | 24 | 202 of 288 (70%) | 2 | 6 |
+| **by hand, all** | 52 | 365 of 624 (58%) | 2 | 14 |
+| printed font, bright | 24 | 214 of 288 (74%) | 2 | 6 |
 | printed font, dim | 4 | 0 of 48 | 0 | 0 |
 
-Most words lost on capitals are left blank or shifted by an extra slot (a
-heading or a stray piece read as a word), not misread. Eight hand-written
+Since extra pieces no longer push words out of their slots
+(`page_fit_slots`), the words lost on capitals in bright light are left
+blank, not misread or moved; in dim light some are still moved (15 of 240). Eight hand-written
 cards is a thin set: more come through `/contribute/`.
 
 The numbers below that say "real photos" were measured on 9 web photos of
