@@ -249,7 +249,7 @@ def main():
             tallies[kind] = t
             print(f"{kind:5}: {t['right']}/{len(real)} right, {t['WRONG']} wrong, {t['none']} none")
         t = tallies["int"]
-        note = f"real photos ({len(real)} words): {t['right']} read, {t['WRONG']} wrong, {t['none']} not read at margin {args.margin}."
+        note = f"{', '.join(os.path.basename(d.rstrip('/')) for d in args.eval)} ({len(real)} words): {t['right']} read, {t['WRONG']} wrong, {t['none']} not read at margin {args.margin}."
     write_model(os.path.join("..", "src", "app", "word_model.h"), q, note)
     test = [np.array(xs[i]) for i in range(6)]
     words, margins = write_vectors(os.path.join("..", "test", "fixtures", "word_vectors.h"), q, test, lex)

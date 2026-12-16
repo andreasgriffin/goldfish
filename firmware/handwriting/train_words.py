@@ -1,4 +1,4 @@
-"""Train the whole-word strip reader (CTC) and score it on real photos.
+"""Train the whole-word strip reader (CTC) and score it on labelled photos.
 
 Model: a strip (STRIP_H x STRIP_W, see strips.py) -> conv layers -> 48 time
 steps x NUM_CLASSES letter probabilities. Words are never spelled out
