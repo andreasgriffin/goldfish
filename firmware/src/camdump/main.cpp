@@ -9,6 +9,10 @@
 //   id <text>   shown under the preview (the card and light being shot)
 //   c           take a shot
 //   b           reboot to the BOOT drive (to flash the signer back)
+//   o <0-3>     which way up the picture comes, until camdump restarts: bit 0
+//               flips it top to bottom, bit 1 mirrors it left to right. The
+//               signer's two (camera.cpp, orient): 2 for the kit's camera, the
+//               default, 1 for the other module (its scan screens' rotate button)
 //   r           camera ID: "GFD id chip=<0x300A,0x300B> rev=<0x302A>\n", then
 //               "GFD otp" and the OTP bytes 0x3D00-0x3D1F as hex, 4 per group
 //               (to tell Waveshare's two OV5640 modules apart, issue #334);
@@ -203,6 +207,14 @@ static void serial_in() {
         line_n = 0;
         if (!strcmp(line, "c")) shot();
         else if (!strcmp(line, "b")) rp2040.rebootToBootloader();
+        else if (!strncmp(line, "o ", 2)) {   // orientation: bit 0 flip top to bottom, bit 1 mirror left to right
+            int v = atoi(line + 2) & 3;
+            set_reg(0x3820, v & 1 ? 0x07 : 0x01);
+            set_reg(0x3821, v & 2 ? 0x06 : 0x00);
+            char s[40];
+            snprintf(s, sizeof(s), "Orientation %d", v);
+            info(s);
+        }
         else if (!strcmp(line, "r")) {   // camera ID: chip id, revision, OTP 0x3D00-0x3D1F
             Serial.print("GFD id chip=");
             print_reg(0x300A);
