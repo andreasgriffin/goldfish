@@ -25,6 +25,14 @@ static size_t src_room;
 static bool src_ok, frame_stale, camera_open;
 #define CHECK_SLIDE_MS 2500u
 static uint32_t check_started;   // when Check card's camera opened
+static bool turned;              // the rotate button: the picture upside down
+
+// The board's rotate button switches between mirroring left to right and top
+// to bottom (src/board/camera.cpp), so the picture turns half a turn.
+static void turn(uint8_t *p, size_t n) {
+    if (!turned) return;
+    for (size_t i = 0, j = n - 1; i < j; i++, j--) { uint8_t t = p[i]; p[i] = p[j]; p[j] = t; }
+}
 
 extern "C" {
 
@@ -82,11 +90,13 @@ const uint8_t *platform_camera_frame(int *width, int *height) {
         if (!qr) return nullptr;
         uint32_t t = lv_tick_elaps(check_started);
         fit_qr(qr, cam_frame, t < CHECK_SLIDE_MS ? int(CAM_W * (CHECK_SLIDE_MS - t) / CHECK_SLIDE_MS) : 0);
+        turn(cam_frame, sizeof(cam_frame));
         return cam_frame;
     }
     if (!src_ok) return nullptr;
     if (frame_stale) {
         fit(src, src_w, src_h, cam_frame, CAM_W, CAM_H);
+        turn(cam_frame, sizeof(cam_frame));
         frame_stale = false;
     }
     return cam_frame;
@@ -106,7 +116,7 @@ void platform_backlight(int) {}   // the canvas has no backlight
 
 void platform_camera_long_exposure(bool) {}
 void platform_camera_zoom(bool) {}
-void platform_camera_rotate() {}
+void platform_camera_rotate() { turned = !turned; frame_stale = true; }
 bool platform_camera_still_average() { return false; }
 
 // The board reboots into its USB drive to take new firmware; here, start over.
@@ -125,6 +135,7 @@ uint8_t *platform_camera_still(int *width, int *height, size_t *room) {
     still = (uint8_t *)calloc(2, (size_t)still_w * still_h);   // the board lends both frame slots
     if (!zoomed || !still) { platform_camera_still_free(); return nullptr; }
     fit(src, src_w, src_h, zoomed, zw, zh);
+    turn(zoomed, (size_t)zw * zh);
     fit_still(zoomed, still, still_w, still_h, CAM_ZOOM);
     *width = still_w;
     *height = still_h;
