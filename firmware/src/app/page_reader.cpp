@@ -685,10 +685,43 @@ bool page_find(const uint8_t *gray, int w, int h, Page *page) {
         // Two starts closer than a word is wide are one column: on a card with
         // printed row numbers a word starts at its number where the two touch
         // and at its first letter where they don't. Columns are a word apart.
-        int kc = 0;
+        // A word's width here is the words' own, without the row numbers that
+        // stand apart (narrower than two letters): on a list numbered to 24,
+        // a third of the pieces are numbers, and they'd make it too short.
+        int kc = 0, nw = 0;
+        for (int i = 0; i < page->n; i++) {
+            float ww = page->words[i].u1 - page->words[i].u0;
+            if (ww >= 2 * mh) st[nw++] = ww;
+        }
+        qsort(st, nw, sizeof(float), cmp_float);
+        const float word_w = nw ? st[nw / 2] : mw;
         for (int c = 0; c < nc; c++)
-            if (!kc || cs[c] - cs[kc - 1] >= 0.6f * mw) cs[kc++] = cs[c];
+            if (!kc || cs[c] - cs[kc - 1] >= 0.6f * word_w) cs[kc++] = cs[c];
         nc = kc;
+        // A start where only row numbers start ("10." to "24." printed apart
+        // from their words, too far to be joined in front): every piece there
+        // is narrower than two letters and has its word on the same row at the
+        // next start. That's one column with its numbers, not two.
+        for (int c = 0; c + 1 < nc; c++) {
+            int pieces = 0, numbers = 0;
+            for (int i = 0; i < page->n; i++) {
+                const PageWord &a = page->words[i];
+                if (a.unsure || a.edge || fabsf(a.u0 - cs[c]) > tol) continue;
+                pieces++;
+                if (a.u1 - a.u0 >= 2 * mh) continue;
+                for (int j = 0; j < page->n; j++) {
+                    const PageWord &b = page->words[j];
+                    if (j == i || fabsf(b.u0 - cs[c + 1]) > tol || b.u0 < a.u1 || b.u0 - a.u1 > 2 * mh) continue;
+                    if (fminf(a.v1, b.v1) - fmaxf(a.v0, b.v0) < 0.4f * fminf(a.v1 - a.v0, b.v1 - b.v0)) continue;
+                    numbers++;
+                    break;
+                }
+            }
+            if (pieces >= 2 && numbers == pieces) {
+                for (int k = c + 1; k + 1 < nc; k++) cs[k] = cs[k + 1];
+                nc--;
+            }
+        }
         // where a column's words usually end: the median right edge of those
         // that start in it (not only at its start: with printed row numbers,
         // what starts exactly there may be mostly the short pieces)

@@ -519,6 +519,49 @@ static void test_grain_lowers_letter_height() {
     TEST_ASSERT_EQUAL(0, short_);
 }
 
+// A typed list on a screen, as the board's still shows it: rows 9 to 24
+// numbered "10." and so on, a letter's height before their words (too far to
+// be joined in front). The numbers' starts are no columns of their own: 24
+// words in 3 columns, each number in its word's box.
+static void test_two_digit_numbers_apart() {
+    const int W = 240, H = 180;
+    static uint8_t img[W * H];
+    memset(img, 210, sizeof(img));
+    auto box = [&](int x0, int y0, int x1, int y1) {
+        for (int yy = y0; yy < y1; yy++)
+            for (int xx = x0; xx < x1; xx++) img[yy * W + xx] = 40;
+    };
+    auto word = [&](int x, int y) {
+        for (int l = 0; l < 4; l++) box(x + l * 7, y, x + l * 7 + 5, y + 7);
+    };
+    auto number = [&](int x, int y) {   // two digits and a full stop: 11 wide
+        box(x, y, x + 4, y + 7);
+        box(x + 5, y, x + 9, y + 7);
+        box(x + 10, y + 5, x + 11, y + 7);
+    };
+    for (int r = 0; r < 8; r++) {
+        const int y = 14 + 14 * r;
+        word(14, y);
+        number(90, y);
+        word(108, y);
+        number(170, y);
+        word(188, y);
+    }
+    TEST_ASSERT_TRUE(page_find(img, W, H, &page));
+    int found = 0, columns = 0, joined = 0;
+    for (int i = 0; i < page.n; i++) {
+        const PageWord &pw = page.words[i];
+        if (pw.guessed) continue;
+        found++;
+        columns = pw.column + 1 > columns ? pw.column + 1 : columns;
+        joined += pw.u0 < 100 && pw.u0 > 80 && pw.u1 > 120;   // "10." and its word in one box
+    }
+    printf("two-digit numbers apart: %d words, %d columns, %d with their number\n", found, columns, joined);
+    TEST_ASSERT_EQUAL(24, found);
+    TEST_ASSERT_EQUAL(3, columns);
+    TEST_ASSERT_EQUAL(8, joined);
+}
+
 static void test_blank_page() {
     memset(gray, 210, (size_t)gw * gh);
     TEST_ASSERT_FALSE(page_find(gray, gw, gh, &page));
@@ -539,6 +582,7 @@ int main() {
     RUN_TEST(test_short_words_stacked_close);
     RUN_TEST(test_rows_run_together);
     RUN_TEST(test_grain_lowers_letter_height);
+    RUN_TEST(test_two_digit_numbers_apart);
     RUN_TEST(test_blank_page);
     return UNITY_END();
 }

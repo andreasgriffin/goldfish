@@ -150,7 +150,7 @@ cut apart (a blob twice a letter tall, and 1.7 times the letters beside it, cut 
 a thin neck between the rows), blobs of ink grouped into words, a row number joined to its word, the corners and edges of
 a card or page on a dark table (and the table itself, darker bands on it
 included) and a heading over the list (a printed card's
-"FINGERPRINT" label, a title) left out, reading order by columns then rows, a column starting where several words start: columns are left-aligned, so a long word under the next column, a word broken into pieces, printed row numbers that stick to some words and not others, two words run together across a column, a title centred over the list and a fingerprint written above it move no word out of its slot), takes a second picture twice as sharp while you hold still (about
+"FINGERPRINT" label, a title) left out, reading order by columns then rows, a column starting where several words start: columns are left-aligned, so a long word under the next column, a word broken into pieces, printed row numbers that stick to some words and not others or stand apart from all of theirs, two words run together across a column, a title centred over the list and a fingerprint written above it move no word out of its slot), takes a second picture twice as sharp while you hold still (about
 a second) and cuts each word's strip from it, where the word really is in that
 later frame: around each word it is slid against the first picture, up to 6
 preview pixels each way, and the best match wins (a hand moves between
@@ -578,7 +578,9 @@ pio test -e test
   words and none over two rows, and a stroke-thick tail under the last row
   stays part of its word; with grain pulling the page's letter height down to
   half a letter, letters with a thin waist aren't cut (12 words, none half
-  height); a blank page has no words
+  height); a typed list with rows 9 to 24 numbered ("10.") a letter's height
+  before their words, as on a screen, gives 24 words in 3 columns, each number
+  in its word's box, not columns of numbers; a blank page has no words
 
 ## Fuzzing
 
