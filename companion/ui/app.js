@@ -214,6 +214,7 @@ function camera(on) {
   if (!on) {
     button($("link-scan"), "Scan QR", false);
     button($("ms-scan"), "Scan a key or descriptor", false);
+    button($("s-scan"), "Scan QR", false);
     button($("sign-scan"), $("sign-scan").dataset.label || "Scan signed QR", false);
   }
 }
@@ -613,6 +614,7 @@ $("ms-scan").onclick = async () => {
 listen("text", (e) => {
   if (!scanning) return; // read as its scan was stopped: not for this screen any more
   scanDone();
+  if (currentView === "send") return fillPayment(e.payload);
   button($("ms-scan"), "Scan a key or descriptor", false);
   const text = e.payload.trim();
   $("ms-keys").value = text.includes("multi(") ? text : ($("ms-keys").value.trim() + "\n" + text).trim();
@@ -1190,6 +1192,26 @@ $("s-form").onsubmit = async (ev) => {
     }),
   );
 };
+
+// To from a QR or a pasted bitcoin: link, which may name the amount.
+// One that can't be paid here leaves the form as it was.
+$("s-scan").onclick = async () => {
+  if (await startScan("text")) button($("s-scan"), "Looking…", true);
+};
+$("s-to").onpaste = (e) => {
+  const text = e.clipboardData.getData("text").trim();
+  if (!/^bitcoin:/i.test(text)) return; // a plain address pastes as it is
+  e.preventDefault();
+  fillPayment(text);
+};
+async function fillPayment(text) {
+  const p = await call("payment_request", { text });
+  $("s-to").value = p.address;
+  if (p.amount_sat != null) {
+    sendAll(false);
+    $("s-amount").value = p.amount_sat;
+  }
+}
 
 // "All": everything in the picked coins (or the wallet), less the fee
 function sendAll(on) {

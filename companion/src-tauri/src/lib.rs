@@ -973,6 +973,44 @@ pub fn coins(wallet: &Wallet) -> Vec<Coin> {
     coins
 }
 
+/// Where a scanned QR or pasted link asks to pay: the address, and the amount if it names one.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct PaymentRequest {
+    pub address: String,
+    pub amount_sat: Option<u64>,
+}
+
+/// A QR scanned or a link pasted into Send's To: a plain address or a BIP21 `bitcoin:` link,
+/// for `network`. Labels and messages are left out; a link that needs
+/// something Dove doesn't do (a `req-` parameter) is refused.
+pub fn parse_payment(text: &str, network: Network) -> Res<PaymentRequest> {
+    const NOT_AN_ADDRESS: &str = "That isn't a bitcoin address or payment link.";
+    let t = text.trim();
+    let (addr, query) = match t.get(..8) {
+        Some(scheme) if scheme.eq_ignore_ascii_case("bitcoin:") => t[8..].split_once('?').unwrap_or((&t[8..], "")),
+        _ => (t, ""),
+    };
+    let mut amount_sat = None;
+    for (key, value) in query.split('&').filter_map(|p| p.split_once('=')) {
+        if key.eq_ignore_ascii_case("amount") {
+            let amount = Amount::from_str_in(value, bdk_wallet::bitcoin::Denomination::Bitcoin)
+                .map_err(|_| "Dove can't read the amount in that payment link.".to_string())?;
+            amount_sat = Some(amount.to_sat());
+        } else if key.get(..4).is_some_and(|k| k.eq_ignore_ascii_case("req-")) {
+            return Err("That payment link asks for something Dove can't do.".into());
+        }
+    }
+    let address = addr
+        .parse::<Address<_>>()
+        .map_err(|_| NOT_AN_ADDRESS.to_string())?
+        .require_network(network)
+        .map_err(|_| "That address is for another network than this wallet's.".to_string())?;
+    if !address_in_use(&address) {
+        return Err(UNUSED_ADDRESS_KIND.into());
+    }
+    Ok(PaymentRequest { address: address.to_string(), amount_sat })
+}
+
 pub fn build_psbt(wallet: &mut Wallet, to: &str, amount_sat: u64, sat_per_vb: f64) -> Res<Psbt> {
     build_spend(wallet, to, Some(amount_sat), sat_per_vb, &[])
 }
@@ -2356,6 +2394,33 @@ mod tests {
         let old: ServerConfig = serde_json::from_str(r#"{"url":"p2p://","proxy":"tor"}"#).unwrap();
         assert!(!old.decoys && !old.waits);
         assert!(!ServerConfig { url: "p2p://".into(), proxy: "".into(), ..Default::default() }.tor());
+    }
+
+    #[test]
+    fn payment_from_a_scanned_qr() {
+        let main = "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu";
+        let r = |t: &str| parse_payment(t, Network::Bitcoin);
+        let to = |amount_sat| Ok(PaymentRequest { address: main.into(), amount_sat });
+        assert_eq!(r(main), to(None));
+        assert_eq!(r(&format!(" {main}\n")), to(None));
+        // wallets show bech32 in capitals in a QR, for a smaller code
+        assert_eq!(r(&format!("BITCOIN:{}", main.to_uppercase())), to(None));
+        assert_eq!(r(&format!("bitcoin:{main}?amount=0.00012345&label=Coffee")), to(Some(12_345)));
+        assert_eq!(r(&format!("bitcoin:{main}?message=hi&AMOUNT=21")), to(Some(2_100_000_000)));
+        assert_eq!(r(&format!("bitcoin:{main}?amount=50.12345678")), to(Some(5_012_345_678)));
+        assert_eq!(r(&format!("bitcoin:{main}?lightning=lnbc1")), to(None));
+        assert!(r(&format!("bitcoin:{main}?amount=0.000000001")).is_err());
+        assert!(r(&format!("bitcoin:{main}?amount=1,5")).is_err());
+        assert!(r(&format!("bitcoin:{main}?req-pop=1")).is_err());
+        // a key not cut at a character boundary by its first 4 bytes
+        assert_eq!(r(&format!("bitcoin:{main}?abc\u{e9}=1")), to(None));
+        assert!(r("bitcoin:?lightning=lnbc1").is_err());
+        assert!(r("hello").is_err());
+        assert!(r("ur:crypto-psbt/abc").is_err());
+        // another network's address
+        assert!(r("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx").is_err());
+        assert!(parse_payment("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", Network::Signet).is_ok());
+        assert!(parse_payment(main, Network::Signet).is_err());
     }
 
 }

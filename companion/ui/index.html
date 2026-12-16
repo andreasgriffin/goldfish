@@ -216,7 +216,10 @@
     <section id="v-send" hidden>
       <header class="bar"><button class="back" aria-label="Back"><svg><use href="#i-back"/></svg></button><h2>Send</h2></header>
       <form id="s-form" class="fill">
-        <label class="field"><span>To</span><input id="s-to" required spellcheck="false" autocomplete="off" placeholder="bc1q… or tb1q…"></label>
+        <label class="field"><span>To</span><div class="unit"><input id="s-to" required spellcheck="false" autocomplete="off" placeholder="bc1q… or tb1q…"><button type="button" id="s-scan" class="unit-btn"><svg><use href="#i-camera"/></svg><span>Scan QR</span></button></div></label>
+        <div class="cam" hidden><canvas width="320" height="240"></canvas><div class="cam-hint" hidden><svg class="cam-qr" viewBox="-17 -17 123 123"></svg><p>Hold the QR up to the camera</p></div></div>
+        <p class="cam-msg" role="status" hidden></p>
+        <button type="button" class="link center-block cam-cancel" hidden>Cancel</button>
         <label class="field"><span>Amount</span><div class="unit"><b>₿</b><input id="s-amount" type="number" min="1" required placeholder="sats"><button type="button" id="s-all" class="unit-btn" aria-pressed="false">All</button></div></label>
         <label class="field"><span>Fee rate</span><div class="unit"><input id="s-fee" type="number" min="0.1" step="0.1" value="2" required><i>sat/vB</i></div></label>
         <div class="chips" id="s-rates" hidden>

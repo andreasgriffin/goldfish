@@ -708,6 +708,14 @@ fn list_coins(state: State<Shared>) -> Res<Vec<Coin>> {
     Ok(coins(w))
 }
 
+/// A QR scanned or a link pasted into Send's To: the address and any amount it asks for.
+#[tauri::command]
+fn payment_request(text: String, state: State<Shared>) -> Res<PaymentRequest> {
+    let mut app = state.lock().unwrap();
+    let (_, w) = loaded(&mut app)?;
+    parse_payment(&text, w.network())
+}
+
 /// `amount_sat` none sends everything (of `coins`, or of the wallet).
 #[tauri::command]
 fn create_send(to: String, amount_sat: Option<u64>, sat_per_vb: f64, coins: Vec<String>, state: State<Shared>) -> Res<Review> {
@@ -1130,6 +1138,7 @@ fn main() {
             receive_address,
             new_receive_address,
             list_coins,
+            payment_request,
             create_send,
             next_frame,
             scan_text,
