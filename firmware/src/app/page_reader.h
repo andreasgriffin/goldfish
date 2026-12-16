@@ -37,6 +37,7 @@ struct PageWord {
     bool guessed;           // no ink found here, but the rows around it leave a gap for a word
     bool unsure;            // as narrow as a stray, kept for a short word that reaches up and down ("day"): a word only if read
     bool edge;              // every letter is next to the table round the page: a corner if short, kept only in a column
+    bool apart;             // off the columns, not on a row of theirs (a title, a note): after them in reading order
 };
 
 struct Page {
@@ -74,3 +75,14 @@ void page_band_shift(const uint8_t *ref, int rw, int rh, const uint8_t *band, in
 void page_band_refine(const uint8_t *band, int y0, int rows, int zoom, int dx, int dy, Page *page, int i);
 // Corners of a word's box in image pixels (x0, y0 .. x3, y3), for drawing it.
 void page_corners(const Page *page, int i, float xy[8]);
+// The Check words list: one slot per piece, in reading order. With more
+// slots than the seed has words (`want`, 12 or 24), the pieces that can't be
+// words of it go until it has `want`: unread pieces (those set apart from the
+// columns first, then the narrowest), then read pieces set apart (a title, a
+// fingerprint, a note). Read words in the columns and guessed rows stay; if
+// dropping the others isn't enough, or a list taken for 12 words has more
+// than 16 slots (it may be a 24-word page), nothing goes (the user removes
+// what's extra). pieces[i] is a
+// page word, ok[i] whether it was read; keep[i] says whether it stays.
+// Returns how many stay.
+int page_fit_slots(const Page *page, const uint8_t *pieces, const bool *ok, int n, int want, bool *keep);

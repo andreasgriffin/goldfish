@@ -118,6 +118,16 @@ int main(int argc, char **argv) {
             }
         }
 
+        // page_make_slots: an unsure piece not read is a stray, no row; then
+        // no more slots than the seed has words where the extra can go
+        uint8_t pieces[PAGE_MAX_WORDS];
+        bool rd[PAGE_MAX_WORDS], keep[PAGE_MAX_WORDS];
+        int np = 0;
+        for (int i = 0; found && i < page.n; i++)
+            if (listed[i] && (ok[i] || !page.words[i].unsure)) { pieces[np] = uint8_t(i); rd[np++] = ok[i]; }
+        page_fit_slots(&page, pieces, rd, np, want, keep);
+        for (int i = 0; found && i < page.n; i++) listed[i] = false;
+        for (int k = 0; k < np; k++) listed[pieces[k]] = keep[k];
         printf("{\"file\": \"%s\", \"zoom\": %.4f, \"words\": [", argv[a], s);
         bool first = true;
         for (int i = 0; found && i < page.n; i++) {

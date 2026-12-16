@@ -762,7 +762,7 @@ bool page_find(const uint8_t *gray, int w, int h, Page *page) {
                     on_row = j != i && q.u0 <= cs[pw.column] + tol && q.u0 >= cs[pw.column] - tol &&
                              fminf(q.v1, pw.v1) - fmaxf(q.v0, pw.v0) > 0.4f * fminf(q.v1 - q.v0, pw.v1 - pw.v0);
                 }
-                if (!on_row) pw.column = nc + i;
+                if (!on_row) { pw.column = nc + i; pw.apart = true; }
             }
             page->words[kept++] = pw;
         }
@@ -1282,3 +1282,33 @@ void page_corners(const Page *page, int i, float xy[8]) {
     }
 }
 
+int page_fit_slots(const Page *page, const uint8_t *pieces, const bool *ok, int n, int want, bool *keep) {
+    int can = 0;
+    for (int i = 0; i < n; i++) {
+        const PageWord &w = page->words[pieces[i]];
+        keep[i] = true;
+        can += w.apart || (!ok[i] && !w.guessed);
+    }
+    int extra = n - want;
+    // more than 16 slots may be a 24-word page that was taken for 12 (few
+    // words found): its unread pieces are words, not extras
+    if (extra <= 0 || can < extra || (want == 12 && n > 16)) return n;
+    // what goes first: unread and set apart, unread, then read and set apart
+    auto rank = [&](int i) {
+        const PageWord &w = page->words[pieces[i]];
+        return ok[i] ? 2 : w.apart ? 0 : 1;
+    };
+    for (; extra > 0; extra--) {
+        int drop = -1;
+        for (int i = 0; i < n; i++) {
+            const PageWord &w = page->words[pieces[i]];
+            if (!keep[i] || (!w.apart && (ok[i] || w.guessed))) continue;
+            if (drop < 0) { drop = i; continue; }
+            const PageWord &d = page->words[pieces[drop]];
+            int ri = rank(i), rd = rank(drop);
+            if (ri != rd ? ri < rd : w.u1 - w.u0 < d.u1 - d.u0) drop = i;
+        }
+        keep[drop] = false;
+    }
+    return want;
+}

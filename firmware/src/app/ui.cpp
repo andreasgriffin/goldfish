@@ -2437,14 +2437,27 @@ static void build_page_scene(lv_obj_t *scr) {
     lv_obj_add_flag(page_box, LV_OBJ_FLAG_HIDDEN);   // until the first word
 }
 
-// Every piece found, in reading order (the camera is only offered before the first word).
+// Every piece found, in reading order (the camera is only offered before the
+// first word), but no more than the seed's words where the extra ones can't
+// be words of it (page_fit_slots).
 static void page_make_slots() {
+    uint8_t pieces[PAGE_MAX_WORDS], at[PAGE_MAX_WORDS];
+    bool ok[PAGE_MAX_WORDS], keep[PAGE_MAX_WORDS];
+    int n = 0;
+    for (int i = 0; i < ncands; i++)
+        if (cands[i].ok || !page.words[cands[i].piece].unsure) {   // an unsure piece not read: a stray, no row
+            at[n] = uint8_t(i);
+            pieces[n] = cands[i].piece;
+            ok[n++] = cands[i].ok;
+        }
+    page_fit_slots(&page, pieces, ok, n, new_words, keep);
     nslots = 0;
     page_review_y = 0;
-    for (int i = 0; i < ncands && nslots < MAX_SLOTS; i++)
-        if (cands[i].ok || !page.words[cands[i].piece].unsure)   // an unsure piece not read: a stray, no row
-            slots[nslots++] = {int16_t(cands[i].ok ? cands[i].word : -1), int16_t(cands[i].piece), false,
-                               int16_t(cands[i].ok ? -1 : cands[i].word)};
+    for (int k = 0; k < n && nslots < MAX_SLOTS; k++) {
+        if (!keep[k]) continue;
+        const PageCand &c = cands[at[k]];
+        slots[nslots++] = {int16_t(c.ok ? c.word : -1), int16_t(c.piece), false, int16_t(c.ok ? -1 : c.word)};
+    }
     secure_zero(word_idx, sizeof(word_idx));
     secure_zero(cands, sizeof(cands));
     word_n = 0;
