@@ -63,8 +63,8 @@ Then from `firmware/`: `pio test -e test -f test_word_reader`, and the end-to-en
 ```bash
 handwriting/build.sh
 B=handwriting/data/board
-python3 handwriting/eval_pages.py $B/zoom/bright $B/zoom/dim-exp868 $B/zoom/dim2-exp868-a4 $B/zoom/dim2-exp868-a8 \
-    $B/zoom/dim3-exp868-a4 $B/zoom/dim-lamp $B/zoom/dim-lamp-exp868 $B/issues/*
+python3 handwriting/eval_pages.py $B/zoom/bright $B/zoom/daylight $B/zoom/dim-exp868 $B/zoom/dim2-exp868-a4 $B/zoom/dim2-exp868-a8 \
+    $B/zoom/dim3-exp868-a4 $B/zoom/dim-lamp-exp868 $B/issues/*
 python3 handwriting/eval_pages.py handwriting/data/gptimage2/val
 ```
 
@@ -144,7 +144,7 @@ reads the shots again, redraws them and writes a `labels.json`, so
 
 The number that counts is the board shots (`data/board/`, see `capture.py`
 above): 12-word test cards shot with the board's own camera, read on the
-board's path. The `F` cards and the issue shots' card are written by hand; the
+board's path. The `F` and `W` cards (the issue shots are `W01`) are written by hand; the
 `P` cards are printed in a handwriting font (`make_sheets.py`), so they are
 scored apart. On current `master`, leaving out the focus sweep (one card at
 eleven focus settings):
@@ -153,15 +153,19 @@ eleven focus settings):
 |---|---|---|---|---|
 | by hand, bright: block capitals (F01, F02, F05, F06, F07) | 20 | 228 of 240 (95%) | 0 | 12 |
 | by hand, bright: joined-up lowercase (F03, F04) | 8 | 19 of 96 (20%) | 1 | 0 |
-| by hand, dim (four setups, capitals) | 20 | 77 of 240 (32%) | 0 | 0 |
+| by hand, daylight: block capitals (F01, F02, F05, F06, F07) | 5 | 58 of 60 (97%) | 0 | 4 |
+| by hand, daylight: joined-up lowercase (F03, F04) | 2 | 7 of 24 (29%) | 0 | 0 |
+| by hand, daylight: `cards/` word cards (W01, W02, capitals) | 2 | 19 of 24 (79%) | 0 | 1 |
+| by hand, dim (four setups, capitals) | 19 | 77 of 228 (34%) | 0 | 0 |
 | by hand, issue shots (2026-11-29, capitals) | 4 | 41 of 48 (85%) | 1 | 2 |
-| **by hand, all** | 52 | 365 of 624 (58%) | 2 | 14 |
+| **by hand, all** | 60 | 449 of 720 (62%) | 2 | 19 |
 | printed font, bright | 24 | 214 of 288 (74%) | 2 | 6 |
-| printed font, dim | 4 | 0 of 48 | 0 | 0 |
+| printed font, dim | 2 | 0 of 24 | 0 | 0 |
 
 Since extra pieces no longer push words out of their slots
-(`page_fit_slots`), the words lost on capitals in bright light are left
-blank, not misread or moved; in dim light some are still moved (15 of 240). Eight hand-written
+(`page_fit_slots`), the words lost on the `F` cards' capitals in bright light
+and daylight are left blank, not misread or moved; on the `W` word cards 4 of
+24 are moved, and in dim light 15 of 228. Nine hand-written
 cards is a thin set: more come through `/contribute/`.
 
 The numbers below that say "real photos" were measured on 9 web photos of

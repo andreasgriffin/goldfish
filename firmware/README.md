@@ -209,11 +209,11 @@ its picture among only those, when one leads clearly. A last word that was read
 (or typed) gets no such offer: the misread could be any word, and a word that
 merely fits would make one wrong word a valid seed with two. Scan seed has a "Written
 words instead?" link for anyone who points the QR scanner at paper. The
-reader's own test (`handwriting/`: 52 shots of cards with 12 test words
+reader's own test (`handwriting/`: 60 shots of cards with 12 test words
 written by hand, taken with the board's own camera and put through its steps)
-puts 58% of the words in their place. In bright light that is 95% for block
-capitals and 20% for joined-up lowercase; in dim light 32%. It offered 2 words
-that weren't on the card, read every word on 14 of the 52 shots, and left the
+puts 62% of the words in their place. In bright light or daylight that is 95%
+for block capitals and 22% for joined-up lowercase; in dim light 34%. It offered 2 words
+that weren't on the card, read every word on 19 of the 60 shots, and left the
 rest to fix. On 24-word pages the last strips often don't fit in
 memory; real text that isn't a seed word is sometimes read as one. The simulator, which does as the board does (the image file fitted into
 240x180 and 480x360), reads 15 of the 24 words on its demo page. The board finds them on what its
