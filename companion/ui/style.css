@@ -68,6 +68,10 @@ button.secondary { background: var(--surface-2); }
 button.link { background: none; height: auto; padding: 4px; color: var(--text-2); font-size: 14px; gap: 6px; }
 button.link svg { width: 15px; height: 15px; }
 button:disabled { opacity: .55; cursor: default; }
+button.primary:hover:not(:disabled) { background: #263843; }
+button.secondary:hover:not(:disabled) { background: #DAE3E7; }
+button.link:not(.danger):hover:not(:disabled) { color: var(--text); }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.wide { width: 100%; }
 .center-block { display: flex; margin: 8px auto 0; }
 .row { display: flex; gap: 10px; margin-top: 20px; }
@@ -121,9 +125,17 @@ input, textarea {
   width: 100%; font: 500 15px/1.3 var(--mono); color: var(--text); background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; outline: none;
 }
-input:focus, textarea:focus { border-color: var(--text-2); }
+input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
+textarea { resize: vertical; min-height: 48px; }
+input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+/* radios, switches and checkboxes: the ring only for the keyboard (:focus-visible) */
+input[type=radio]:focus, input[type=checkbox]:focus { box-shadow: none; }
+/* no spinner arrows: the fee chips and All cover the usual picks */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .unit { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.unit:focus-within { border-color: var(--text-2); }
+.unit:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+.unit input:focus { box-shadow: none; }
 .unit input { border: 0; background: none; }
 .unit b, .unit i { font: 500 15px/1 var(--mono); color: var(--text-3); padding: 0 14px; font-style: normal; }
 .unit b { padding-right: 0; }
@@ -166,7 +178,9 @@ progress::-webkit-progress-value { background: var(--accent); }
 #error p { flex: 1; min-width: 0; }
 #error small { display: block; margin-top: 4px; font: 500 11px/1.4 var(--mono); opacity: .8; overflow-wrap: anywhere; }
 #error small:empty { display: none; }
-#error-close { height: 28px; width: 28px; padding: 0; background: none; color: var(--red); font-size: 20px; font-weight: 400; }
+#error-close { height: 28px; width: 28px; padding: 0; background: none; color: var(--red); border-radius: 8px; }
+#error-close:hover { background: rgba(198, 40, 40, .1); }
+#error-close svg { width: 16px; height: 16px; }
 
 /* camera preview, mirrored like a selfie view so a code is easy to aim */
 .cam { background: var(--text); border-radius: var(--radius); overflow: hidden; margin: 16px 0 12px; aspect-ratio: 4 / 3; }
@@ -214,15 +228,25 @@ button.icon { width: 40px; height: 40px; padding: 0; background: none; color: va
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: -4px 0 16px; }
 .chips button { height: auto; padding: 10px 6px; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--border); font-size: 14px; }
 .chips button span { font: 500 12px/1 var(--mono); color: var(--text-2); }
+.chips button:hover { border-color: var(--text-3); }
 .chips button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .unit .unit-btn { height: 32px; margin: 0 6px; padding: 0 12px; font-size: 13px; background: var(--surface-2); border-radius: 999px; white-space: nowrap; }
 .unit .unit-btn[aria-pressed="true"] { background: var(--text); color: #fff; }
 .coins { margin: 0 0 16px; }
-.coins summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; color: var(--text-2); font-size: 14px; padding: 6px 0; }
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary .chev { width: 16px; height: 16px; color: var(--text-3); transition: transform .15s; }
+details[open] > summary .chev { transform: rotate(180deg); }
+.coins summary { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-2); font-size: 14px; padding: 6px 0; border-radius: 6px; }
+.coins summary > span { flex: 1; }
+.coins summary:hover { color: var(--text); }
 .coins summary b { font: 500 13px/1 var(--mono); color: var(--text); }
 .coins .list { margin-top: 8px; }
 .coins .list label { display: flex; align-items: center; gap: 12px; flex: 1; cursor: pointer; }
-.coins .list input { width: 18px; height: 18px; margin: 0; padding: 0; flex: none; accent-color: var(--text); }
+.coins .list input { appearance: none; position: relative; width: 18px; height: 18px; margin: 0; padding: 0; flex: none; border: 2px solid var(--text-3); border-radius: 5px; background: var(--surface); cursor: pointer; }
+.coins .list input:checked { background: var(--text); border-color: var(--text); }
+.coins .list input:checked::after { content: ""; position: absolute; inset: 1px; background: #fff; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.coins .list input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
 .field-hint { color: var(--text-3); font-size: 13px; margin: -8px 0 16px; }
 .field-hint code { font-size: 12px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
 .ok { color: var(--green); font-size: 14px; text-align: center; margin-top: 10px; }
@@ -533,7 +557,8 @@ button.link.danger { color: var(--red); padding: 4px 0; font-size: 14px; justify
 .wz-dots i { width: 22px; height: 4px; border-radius: 2px; background: var(--surface-2); }
 .wz-dots i.on { background: var(--accent); }
 .onboard .label { margin: 0 0 10px; }
-.steps.ticks li::before { content: "✓"; background: var(--green-dim); color: var(--green); }
+/* the green of --green, written out: a background image can't read a variable */
+.steps.ticks li::before { content: ""; background: var(--green-dim) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315803D' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 14px no-repeat; }
 .choices { display: flex; flex-direction: column; gap: 10px; }
 .choice { width: 100%; height: auto; padding: 14px 16px; justify-content: flex-start; gap: 14px; text-align: left; font-weight: 400; background: var(--surface); border: 1px solid var(--border); }
 .choice .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--accent-dim); color: var(--accent); }
@@ -545,7 +570,10 @@ button.link.danger { color: var(--red); padding: 4px 0; font-size: 14px; justify
 .radios { margin: 10px 0 16px; overflow: hidden; }
 .radio { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; cursor: pointer; }
 .radio + .radio { border-top: 1px solid var(--border); }
-.radio input { accent-color: var(--accent); width: 18px; height: 18px; margin: 2px 0 0; flex: none; }
+.radio input { appearance: none; width: 18px; height: 18px; margin: 2px 0 0; padding: 0; flex: none; border: 2px solid var(--text-3); border-radius: 50%; background: var(--surface); cursor: pointer; transition: border-color .15s, border-width .15s; }
+.radio input:checked { border: 5px solid var(--accent); }
+.radio input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+.radio:hover input:not(:checked):not(:disabled) { border-color: var(--text-2); }
 .radio span { display: flex; flex-direction: column; gap: 2px; }
 .radio small { color: var(--text-2); font-size: 13px; line-height: 1.4; }
 .radio:has(input:disabled) { opacity: 0.5; cursor: default; }
@@ -559,7 +587,10 @@ button.link.danger { color: var(--red); padding: 4px 0; font-size: 14px; justify
 .radio input.switch:checked::after { transform: translateX(16px); }
 .radio input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .advanced { margin: -6px 0 16px; overflow: hidden; }
-.advanced > summary { padding: 10px 14px; cursor: pointer; color: var(--text-2); font-size: 14px; }
+.advanced > summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; color: var(--text-2); font-size: 14px; }
+.advanced > summary > span { flex: 1; }
+.advanced > summary:hover { background: var(--bg); color: var(--text); }
+.advanced > summary:focus-visible { outline-offset: -2px; border-radius: var(--radius); }
 .advanced[open] > summary { border-bottom: 1px solid var(--border); }
 .advanced-hint { margin: 0; padding: 10px 14px 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }
 #wz-done .gf-hint { margin: 0 0 16px; }

@@ -35,6 +35,8 @@
       <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
       <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
       <symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></symbol>
       <symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/></symbol>
     </defs>
@@ -44,7 +46,7 @@
     <div id="backdrop" hidden></div>
     <div id="error" role="alert" hidden>
       <p><span id="error-text"></span><small id="error-detail"></small></p>
-      <button id="error-close" aria-label="Dismiss">×</button>
+      <button id="error-close" aria-label="Dismiss"><svg><use href="#i-x"/></svg></button>
     </div>
 
     <!-- Unlock: the settings are locked with a password -->
@@ -230,7 +232,7 @@
           <button type="button" data-rate="slow"><b>Slow</b><span></span></button>
         </div>
         <details id="s-coins" class="coins" hidden>
-          <summary><span>Coins</span><b id="s-coins-sum"></b></summary>
+          <summary><span>Coins</span><b id="s-coins-sum"></b><svg class="chev"><use href="#i-down"/></svg></summary>
           <ul id="s-coin-list" class="card list"></ul>
         </details>
         <div class="actions">
@@ -301,7 +303,7 @@
             <label class="radio"><span><b>Use Tor</b><small>Hides your IP address from peers and servers while syncing, which is slower. Payments you send to peers go over Tor either way.</small></span><input type="checkbox" id="set-tor" class="switch" role="switch"></label>
           </div>
           <details class="card advanced" id="set-advanced">
-            <summary>Advanced: blocks from other peers</summary>
+            <summary><span>Advanced: blocks from other peers</span><svg class="chev"><use href="#i-down"/></svg></summary>
             <p class="advanced-hint">When your payments' blocks come from other peers: on the Bitcoin network, or from a pruned node of yours. Not with an Electrum or Esplora server.</p>
             <label class="radio"><span><b>Decoy blocks</b><small>Two random blocks come with each one your wallet needs, so the peer that sends it can't tell which are yours. Three times the download.</small></span><input type="checkbox" id="set-decoys" class="switch" role="switch"></label>
             <label class="radio"><span><b>Spread out over time</b><small>One block at a time, with a random wait before each, so peers watching together can't link your requests by when they arrive. Much slower. Only over Tor or your proxy: directly, your IP address links them anyway.</small></span><input type="checkbox" id="set-waits" class="switch" role="switch"></label>
@@ -309,7 +311,7 @@
           <div id="set-own" hidden>
             <label class="field"><span>Server</span><input id="set-url" spellcheck="false" autocomplete="off" placeholder="bitcoind://127.0.0.1:8332"></label>
             <details class="card advanced examples" id="set-examples">
-              <summary>Examples: Bitcoin Core, Electrum</summary>
+              <summary><span>Examples: Bitcoin Core, Electrum</span><svg class="chev"><use href="#i-down"/></svg></summary>
               <button type="button" data-kind="bitcoind"><span><b>Bitcoin Core</b> over its RPC</span><code></code><small>No login needed on this computer. On another, add <code>user:password@</code> from its <code>bitcoin.conf</code>.</small></button>
               <button type="button" data-kind="electrum"><span><b>Electrum server</b> Fulcrum, Electrs</span><code></code><small>Or <code>tcp://</code> on port 50001.</small></button>
             </details>
