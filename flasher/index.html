@@ -495,7 +495,7 @@ async function flash() {
 
   if (written === firmware.byteLength && await driveGone(dir)) {
     setState('done');
-    window.posthog?.capture('firmware_flashed');
+    window.posthog?.capture('firmware_flashed', { version });
   } else {
     setState('ready');
     say(closeError ? 'error' : 'warn', closeError
