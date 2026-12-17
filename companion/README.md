@@ -380,7 +380,7 @@ must match `ui/`.
 |---|---|
 | core: wallet logic, no UI (BDK, Electrum and Esplora, descriptors, PSBTs, UR codec, QR rendering) | `src-tauri/src/lib.rs` |
 | firmware update: GitHub release download, SHA256SUMS and UF2 checks, the RP2350 drive (tests inside) | `src-tauri/src/firmware.rs` |
-| app: Tauri commands, webcam QR reader (V4L2 on Linux, nokhwa on macOS and Windows; MJPEG at 1280x720 or YUYV at 640x480, read with rxing, a port of ZXing, the reader Sparrow uses; in Rust because WebKitGTK's `getUserMedia` is unreliable; scanning Goldfish's screen on Linux it turns autofocus off, sets a short exposure, steps the focus to where most frames read and starts there next time, and puts the camera's settings back after), the page (plain HTML/JS, no build step) | `src-tauri/src/main.rs`, `src-tauri/src/camera.rs`, `ui/` |
+| app: Tauri commands, webcam QR reader (a picker under the preview when there is more than one camera, remembered; V4L2 on Linux, nokhwa on macOS and Windows; MJPEG at 1280x720 or YUYV at 640x480, read with rxing, a port of ZXing, the reader Sparrow uses; in Rust because WebKitGTK's `getUserMedia` is unreliable; scanning Goldfish's screen on Linux it turns autofocus off, sets a short exposure, steps the focus to where most frames read and starts there next time, and puts the camera's settings back after), the page (plain HTML/JS, no build step) | `src-tauri/src/main.rs`, `src-tauri/src/camera.rs`, `ui/` |
 | tests for core | `#[cfg(test)]` in `lib.rs` |
 | e2e: round trips with the firmware simulator, over QR codes both ways | `e2e/`, driving `src-tauri/src/bin/cli.rs` |
 
@@ -403,7 +403,7 @@ friends) and libclang (the V4L2 bindings are generated at build time).
 
 ```bash
 cd src-tauri
-cargo run                 # the app; GOLDFISH_CAMERA=/dev/video2 for another camera (a number on macOS and Windows)
+cargo run                 # the app; with more than one camera, pick one under the preview (GOLDFISH_CAMERA=/dev/video2, or a number on macOS and Windows, sets the default)
 cargo test                # logic tests; the regtest ones need bitcoind and bitcoin-cli on PATH
 cd .. && uv run --with-requirements ../firmware/e2e/requirements.txt pytest e2e   # with the simulator
 ```

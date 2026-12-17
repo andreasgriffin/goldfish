@@ -42,6 +42,9 @@ struct Settings {
     /// tested the wallet's scripts, so it goes on from there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     node_scan: Option<node::NodeScan>,
+    /// The camera picked under the preview (a `list_cameras` device).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    camera: Option<String>,
 }
 
 /// Move the wallet's changes since the last call into the saved settings.
@@ -885,7 +888,8 @@ fn open_psbt(path: String, state: State<Shared>) -> ScanEvent {
 /// `mode` "psbt": the signed transaction (emits "scan" with progress).
 #[tauri::command(async)]
 fn scan_start(mode: String, handle: AppHandle, state: State<Shared>) -> Res<()> {
-    let device = std::env::var("GOLDFISH_CAMERA").unwrap_or_else(|_| companion::camera::DEFAULT_DEVICE.into());
+    let picked = state.lock().unwrap().settings.camera.clone();
+    let device = camera_to_open(picked, &companion::camera::list_cameras());
     let gen = {
         let mut app = state.lock().unwrap();
         app.scan_gen += 1;
@@ -962,6 +966,42 @@ fn scan_start(mode: String, handle: AppHandle, state: State<Shared>) -> Res<()> 
     };
     drop(unused);
     Ok(())
+}
+
+#[derive(Serialize)]
+struct Cameras {
+    cameras: Vec<companion::camera::CameraChoice>,
+    current: String,
+}
+
+/// Which camera a scan opens: the one picked under the preview while it's
+/// plugged in, else GOLDFISH_CAMERA, else the default if it gives a
+/// picture, else the first that does. An empty list (macOS before it may
+/// use the camera) says nothing about what's plugged in.
+fn camera_to_open(picked: Option<String>, list: &[companion::camera::CameraChoice]) -> String {
+    use companion::camera::DEFAULT_DEVICE;
+    let listed = |d: &str| list.is_empty() || list.iter().any(|c| c.device == d);
+    picked
+        .filter(|p| listed(p))
+        .or_else(|| std::env::var("GOLDFISH_CAMERA").ok())
+        .or_else(|| listed(DEFAULT_DEVICE).then(|| DEFAULT_DEVICE.into()))
+        .or_else(|| list.first().map(|c| c.device.clone()))
+        .unwrap_or_else(|| DEFAULT_DEVICE.into())
+}
+
+/// The cameras to pick from under the preview, and the one a scan opens.
+#[tauri::command(async)]
+fn list_cameras(state: State<Shared>) -> Cameras {
+    let cameras = companion::camera::list_cameras();
+    let picked = state.lock().unwrap().settings.camera.clone();
+    Cameras { current: camera_to_open(picked, &cameras), cameras }
+}
+
+/// Remember the camera picked under the preview, for the next scans too.
+#[tauri::command(async)]
+fn set_camera(device: String, handle: AppHandle, state: State<Shared>) -> Res<()> {
+    state.lock().unwrap().settings.camera = Some(device);
+    save_settings(&handle)
 }
 
 #[tauri::command(async)]
@@ -1147,6 +1187,8 @@ fn main() {
             open_psbt,
             scan_start,
             scan_stop,
+            list_cameras,
+            set_camera,
             tor_ready,
             signed_hex,
             broadcast_signed,
@@ -1168,6 +1210,23 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn camera_to_open_prefers_a_plugged_in_pick() {
+        use companion::camera::{CameraChoice, DEFAULT_DEVICE};
+        if std::env::var("GOLDFISH_CAMERA").is_ok() {
+            return;
+        }
+        let cam = |d: &str| CameraChoice { device: d.into(), name: d.into() };
+        let list = [cam("/dev/video2"), cam("/dev/video4")];
+        assert_eq!(camera_to_open(Some("/dev/video4".into()), &list), "/dev/video4");
+        // unplugged, and no default in the list: the first that gives a picture
+        assert_eq!(camera_to_open(Some("/dev/video9".into()), &list), "/dev/video2");
+        assert_eq!(camera_to_open(None, &[cam(DEFAULT_DEVICE), cam("/dev/video2")]), DEFAULT_DEVICE);
+        // nothing listed (macOS before permission): the pick stands
+        assert_eq!(camera_to_open(Some("1".into()), &[]), "1");
+        assert_eq!(camera_to_open(None, &[]), DEFAULT_DEVICE);
+    }
 
     #[test]
     fn dates_parse_to_midnight_utc() {

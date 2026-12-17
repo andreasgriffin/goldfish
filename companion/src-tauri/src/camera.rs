@@ -71,12 +71,68 @@ const PREVIEW_H: usize = 240;
 /// backup sheet came in between, or one was turned away).
 const FORGET_AFTER: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// The camera to open unless GOLDFISH_CAMERA names another: a device path
+/// The camera to open unless the person picked another or GOLDFISH_CAMERA names one: a device path
 /// on Linux, a camera's number on macOS and Windows.
 #[cfg(target_os = "linux")]
 pub const DEFAULT_DEVICE: &str = "/dev/video0";
 #[cfg(not(target_os = "linux"))]
 pub const DEFAULT_DEVICE: &str = "0";
+
+/// A camera to pick from: `device` is what `Camera::start` opens.
+#[derive(Serialize, Clone, Debug)]
+pub struct CameraChoice {
+    pub device: String,
+    pub name: String,
+}
+
+/// The cameras that give a picture, for the person to pick one.
+#[cfg(target_os = "linux")]
+pub fn list_cameras() -> Vec<CameraChoice> {
+    let mut nodes = v4l::context::enum_devices();
+    nodes.sort_by_key(|n| n.index());
+    nodes
+        .into_iter()
+        .filter_map(|n| {
+            // a webcam also has a metadata node that gives no picture
+            let caps = Device::with_path(n.path()).and_then(|d| d.query_caps()).ok()?;
+            if !caps.capabilities.contains(v4l::capability::Flags::VIDEO_CAPTURE) {
+                return None;
+            }
+            let device = n.path().to_string_lossy().into_owned();
+            Some(CameraChoice { name: format!("{} ({device})", caps.card), device })
+        })
+        .collect()
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn list_cameras() -> Vec<CameraChoice> {
+    // on a thread of its own, like capture: COM set up there stays there
+    std::thread::spawn(|| {
+        #[cfg(target_os = "windows")]
+        com_init();
+        nokhwa::query(nokhwa::utils::ApiBackend::Auto)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|c| CameraChoice { device: c.index().to_string(), name: c.human_name() })
+            .collect()
+    })
+    .join()
+    .unwrap_or_default()
+}
+
+/// Media Foundation needs COM on this thread; nokhwa sets it up only on
+/// the first thread that opens a camera, and each scan has its own.
+#[cfg(target_os = "windows")]
+fn com_init() {
+    #[link(name = "ole32")]
+    extern "system" {
+        fn CoInitializeEx(reserved: *mut std::ffi::c_void, coinit: u32) -> i32;
+    }
+    // Apartment-threaded, no OLE1 DDE: what nokhwa asks for, so its own
+    // call on the first thread agrees instead of failing.
+    const COINIT_APARTMENTTHREADED_NO_DDE: u32 = 0x2 | 0x4;
+    unsafe { CoInitializeEx(std::ptr::null_mut(), COINIT_APARTMENTTHREADED_NO_DDE) };
+}
 
 #[cfg(target_os = "linux")]
 const MJPG: FourCC = FourCC { repr: *b"MJPG" };
@@ -88,7 +144,7 @@ const YUYV: FourCC = FourCC { repr: *b"YUYV" };
 fn camera_error(device: &str, e: &std::io::Error) -> String {
     match e.raw_os_error() {
         Some(16) => "The camera is in use by another app. Close that app and try again.".into(),
-        Some(2) | Some(19) => format!("No camera at {device}. Plug one in, or set GOLDFISH_CAMERA to another device."),
+        Some(2) | Some(19) => format!("No camera at {device}. Plug one in, or try another camera if you have one."),
         Some(13) => format!("No permission to use {device}. Add your user to the video group and log in again."),
         _ => format!("The camera at {device} didn't open ({e})."),
     }
@@ -674,7 +730,7 @@ fn capture(
     };
     if fmt.fourcc != YUYV && fmt.fourcc != MJPG {
         return drop(ready.send(Err(format!(
-            "This camera doesn't give a picture format the companion reads (MJPEG or YUYV, it offers {}). Try another one with GOLDFISH_CAMERA.",
+            "This camera doesn't give a picture format the companion reads (MJPEG or YUYV, it offers {}). Try another camera if you have one.",
             fmt.fourcc
         ))));
     }
@@ -759,19 +815,8 @@ fn capture(
     // MJPEG, or a format with a plain grey (luma) plane.
     const FORMATS: &[FrameFormat] = &[FrameFormat::MJPEG, FrameFormat::YUYV, FrameFormat::NV12, FrameFormat::GRAY];
 
-    // Media Foundation needs COM on this thread; nokhwa sets it up only on
-    // the first thread that opens a camera, and each scan has its own.
     #[cfg(target_os = "windows")]
-    {
-        #[link(name = "ole32")]
-        extern "system" {
-            fn CoInitializeEx(reserved: *mut std::ffi::c_void, coinit: u32) -> i32;
-        }
-        // Apartment-threaded, no OLE1 DDE: what nokhwa asks for, so its own
-        // call on the first thread agrees instead of failing.
-        const COINIT_APARTMENTTHREADED_NO_DDE: u32 = 0x2 | 0x4;
-        unsafe { CoInitializeEx(std::ptr::null_mut(), COINIT_APARTMENTTHREADED_NO_DDE) };
-    }
+    com_init();
 
     // macOS asks the person once; the answer comes back on another thread.
     #[cfg(target_os = "macos")]
@@ -806,7 +851,7 @@ fn capture(
         Ok(c) => c,
         Err(e) => {
             return drop(ready.send(Err(format!(
-                "The camera didn't open ({e}). Close any other app using it, or set GOLDFISH_CAMERA to another camera's number."
+                "The camera didn't open ({e}). Close any other app using it, or try another camera if you have one."
             ))))
         }
     };
@@ -844,7 +889,7 @@ fn capture(
         } else {
             if let Some(r) = ready.take() {
                 let _ = r.send(Err(format!(
-                    "This camera gives {} pictures, which Dove can't read. Try another one with GOLDFISH_CAMERA.",
+                    "This camera gives {} pictures, which Dove can't read. Try another camera if you have one.",
                     frame.source_frame_format()
                 )));
                 break;
