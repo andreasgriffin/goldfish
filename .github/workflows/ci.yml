@@ -31,21 +31,24 @@ jobs:
     name: Unit and end-to-end tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: 0.13.9
+          version: 0.13.9   # checked against the checksum this action version ships
           require-checksums: true
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.platformio
           key: pio-native-${{ hashFiles('firmware/platformio.ini') }}
+      # PlatformIO and every Python package it needs, hash-checked
       - run: uv venv ~/pio && uv pip install -p ~/pio --require-hashes -r "$GITHUB_WORKSPACE/.github/requirements/platformio.txt" && echo ~/pio/bin >> "$GITHUB_PATH"
+      # The simulator links against X11, even when it runs headless.
       - run: sudo apt-get update && sudo apt-get install -y libx11-dev
-      - run: pio test -e test
-      - run: uv run --with-requirements e2e/requirements.txt pytest e2e
-        working-directory: firmware
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Unit tests
+        run: pio test -e test
+      - name: End-to-end tests
+        run: uv run --with-requirements e2e/requirements.txt pytest e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: e2e-failures
@@ -64,28 +67,21 @@ jobs:
           - target: rp2350_touch_lcd_3_5
             artifact: firmware-rp2350-touch-lcd-3-5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: 0.13.9
+          version: 0.13.9   # checked against the checksum this action version ships
           require-checksums: true
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.platformio
           key: pio-board-${{ matrix.target }}-${{ hashFiles('firmware/platformio.ini') }}
+      # PlatformIO and every Python package it needs, hash-checked
       - run: uv venv ~/pio && uv pip install -p ~/pio --require-hashes -r "$GITHUB_WORKSPACE/.github/requirements/platformio.txt" && echo ~/pio/bin >> "$GITHUB_PATH"
-<<<<<<< HEAD
-      - run: pio run
-      # Releases are built in firmware/Dockerfile's image (REPRODUCIBLE.md); this
-      # native build's hash is for comparing with a local build.
-      - run: (cd .pio/build/rp2350_touch_lcd_2 && sha256sum firmware.uf2) | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-=======
       - run: pio run -e ${{ matrix.target }}
       - name: Record firmware hash
         run: sha256sum ".pio/build/${{ matrix.target }}/firmware.uf2" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
->>>>>>> e9c26d9 (Add Waveshare RP2350-Touch-LCD-3.5-C support)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: firmware/.pio/build/${{ matrix.target }}/firmware.uf2
@@ -104,15 +100,16 @@ jobs:
     name: Browser simulator
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: 0.13.9
+          version: 0.13.9   # checked against the checksum this action version ships
           require-checksums: true
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.platformio
           key: pio-native-${{ hashFiles('firmware/platformio.ini') }}
+      # PlatformIO and every Python package it needs, hash-checked
       - run: uv venv ~/pio && uv pip install -p ~/pio --require-hashes -r "$GITHUB_WORKSPACE/.github/requirements/platformio.txt" && echo ~/pio/bin >> "$GITHUB_PATH"
       - run: firmware/web/emsdk.sh "$RUNNER_TEMP/emsdk"
         working-directory: .
