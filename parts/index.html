@@ -114,7 +114,7 @@
 
   .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 20px; border-radius: 12px; border: 0;
          background: var(--text); color: var(--bg); font: 600 16px var(--sans); text-decoration: none; cursor: pointer; }
-  #diy, #kit, #case { scroll-margin-top: 16px; }
+  #diy, #kit, #case, #board, #print-services { scroll-margin-top: 16px; }
 
   /* ---- the kits: not sold yet. A card with its own short form; sending it is one PostHog event. */
   /* the one thing on this page that's for sale (soon): the warm card, orange price and button */
@@ -230,8 +230,7 @@
     </section>
   </div>
 
-  <div id="diy">
-  <h2>Buy the parts yourself</h2>
+  <h2 id="diy" data-anchor>Buy the parts yourself</h2>
   <ul class="list">
     <li>
       <img class="pic" src="img/part_board.jpg" alt="Render: the board from the front, its touch screen showing Goldfish's home screen">
@@ -253,7 +252,7 @@
     </li>
   </ul>
 
-  <h2>Where to buy the board</h2>
+  <h2 id="board" data-anchor>Where to buy the board</h2>
   <p>Waveshare sells it direct and ships worldwide from China. These resellers had it in
      November 2026; prices and stock change, so check the listing, and check which version it is.</p>
   <div class="note">
@@ -284,7 +283,7 @@
      scanning QR codes better than a wide-angle one.</p>
   </div>
 
-  <h2 id="case">Print the case</h2>
+  <h2 id="case" data-anchor>Print the case</h2>
   <div class="print">
     <figure class="case3d" id="case3d">
       <img src="../img/renders/02_back.png" alt="Render: the printed case from the back, with the hole for the camera lens and the USB-C opening" loading="lazy">
@@ -318,7 +317,7 @@
     </section>
   </div>
 
-  <h2 id="print-services">Where to order the case</h2>
+  <h2 id="print-services" data-anchor>Where to order the case</h2>
   <p>These services print a single part in PLA and post it to you. Not all services listed here
      have been tested.</p>
   <div class="scroll">
@@ -348,7 +347,6 @@
     <tr><td>Vietnam</td><td><a href="https://gn3dstudio.com/bao-gia-in-3d">GN3D Studio</a></td><td></td></tr>
     <tr><td>Thailand</td><td><a href="https://app.chalawan3d.com/">Chalawan3D</a></td><td>Printed a Goldfish case. Ships within Thailand</td></tr>
   </table>
-  </div>
   </div>
 
   <section class="kitcard" id="kit" data-kit="complete" data-price="79">

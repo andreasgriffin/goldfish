@@ -1,0 +1,27 @@
+<script>
+{
+// A link button on each heading that has an id and data-anchor: copies the link to it (styles in layout.css)
+const LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>';
+const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+document.querySelectorAll('[id][data-anchor]').forEach((h) => {
+  const b = document.createElement('button'), label = 'Copy link to "' + h.textContent.trim() + '"';
+  b.type = 'button'; b.className = 'anchor'; b.title = 'Copy link'; b.setAttribute('aria-label', label); b.innerHTML = LINK;
+  let reset;
+  b.addEventListener('click', async () => {
+    const url = new URL('#' + h.id, location.href);
+    history.replaceState(null, '', url);
+    let copied = true;
+    try { await navigator.clipboard.writeText(url.href); } catch { copied = false; }   // the address bar has it either way
+    b.classList.add('done'); b.title = copied ? 'Copied' : 'Link in the address bar'; b.innerHTML = copied ? TICK : LINK;
+    clearTimeout(reset);   // a second click gets its own two seconds
+    reset = setTimeout(() => { b.classList.remove('done'); b.title = 'Copy link'; b.innerHTML = LINK; }, 2000);
+  });
+  // the heading's last word and the button in one unbreakable piece, so the button never wraps onto a line alone
+  const tail = document.createElement('span'), t = h.lastChild;
+  tail.className = 'anchor-tail';
+  if (t && t.nodeType === Node.TEXT_NODE) { const i = t.data.trimEnd().search(/\S+$/); if (i >= 0) tail.append(t.splitText(i)); }
+  tail.append(' ', b);
+  h.append(tail);
+});
+}
+</script>

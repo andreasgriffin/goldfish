@@ -79,3 +79,12 @@
     footer .help form { grid-template-columns: 1fr; }
     footer .help-go, footer .help-go .help-btn, footer .help form > .help-btn { width: 100%; }
   }
+  /* A heading's link button (anchors.html adds one to each heading with an id and data-anchor): shows on hover, copies the link */
+  .anchor { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 6px; padding: 0; border: 0; border-radius: 8px;
+            background: none; color: #75858E; cursor: pointer; vertical-align: middle; opacity: 0; transition: opacity .15s; }
+  .anchor svg { width: 18px; height: 18px; }
+  .anchor-tail { white-space: nowrap; }
+  [data-anchor]:hover .anchor, .anchor:focus-visible, .anchor.done { opacity: 1; }
+  .anchor:hover, .anchor.done { color: #C2501A; }
+  @media (hover: none) { .anchor { opacity: 1; } }
+  @media print { .anchor { display: none; } }

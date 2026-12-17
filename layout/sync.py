@@ -4,7 +4,7 @@
 The repo's pages hold only markers, each replaced by its part:
 
   <!-- layout:header -->   layout/header.html
-  <!-- layout:footer -->   layout/footer.html
+  <!-- layout:footer -->   layout/footer.html, then layout/anchors.html on pages with anchors=True (a link button on headings with data-anchor)
   /* layout:css */         layout/layout.css (inside the page's <style>)
 
 `python3 layout/sync.py <site>` fills them in a copy of the site laid out as deployed
@@ -28,7 +28,7 @@ PAGES = {
     "404":       dict(root="/", here=None, note=NOTE),   # landing/404.html, served for any missing address: links from the root
     "changelog": dict(here="changelog", note=NOTE),
     "wallet":    dict(here="wallet", note=NOTE),
-    "parts":     dict(here=None, note=NOTE, help=True),   # the one page whose footer opens with "Need help?" (help.html)
+    "parts":     dict(here=None, note=NOTE, help=True, anchors=True),   # the one page whose footer opens with "Need help?" (help.html), and whose headings get link buttons (anchors.html)
     "flasher":   dict(here=None, note="The firmware is copied from this page to the board. Nothing is uploaded."),
     "contribute": dict(here=None, note="Pictures stay in this page until you download them. Nothing is uploaded."),
     "assemble":  dict(here=None, note=NOTE),
@@ -82,6 +82,8 @@ def render(cfg):
     footer = footer.replace("{{help}}", (LAYOUT / "help.html").read_text() if cfg.get("help") else "")
     footer = footer.replace("{{mark}}", mark).replace("{{brand_href}}", root or "#")
     footer = footer.replace("{{root}}", root).replace("{{note}}", cfg["note"])
+    if cfg.get("anchors"):
+        footer += "\n" + (LAYOUT / "anchors.html").read_text().strip()   # the headings' link buttons
     css = (LAYOUT / "layout.css").read_text().strip()
     return [header, footer, css]
 
