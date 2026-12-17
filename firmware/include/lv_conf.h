@@ -1,6 +1,6 @@
 #pragma once
 #define LV_CONF_H
-// Minimal LVGL 9.2 config for a 240x320 RGB565 panel on RP2350 (520KB SRAM).
+// Minimal LVGL 9.2 config for RP2350 RGB565 panels (240x320 and 320x480).
 #define LV_COLOR_DEPTH 16
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_BUILTIN
 #define LV_MEM_SIZE (96U * 1024U)   // two screens coexist during transitions
