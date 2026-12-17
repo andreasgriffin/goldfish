@@ -2429,7 +2429,7 @@ dependencies = [
  "bitcoin",
  "hex-conservative 0.2.3",
  "log",
- "minreq",
+ "minreq 2.14.1",
  "serde",
  "serde_json",
 ]
@@ -3160,7 +3160,7 @@ dependencies = [
  "bdk_wallet",
  "bip157",
  "liblzma",
- "minreq",
+ "minreq 3.0.0",
  "nokhwa",
  "qrcode",
  "rand 0.8.8",
@@ -4486,6 +4486,18 @@ dependencies = [
  "serde",
  "serde_json",
  "webpki-roots 0.25.4",
+]
+
+[[package]]
+name = "minreq"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "659579df697b372ef9e36f02fcbb41f6d6f157dcec7db9c9618fa0f23cf0fc20"
+dependencies = [
+ "base64 0.22.1",
+ "rustls 0.23.46",
+ "rustls-webpki 0.103.17",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]

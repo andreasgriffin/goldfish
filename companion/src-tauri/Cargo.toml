@@ -41,7 +41,7 @@ base64 = "0.22"
 bdk_electrum = "0.24"
 tauri-plugin-opener = "2.7"
 age = { version = "0.11", default-features = false }
-minreq = { version = "2.14", features = ["https-rustls", "proxy"] }
+minreq = { version = "3.0", features = ["https-rustls", "proxy"] }
 # kyoto, as released: the header sync, broadcasts and fee rates (p2p.rs)
 bip157 = "0.9"
 arti-client = { version = "0.48", default-features = false, features = ["tokio", "rustls", "compression", "static-sqlite", "onion-service-client"] }
