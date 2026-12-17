@@ -19,7 +19,7 @@ defaults:
 jobs:
   site-layout:
     name: Site pages share the layout
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 layout/sync.py --check
@@ -29,7 +29,7 @@ jobs:
 
   test:
     name: Unit and end-to-end tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -57,7 +57,7 @@ jobs:
 
   firmware:
     name: Board firmware
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -71,16 +71,27 @@ jobs:
       # PlatformIO and every Python package it needs, hash-checked
       - run: uv venv ~/pio && uv pip install -p ~/pio --require-hashes -r "$GITHUB_WORKSPACE/.github/requirements/platformio.txt" && echo ~/pio/bin >> "$GITHUB_PATH"
       - run: pio run
-      # The build is reproducible, so this matches a local build of the same commit.
+      # Releases are built in firmware/Dockerfile's image (REPRODUCIBLE.md); this
+      # native build's hash is for comparing with a local build.
       - run: (cd .pio/build/rp2350_touch_lcd_2 && sha256sum firmware.uf2) | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firmware
           path: firmware/.pio/build/rp2350_touch_lcd_2/firmware.uf2
 
+  image:
+    name: Reproducible-build image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only the image release.yml builds in, not the firmware: a broken base
+      # image or PlatformIO pin shows up here rather than on a release tag.
+      - run: docker build --platform linux/amd64 -t goldfish-build -f firmware/Dockerfile .
+        working-directory: .
+
   web:
     name: Browser simulator
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0

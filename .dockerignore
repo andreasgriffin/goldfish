@@ -1,0 +1,6 @@
+# Build context of firmware/Dockerfile, the only Dockerfile here: the
+# repository root, of which the image needs only these files
+*
+!.github/requirements/platformio.txt
+!firmware/reproducible.py
+!firmware/toolchain.sha256

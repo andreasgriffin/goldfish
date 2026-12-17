@@ -17,3 +17,8 @@ updates:
     groups:
       python:
         patterns: ['*']
+  # The base image of the reproducible build (firmware/Dockerfile), pinned by digest
+  - package-ecosystem: docker
+    directory: /firmware
+    schedule:
+      interval: monthly

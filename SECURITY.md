@@ -61,7 +61,9 @@ gh attestation verify firmware.uf2 --repo getAlby/goldfish \
   --signer-workflow getAlby/goldfish/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
 ```
 
-The build is reproducible, so building the tag yourself gives the same hash
-(see [`firmware/README.md`](firmware/README.md)). The web flasher shows a hash
+The build is reproducible: building the tag in the pinned Docker image
+[`firmware/Dockerfile`](firmware/Dockerfile), which the release is built in
+too, gives the same hash ([`REPRODUCIBLE.md`](REPRODUCIBLE.md)
+has the steps). A plain `pio run` matches only on Linux x86_64. The web flasher shows a hash
 too, but the page and the file come from the same place, so check against the
 release.

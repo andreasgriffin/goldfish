@@ -643,7 +643,7 @@
         </details>
         <details>
           <summary>How do I check the firmware I'm installing?</summary>
-          <p>Each <a href="https://github.com/getAlby/goldfish/releases/latest">GitHub release</a> says what changed, and has <code>firmware.uf2</code>, its <code>SHA256SUMS</code> and a build provenance attestation. This site checks both before the flasher offers the file, and the flasher shows the file's SHA-256, worked out in your browser. The page and the file come from the same place, though, so compare that hash with the release, run <code>gh attestation verify</code>, or build the release yourself: the build is reproducible.</p>
+          <p>Each <a href="https://github.com/getAlby/goldfish/releases/latest">GitHub release</a> says what changed, and has <code>firmware.uf2</code>, its <code>SHA256SUMS</code> and a build provenance attestation. This site checks both before the flasher offers the file, and the flasher shows the file's SHA-256, worked out in your browser. The page and the file come from the same place, though, so compare that hash with the release, run <code>gh attestation verify</code>, or <a href="https://github.com/getAlby/goldfish/blob/master/REPRODUCIBLE.md">build the release yourself</a> in Docker and compare: the build is reproducible.</p>
         </details>
         <details>
           <summary>Can I flash without a USB cable via microSD?</summary>
@@ -666,7 +666,7 @@
 
 I flash the release myself after checking its hash. Assume an attacker controls my wallet app or any QR code the camera sees, or steals the device. Find how they could get my seed, or get a transaction signed that differs from what the screen showed. Known limits that SECURITY.md states (no secure boot, an unlocked debug port) don't count as findings unless they're worse than it says. Be adversarial: I want problems, not reassurance.
 
-Check every security claim in SECURITY.md against the code (cite file:line), then look beyond them. Build the release yourself and compare its hash with the release's SHA256SUMS (the toolchain download is slow: start it first). Run the tests if you can.
+Check every security claim in SECURITY.md against the code (cite file:line), then look beyond them. Build the release yourself as REPRODUCIBLE.md says and compare its hash with the release's SHA256SUMS (the toolchain download is slow: start it first). Run the tests if you can.
 
 Start your answer with a plain yes or no: did you find a way I could lose money, to one of these attackers or to a bug (a weak new seed, a backup that doesn't restore, coins sent where my wallet won't find them)? Name the release you reviewed. Then a table of the claims (holds or not, and where), findings ranked by severity, and what you couldn't rule out. If you find something that leaks a key or signs what the screen didn't show, tell me to report it privately as SECURITY.md says.</pre>
           </div>

@@ -454,23 +454,32 @@ file formats.
 
 ## Build
 
+PlatformIO, the version `.github/requirements/platformio.txt` pins by hash, in
+its own Python environment. Not your distribution's package:
+`apt install platformio` is too old to run.
+
 ```bash
-pio run
+python3 -m venv ~/pio && ~/pio/bin/pip install --require-hashes -r ../.github/requirements/platformio.txt
+~/pio/bin/pio run
 ```
 
 The firmware ends up at `.pio/build/rp2350_touch_lcd_2/firmware.uf2`.
 
 The build is reproducible: the same commit gives a byte-identical
-`firmware.uf2`, whatever the checkout path or home directory. The platform,
-Arduino core, toolchain, LVGL and libwally are all pinned in `platformio.ini`,
-and `-ffile-prefix-map` keeps the PlatformIO packages path out of the binary.
-The toolchain archives (from URLs in the pinned platform) and LVGL come by URL,
-and PlatformIO checks no hash for those; the release workflow checks them against
-[`toolchain.sha256`](toolchain.sha256) before building.
-Each release tag (`v0.1.0`) gets a GitHub release, built by
+`firmware.uf2`, built in the image [`Dockerfile`](Dockerfile) makes, or with `pio run` on Linux x86_64 whatever the checkout path. On
+Windows and macOS `pio run` gives another file (other builds of the compiler).
+[`REPRODUCIBLE.md`](../REPRODUCIBLE.md) has the steps to check a release.
+The platform, Arduino core, toolchain, LVGL and libwally are all pinned in
+`platformio.ini`, and `-ffile-prefix-map` keeps the PlatformIO packages path out
+of the binary. The toolchain archives (from URLs in the pinned platform) and
+LVGL come by URL, and PlatformIO checks no hash for those; the image's build
+checks them against [`toolchain.sha256`](toolchain.sha256).
+
+Each release tag (`v0.1.0`) gets a GitHub release, built in that image by
 `.github/workflows/release.yml` on a clean runner: what changed, from that tag's section in [`CHANGELOG.md`](CHANGELOG.md) (no section,
 no release), then `firmware.uf2`, its `SHA256SUMS`, and a build provenance attestation that ties the file to that
-workflow and tag. Check a downloaded file either way:
+workflow and tag. CI prints the hash of each commit's build in the run
+summary. Check a downloaded file:
 
 ```bash
 gh attestation verify firmware.uf2 --repo getAlby/goldfish \
@@ -478,16 +487,9 @@ gh attestation verify firmware.uf2 --repo getAlby/goldfish \
 ```
 
 Without `--signer-workflow` and `--source-ref` any workflow run in the repo,
-on any branch, would pass.
-
-```bash
-git checkout v0.1.0 && pio run && sha256sum .pio/build/rp2350_touch_lcd_2/firmware.uf2
-```
-
-Build on a clean tree: a dirty tree adds `+` to the version and so changes the
-file. Compare against the release's `SHA256SUMS`, not only the hash the web
-flasher shows: that page and its file come from the same place. CI prints the
-hash of each commit's build in the run summary.
+on any branch, would pass. Or rebuild it ([`REPRODUCIBLE.md`](../REPRODUCIBLE.md))
+and compare against the release's `SHA256SUMS`, not only the hash the web
+flasher shows: that page and its file come from the same place.
 
 ## Tests
 
