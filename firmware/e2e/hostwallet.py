@@ -152,6 +152,21 @@ class Wallet:
         """The descriptor text in a bytes UR."""
         return "bytes", Bytes(self.descriptor().encode()).to_cbor()
 
+    def setup_file(self):
+        """The Coldcard-style multisig setup file, as Bitcoin Safe and Passport write it."""
+        assert self.desc.is_basic_multisig and self.desc.is_sorted
+        lines = ["# Passport Multisig setup file (created by Bitcoin Safe)", "", "Name: MyWallet",
+                 "Policy: %d of %d" % (self.desc.miniscript.args[0].num, len(self.desc.keys)), "Format: P2WSH"]
+        for k in self.desc.keys:
+            path = "".join("/%d%s" % (i & 0x7FFFFFFF, "'" if i >= 0x80000000 else "") for i in k.origin.derivation)
+            lines += ["", "Derivation: m" + path,
+                      "%s: %s" % (k.origin.fingerprint.hex(), k.key.to_base58())]
+        return "\n".join(lines) + "\n"
+
+    def setup_file_bytes_ur(self):
+        """The setup file in a bytes UR."""
+        return "bytes", Bytes(self.setup_file().encode()).to_cbor()
+
     def fingerprints(self):
         return [k.origin.fingerprint.hex() for k in self.desc.keys]
 

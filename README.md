@@ -71,7 +71,8 @@ the website has [a prompt to hand your own coding agent](https://goldfish.getalb
    words, a Standard SeedQR for a phone wallet, or a Compact one for a
    signing device.
 6. Multisig: in Wallet options, Show my key gives this seed's key for a new
-   wallet; Load multisig takes the wallet's descriptor QR to check on the
+   wallet; Load multisig takes the wallet's descriptor QR (or a Coldcard-style
+   multisig setup file) to check on the
    device. Then sign that wallet's transactions as one of its cosigners
    (native segwit `wsh(sortedmulti)`).
 

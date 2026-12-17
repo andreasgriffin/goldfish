@@ -18,6 +18,7 @@ enum MsResult {
     MS_NOT_DESCRIPTOR,    // not an output descriptor at all
     MS_BAD,               // a descriptor, but malformed or its checksum is wrong
     MS_UNSUPPORTED,       // valid, but not wsh(sortedmulti(...))
+    MS_NOT_P2WSH,         // a setup file whose Format isn't P2WSH (P2SH, P2SH-P2WSH, none)
     MS_NO_ORIGIN,         // a key without [fingerprint/path], or with fingerprint 00000000
     MS_NOT_OURS,          // the loaded seed is not one of its keys
     MS_IN_USE,            // replace = false: another wallet is loaded, kept as it is
@@ -36,6 +37,8 @@ struct MsInfo {
 // With replace = false a loaded one stays: MS_SAME or MS_IN_USE instead, and
 // so does one held for another passphrase (MS_IN_USE).
 // Accepts /<0;1>/*, /{0,1}/* and /0/* (taken as receive, with change at 1).
+// Also takes Coldcard's multisig setup file (Policy:, Format: P2WSH, Derivation:,
+// fingerprint: xpub), read as the descriptor it describes.
 MsResult multisig_load(const char *text, size_t len, bool replace = true);
 // The same from a crypto-output UR's CBOR (BCR-2020-010), as Sparrow shows it.
 MsResult multisig_load_ur_output(const uint8_t *cbor, size_t len, bool replace = true);

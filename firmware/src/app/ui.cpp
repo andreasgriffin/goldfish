@@ -621,6 +621,8 @@ static void descriptor_result(MsResult r) {
         scan_status("Key fingerprint missing", "Re-add keys with fingerprints", AMBER);
     } else if (r == MS_UNSUPPORTED) {
         scan_status("Not supported yet", "Only wsh(sortedmulti) multisig", AMBER);
+    } else if (r == MS_NOT_P2WSH) {
+        scan_status("Not supported yet", "Only native segwit (P2WSH)", AMBER);
     } else {
         scan_status("Damaged descriptor", "Export it again", RED);
     }

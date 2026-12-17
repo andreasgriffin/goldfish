@@ -158,6 +158,9 @@ SPELLINGS = {
     "crypto-output": lambda w: ur_single(*w.descriptor_ur()),
     "crypto-output, animated": lambda w: ur_parts(*w.descriptor_ur(), fragment_len=80),
     "bytes, animated": lambda w: ur_parts(*w.descriptor_bytes_ur(), fragment_len=120, skip=1),
+    "text after a comment": lambda w: "# Coldcard descriptor export of wallet: MyWallet\n" + w.descriptor("0"),
+    "setup file": lambda w: w.setup_file(),
+    "setup file, bytes, animated": lambda w: ur_parts(*w.setup_file_bytes_ur(), fragment_len=120),
 }
 
 
@@ -215,6 +218,11 @@ def test_wallets_we_are_not_in_are_refused(dev):
     # Not sortedmulti.
     dev.scan(two_of_three().descriptor().split("#")[0].replace("sortedmulti", "multi"))
     assert dev.screen == "SCAN" and "Not supported yet" in dev.text()
+    # A setup file for a P2SH wallet, and one with a line that isn't "label: value".
+    dev.scan(two_of_three().setup_file().replace("Format: P2WSH", "Format: P2SH"))
+    assert dev.screen == "SCAN" and "Only native segwit (P2WSH)" in dev.text(), dev.text()
+    dev.scan(two_of_three().setup_file() + "a note without a label\n")
+    assert dev.screen == "SCAN" and "Damaged descriptor" in dev.text(), dev.text()
     # A cosigner key without [fingerprint/path], as a wallet app has a bare xpub.
     bare = COSIGNERS[0].key(BIP48).split("]")[1]
     dev.scan(Wallet.multisig(2, [SIGNER.key(BIP48), bare, COSIGNERS[1].key(BIP48)]).descriptor())
