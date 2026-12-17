@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 // Uniform Resources (BCR-2020-005): "ur:crypto-psbt/..." for PSBTs, and
-// "ur:crypto-output/..." or "ur:bytes/..." for a multisig wallet descriptor.
+// "ur:crypto-output/..." for descriptors and "ur:bytes/..." for signer setup text.
 // Decodes single and multi-part URs, including fountain-coded (mixed) parts,
 // and encodes a PSBT as a cycling sequence of single-fragment parts.
 
@@ -23,7 +23,7 @@ enum UrResult {
 enum UrType {
     UR_TYPE_PSBT,      // crypto-psbt: the PSBT bytes
     UR_TYPE_OUTPUT,    // crypto-output: an output descriptor as CBOR (BCR-2020-010)
-    UR_TYPE_BYTES,     // bytes: here, an output descriptor as text
+    UR_TYPE_BYTES,     // bytes: UTF-8 signer multisig setup text or a descriptor
 };
 
 struct UrDecoder {

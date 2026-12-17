@@ -641,8 +641,17 @@ static void handle_ur(QrPayload &p) {
     if (r == UR_COMPLETE && ur_dec.type == UR_TYPE_PSBT) {
         psbt_complete(payload, plen);
     } else if (r == UR_COMPLETE) {
-        MsResult m = ur_dec.type == UR_TYPE_OUTPUT ? multisig_load_ur_output(payload, plen, false)
-                                                   : multisig_load((const char *)payload, plen, false);
+        MsResult m;
+        if (ur_dec.type == UR_TYPE_OUTPUT) {
+            m = multisig_load_ur_output(payload, plen, false);
+        } else if (ur_dec.type == UR_TYPE_BYTES) {
+            // Hardware signer setup files commonly use UR bytes; retain support
+            // for descriptors transported as UR bytes as well.
+            m = multisig_load_passport((const char *)payload, plen, false);
+            if (m == MS_NOT_DESCRIPTOR) m = multisig_load((const char *)payload, plen, false);
+        } else {
+            m = multisig_load((const char *)payload, plen, false);
+        }
         if (m != MS_NOT_DESCRIPTOR) descriptor_result(m);
         else scan_status("Nothing to sign or verify", "Show a transaction or an address", AMBER);
     } else if (r == UR_PROGRESS) {

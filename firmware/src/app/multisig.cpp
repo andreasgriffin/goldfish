@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <wally_core.h>
 #include <wally_address.h>
 #include <wally_bip32.h>
@@ -240,6 +241,102 @@ MsResult multisig_load(const char *text, size_t len, bool replace) {
     our_path_len = path_len;
     wallet_fingerprint(seed_fp);
     return MS_OK;
+}
+
+// ------------------------------------------------------------ Hardware signer text export
+// Hardware signers commonly exchange multisig setup files as UTF-8 text,
+// optionally transported in a UR type "bytes" CBOR byte string.
+// Convert the supported P2WSH configuration to the canonical descriptor path
+// used by every other importer, then rely on multisig_load() for key/seed checks.
+MsResult multisig_load_passport(const char *input, size_t len, bool replace) {
+    static char descriptor[MAX_TEXT];
+    if (!input || !len || len >= MAX_TEXT) return MS_NOT_DESCRIPTOR;
+    while (len && (*input == ' ' || *input == '\n' || *input == '\r' || *input == '\t')) {
+        input++; len--;
+    }
+    static const char header[] = "# Passport Multisig setup file";
+    if (len < sizeof(header) - 1 || memcmp(input, header, sizeof(header) - 1) != 0)
+        return MS_NOT_DESCRIPTOR;
+
+    static char text[MAX_TEXT];
+    memcpy(text, input, len);
+    text[len] = 0;
+    char name[96] = {};
+    char format[24] = {};
+    char policy[32] = {};
+    char derivation[96] = {};
+    struct Signer { char fp[9]; char xpub[128]; char path[96]; };
+    static Signer signers[MS_MAX_KEYS];
+    memset(signers, 0, sizeof(signers));
+    size_t signer_count = 0;
+    char *save = nullptr;
+    for (char *line = strtok_r(text, "\n", &save); line; line = strtok_r(nullptr, "\n", &save)) {
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\r' || line[n - 1] == ' ' || line[n - 1] == '\t')) line[--n] = 0;
+        while (*line == ' ' || *line == '\t') line++;
+        if (!*line || *line == '#') continue;
+        auto value = [line](const char *key) -> const char * {
+            size_t k = strlen(key);
+            return strncmp(line, key, k) == 0 ? line + k : nullptr;
+        };
+        if (const char *v = value("Name:")) {
+            if (name[0]) return MS_BAD;
+            while (*v == ' ') v++;
+            if (!*v || strlen(v) >= sizeof(name)) return MS_BAD;
+            strcpy(name, v);
+        } else if (const char *v = value("Policy:")) {
+            if (policy[0]) return MS_BAD;
+            while (*v == ' ') v++;
+            if (strlen(v) >= sizeof(policy)) return MS_BAD;
+            strcpy(policy, v);
+        } else if (const char *v = value("Format:")) {
+            if (format[0]) return MS_BAD;
+            while (*v == ' ') v++;
+            if (strlen(v) >= sizeof(format)) return MS_BAD;
+            strcpy(format, v);
+        } else if (const char *v = value("Derivation:")) {
+            while (*v == ' ') v++;
+            if (strncmp(v, "m/", 2) != 0 || strlen(v) >= sizeof(derivation)) return MS_BAD;
+            strcpy(derivation, v);
+        } else {
+            char *colon = strchr(line, ':');
+            if (!colon || colon - line != 8 || !derivation[0]) return MS_BAD;
+            if (signer_count >= MS_MAX_KEYS) return MS_UNSUPPORTED;
+            for (int i = 0; i < 8; i++)
+                if (!isxdigit((unsigned char)line[i])) return MS_BAD;
+            *colon++ = 0;
+            while (*colon == ' ' || *colon == '\t') colon++;
+            if (!*colon || strlen(colon) >= sizeof(signers[0].xpub)) return MS_BAD;
+            strcpy(signers[signer_count].fp, line);
+            for (int i = 0; i < 8; i++) signers[signer_count].fp[i] = char(tolower((unsigned char)signers[signer_count].fp[i]));
+            strcpy(signers[signer_count].xpub, colon);
+            strcpy(signers[signer_count].path, derivation + 2); // descriptor origin omits "m/"
+            uint32_t path[MAX_PATH_LEN]; size_t path_len = 0;
+            if (bip32_path_from_str(signers[signer_count].path, 0, 0, 0,
+                                    path, MAX_PATH_LEN, &path_len) != WALLY_OK ||
+                path_len == 0 || path_len > MAX_PATH_LEN) return MS_BAD;
+            signer_count++;
+            derivation[0] = 0;
+        }
+    }
+
+    if (!name[0] || !policy[0] || !format[0] || !signer_count) return MS_BAD;
+    if (strcmp(format, "P2WSH") != 0) return MS_UNSUPPORTED;
+    unsigned m = 0, n = 0; char tail = 0;
+    if (sscanf(policy, "%u of %u%c", &m, &n, &tail) != 2 ||
+        m < 1 || n != signer_count || m > n || n > MS_MAX_KEYS) return MS_BAD;
+
+    size_t o = size_t(snprintf(descriptor, sizeof(descriptor), "wsh(sortedmulti(%u", m));
+    for (size_t i = 0; i < signer_count; i++) {
+        int wrote = snprintf(descriptor + o, sizeof(descriptor) - o,
+                             ",[%s/%s]%s/<0;1>/*",
+                             signers[i].fp, signers[i].path, signers[i].xpub);
+        if (wrote < 0 || size_t(wrote) >= sizeof(descriptor) - o) return MS_BAD;
+        o += size_t(wrote);
+    }
+    if (o + 3 > sizeof(descriptor)) return MS_BAD;
+    memcpy(descriptor + o, "))", 3);
+    return multisig_load(descriptor, o + 2, replace);
 }
 
 // ------------------------------------------------------------ crypto-output

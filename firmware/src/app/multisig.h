@@ -39,6 +39,8 @@ struct MsInfo {
 MsResult multisig_load(const char *text, size_t len, bool replace = true);
 // The same from a crypto-output UR's CBOR (BCR-2020-010), as Sparrow shows it.
 MsResult multisig_load_ur_output(const uint8_t *cbor, size_t len, bool replace = true);
+// Hardware signer multisig text export, commonly carried by a UR type "bytes".
+MsResult multisig_load_passport(const char *text, size_t len, bool replace = true);
 // A descriptor is loaded and belongs to the loaded seed.
 bool multisig_loaded();
 const MsInfo *multisig_info();        // nullptr unless multisig_loaded()

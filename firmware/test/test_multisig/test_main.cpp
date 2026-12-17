@@ -231,6 +231,36 @@ void test_dropped_with_the_seed() {
 
 static UrDecoder dec;
 
+static const char *MS_PASSPORT_EXPORT =
+    "# Passport Multisig setup file (created by Bitcoin Safe)\n"
+    "#\n"
+    "Name: test_wallet\n"
+    "Policy: 2 of 3\n"
+    "Format: P2WSH\n"
+    "\n"
+    "Derivation: m/48'/1'/0'/2'\n"
+    "0fb882ff: tpubDF3QYaRazZ44jHz3jaSPRGCLVYj7D8j4mVVUTCr3CHsfuvoV2Z73eTcvHc8sP3Dj58yEfkG57iBpKTuHv3dNAUcFufCxx26SAbrWque5gts\n"
+    "Derivation: m/48'/1'/0'/2'\n"
+    "03cd0a2b: tpubDEPEYgTj1ddmZqDdpiq5Gjttx3CnNSFppSaUa5eHAUVNMD2FE1ihGA2EMP92mzmSUGJsTAgMhBTACd9xsRDB5K4GKJH8RzbRuFUrmVVLR15\n"
+    "Derivation: m/48'/1'/0'/2'\n"
+    "0f889044: tpubDFQDKbH2mDqNDPNaUVxM6R5mHhzC4u5F6mNnUkCf6gBMbcENMQ1ZGFLZc3QwgdEv2f34wkTvLMG5kD8AZEZRhat1HQDj42eVxQSxbcqxn31\n";
+
+void test_passport_multisig_export() {
+    TEST_ASSERT_EQUAL(MS_OK, multisig_load_passport(MS_PASSPORT_EXPORT, strlen(MS_PASSPORT_EXPORT)));
+    TEST_ASSERT_EQUAL(2, multisig_info()->m);
+    TEST_ASSERT_EQUAL(3, multisig_info()->n);
+    TEST_ASSERT_TRUE(multisig_info()->testnet);
+    TEST_ASSERT_EQUAL(0, multisig_info()->ours);
+    expect_address(MS_ADDR_RECEIVE_0, 0, 0);
+    expect_address(MS_ADDR_CHANGE_4, 1, 4);
+    multisig_clear();
+    std::string unsupported = MS_PASSPORT_EXPORT;
+    size_t format_at = unsupported.find("Format: P2WSH");
+    unsupported.replace(format_at, strlen("Format: P2WSH"), "Format: P2SH");
+    TEST_ASSERT_EQUAL(MS_UNSUPPORTED, multisig_load_passport(unsupported.c_str(), unsupported.size()));
+    TEST_ASSERT_EQUAL(MS_NOT_DESCRIPTOR, multisig_load_passport("not a Passport file", 19));
+}
+
 void test_ur_crypto_output() {
     const uint8_t *payload = nullptr;
     size_t len = 0;
@@ -325,6 +355,7 @@ int main() {
     RUN_TEST(test_same_key_twice);
     RUN_TEST(test_same_key_other_metadata);
     RUN_TEST(test_dropped_with_the_seed);
+    RUN_TEST(test_passport_multisig_export);
     RUN_TEST(test_ur_crypto_output);
     RUN_TEST(test_ur_crypto_output_sparrow);
     RUN_TEST(test_no_replace);
