@@ -593,7 +593,7 @@ async function showDone() {
   const ms = !!current?.multisig;
   $("done-title").textContent = ms ? "Connect your signers" : "Make sure it's yours";
   $("done-hint").innerHTML = ms
-    ? "Scan this with each Goldfish, then tap <b>Use wallet</b> if the details match."
+    ? "Choose <b>Load multisig</b> to scan this with each Goldfish, then tap <b>Use wallet</b> if the details match."
     : "On Goldfish, tap <b>Scan QR</b> and scan this. It should say <b>Address verified</b>.";
   $("done-addr").hidden = ms;
   $("done-kv").hidden = !ms;
@@ -678,14 +678,10 @@ function showDescriptor(w, qr, part, kv) {
       return [dt, dd];
     }),
   );
-  $(part).hidden = !!w.qr;
-  if (w.qr) {
-    $(qr).innerHTML = w.qr; // SVG made by the qrcode crate from our own descriptor
-    return;
-  }
+  $(part).hidden = false;
   const tick = async () => {
     const f = await invoke("next_wallet_frame");
-    $(qr).innerHTML = f.svg;
+    $(qr).innerHTML = f.svg; // SVG made by the qrcode crate from our own descriptor
     $(part).textContent = `Animated · ${partOf(f)}`;
   };
   tick();

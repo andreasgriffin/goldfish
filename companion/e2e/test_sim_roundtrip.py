@@ -140,12 +140,15 @@ def test_companion_multisig_two_of_three(tmp_path):
         assert "/48h/1h/0h/2h]Vpub" in goldfish_key
         back_to(dev, "WALLET")
 
-        made, _ = cli("multisig", "2", goldfish_key, *(c.key("48h/1h/0h/2h") for c in cosigners))
+        made, lines = cli("multisig", "2", goldfish_key, *(c.key("48h/1h/0h/2h") for c in cosigners))
         descriptor = made["DESCRIPTOR"]
 
-        # Goldfish learns the wallet from the companion's descriptor QR.
+        # Goldfish learns the wallet from the companion's descriptor QR, animated
+        # as Connect your signers plays it.
+        frames = [l.split(" ", 1)[1] for l in lines if l.startswith("FRAME ")]
+        assert len(frames) > 3
         dev.tap("Scan QR")
-        dev.scan(descriptor)
+        dev.scan_animated(itertools.cycle(frames))
         assert dev.screen == "MULTISIG", dev.text()
         assert "2 of 3 multisig" in dev.text()
         dev.tap("Use wallet")
