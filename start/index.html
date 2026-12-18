@@ -127,17 +127,30 @@
              margin-top: 56px; padding-top: 28px; border-top: 1px solid #D9E2E6; }
   .bs-foot .back { color: #5A6B75; font-weight: 500; text-decoration: none; }
   .bs-foot .back:hover { color: #14222B; }
-  .bs-foot .go { display: flex; flex: 1 1 0; min-width: 0; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: flex-end; }
-  .bs-foot .go p { flex: 0 1 auto; min-width: 200px; max-width: 52ch; margin: 0; text-align: right; }
-  .bs-foot .fwd { display: inline-flex; align-items: center; height: 48px; padding: 0 20px; border-radius: 12px;
-                  background: #14222B; color: #FFFFFF; font-size: 16px; font-weight: 600; text-decoration: none; }
+  /* the star ask, as on the flasher (flasher/index.html) */
+  .star {
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
+    max-width: 60ch; margin-top: 24px; padding: 14px 14px 14px 16px;
+    border-radius: 14px; background: #FFE6D6;
+  }
+  .star .gh { width: 28px; height: 28px; color: var(--text); }
+  .star p { margin: 0; font-size: 15px; line-height: 1.4; }
+  .star strong { display: block; color: var(--text); }
+  .star a {
+    display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px;
+    border-radius: 10px; background: var(--bg); color: var(--text);
+    font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgb(0 0 0 / .08);
+  }
+  .star a:hover { color: var(--accent); }
+  .star a svg { width: 17px; height: 17px; color: var(--accent); }
+  @media (max-width: 520px) {
+    .star { grid-template-columns: auto 1fr; }
+    .star a { grid-column: 1 / -1; justify-content: center; }
+  }
   .bs[hidden], .bs-foot[hidden] { display: none; }
   @media (max-width: 640px) { .bs a:not([aria-current]) { flex: none; } .bs a:not([aria-current]) span { display: none; } }
   @media (max-width: 640px) {
     .bs-foot { flex-direction: column; align-items: stretch; }
-    .bs-foot .go { flex-basis: auto; }
-    .bs-foot .go p { flex-basis: 100%; min-width: 0; max-width: none; text-align: left; }
-    .bs-foot .fwd { flex: 1 1 auto; justify-content: center; }
   }
   @media print { .bs, .bs-foot { display: none !important; } }
 </style>
@@ -430,16 +443,21 @@
         <li class="multi">Sparrow now has Goldfish's signature. Goldfish adds one signature only, so
             sign with your other signers until Sparrow has as many as the wallet asks for. Then it can send.</li>
       </ol>
+<div class="star">
+        <svg class="gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49l-.01-1.9c-2.78.62-3.37-1.21-3.37-1.21-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.9 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.96c.85 0 1.71.12 2.51.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9l-.01 2.82c0 .27.18.59.69.49A10.03 10.03 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/></svg>
+        <p><strong>Goldfish is free and open source</strong>A star on GitHub helps others find it.</p>
+        <a href="https://github.com/getAlby/goldfish" id="star-link"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>Star</a>
+      </div>
     </li>
   </ol>
 
   <div class="bs-foot">
     <a class="back" href="../cards/?build">← Print backup cards</a>
-    <div class="go"><p>That was the whole loop. See everything else the device does.</p><a class="fwd" href="../#how">How it works →</a></div>
   </div>
 </main>
 
 <script>
+  document.getElementById('star-link').addEventListener('click', function () { if (window.posthog) posthog.capture('github_star_clicked', { from: 'start' }); });
   // Keep the choices in the address (?app=sparrow&wallet=multisig&use=again), so a link or a reload opens the same steps.
   (function () {
     var q = new URLSearchParams(location.search);
