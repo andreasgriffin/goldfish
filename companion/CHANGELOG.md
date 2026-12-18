@@ -13,6 +13,29 @@ Written once per release, not per PR: draft the section from
 (`changelog/index.html`), keep only what a user would notice, and merge it in a
 small release PR before pushing the tag.
 
+## 0.4.0 · 18 December 2026
+
+Labels for your payments, pick your webcam, pay from a QR code, and set up a
+wallet with a SeedSigner next to your Goldfish.
+
+- **Labels** on payments, addresses and coins: name a payment in Activity, an
+  address on Receive, or a transaction on Send. Import and export them in
+  Settings → Labels as a BIP-329 file, the format Sparrow and other wallets
+  share.
+- **Scanning with more than one camera**: when your computer has several, a
+  picker under the preview lets you choose, and Dove remembers it.
+- **Sending** can start from a QR code: tap **Scan QR** next to **To** and hold
+  up an address or a payment request, or paste a `bitcoin:` link, and Dove
+  fills in the address, and the amount when the request asks for one.
+- **A SeedSigner as a signer**: Dove reads the key QRs a SeedSigner shows, in
+  single-sig and multisig, and lists multisig keys in the same order as
+  Sparrow.
+- **Broadcasting on a custom signet** like Mutinynet goes straight to your
+  server, instead of to signet's peers that can't take the payment.
+- **Fee rates** read `₿/vB`, like every other amount in Dove and on Goldfish.
+- **Buttons, checkboxes and fields** have a cleaner look, with icons in place
+  of text characters.
+
 ## 0.3.2 · 15 December 2026
 
 A fix for Dove not starting on macOS, and the right name for its command on
