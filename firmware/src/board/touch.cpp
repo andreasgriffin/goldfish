@@ -43,15 +43,20 @@ static void read_cb(lv_indev_t *, lv_indev_data_t *data) {
     if (touch_irq_pending) {
         touch_irq_pending = false;
         uint8_t count = 0;
-        if (ft_read(0x02, &count, 1) && (count & 0x0F) != 0) {
-            uint8_t xy[4] = {};
-            if (ft_read(0x03, xy, sizeof(xy))) {
-                const int32_t x = ((xy[0] & 0x0F) << 8) | xy[1];
-                const int32_t y = ((xy[2] & 0x0F) << 8) | xy[3];
-                last_x = LV_CLAMP(0, x, LCD_W - 1);
-                last_y = LV_CLAMP(0, y, LCD_H - 1);
-                down = true;
+        if (ft_read(0x02, &count, 1)) {
+            if ((count & 0x0F) == 0) {
+                down = false;
                 seen = millis();
+            } else {
+                uint8_t xy[4] = {};
+                if (ft_read(0x03, xy, sizeof(xy))) {
+                    const int32_t x = ((xy[0] & 0x0F) << 8) | xy[1];
+                    const int32_t y = ((xy[2] & 0x0F) << 8) | xy[3];
+                    last_x = LV_CLAMP(0, x, LCD_W - 1);
+                    last_y = LV_CLAMP(0, y, LCD_H - 1);
+                    down = true;
+                    seen = millis();
+                }
             }
         }
     }
