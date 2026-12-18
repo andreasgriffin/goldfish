@@ -551,6 +551,11 @@ pub struct ServerConfig {
     /// directly, the IP address links them anyway.
     #[serde(default)]
     pub waits: bool,
+    /// The server is on a custom signet, like Mutinynet: set when it's
+    /// saved ([`Backend::custom_signet`]). Its peers aren't signet's, so
+    /// Broadcast goes to the server.
+    #[serde(default)]
+    pub custom_signet: bool,
 }
 
 
@@ -734,6 +739,19 @@ impl Backend {
         network_mismatch(genesis, network).map_or(Ok(()), Err)
     }
 
+    /// Whether the server is on a custom signet, like Mutinynet: same
+    /// genesis block as signet, but another block 1, and other peers.
+    pub fn custom_signet(&self) -> Res<bool> {
+        let (genesis, one) = match self {
+            // peers on another network fail the handshake; a node on a
+            // custom signet isn't supported (node.rs: its magic isn't known)
+            Backend::P2p(_) | Backend::Node(_) => return Ok(false),
+            Backend::Esplora(c) => (c.get_block_hash(0).map_err(err)?, c.get_block_hash(1).map_err(err)?),
+            Backend::Electrum(c) => (c.inner.block_header(0).map_err(err)?.block_hash(), c.inner.block_header(1).map_err(err)?.block_hash()),
+        };
+        Ok(is_custom_signet(genesis, one))
+    }
+
     pub fn fee_rates(&self) -> Res<FeeRates> {
         match self {
             Backend::P2p(p) => return p.fee_rates(),
@@ -768,6 +786,14 @@ impl Backend {
         let (fast, normal, slow) = (at(1)?, at(6)?, at(144)?);
         Ok(FeeRates { fast: round(fast), normal: round(normal.min(fast)), slow: round(slow.min(normal)) })
     }
+}
+
+/// Signet's block 1: a chain with signet's genesis and another block 1 is a custom signet.
+const SIGNET_BLOCK_1: &str = "00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53";
+
+fn is_custom_signet(genesis: BlockHash, one: BlockHash) -> bool {
+    use bdk_wallet::bitcoin::constants::genesis_block;
+    genesis == genesis_block(Network::Signet).block_hash() && one.to_string() != SIGNET_BLOCK_1
 }
 
 /// Test networks all count as one: a test key doesn't say which.
@@ -2031,6 +2057,31 @@ mod tests {
         }
         assert!(network_mismatch(g(Network::Bitcoin), Network::Bitcoin).is_none());
         assert!(network_mismatch("00".repeat(32).parse::<BlockHash>().unwrap(), Network::Signet).is_none());
+    }
+
+    #[test]
+    fn custom_signet_is_told_from_signet() {
+        use bdk_wallet::bitcoin::constants::genesis_block;
+        let h = |s: &str| s.parse::<BlockHash>().unwrap();
+        let signet = genesis_block(Network::Signet).block_hash();
+        // Mutinynet's block 1
+        assert!(is_custom_signet(signet, h("000002855893a0a9b24eaffc5efc770558a326fee4fc10c9da22fc19cd2954f9")));
+        assert!(!is_custom_signet(signet, h(SIGNET_BLOCK_1)));
+        // another test network's block 1 isn't signet's either
+        assert!(!is_custom_signet(genesis_block(Network::Testnet4).block_hash(), h(&"11".repeat(32))));
+    }
+
+    /// Against Mutinynet's servers: `cargo test mutinynet -- --ignored`.
+    #[test]
+    #[ignore]
+    fn mutinynet_servers_are_custom_signet() {
+        for url in ["tcp://electrum.mutinynet.com:50001", "https://mutinynet.com/api"] {
+            let b = ServerConfig { url: url.into(), ..Default::default() }.connect(Network::Signet).unwrap();
+            b.check_network(Network::Signet).unwrap();
+            assert!(b.custom_signet().unwrap(), "{url}");
+        }
+        let signet = ServerConfig { url: PUBLIC.into(), ..Default::default() }.connect(Network::Signet).unwrap();
+        assert!(!signet.custom_signet().unwrap());
     }
 
     /// A wallet that can sign for itself stands in for Goldfish here.

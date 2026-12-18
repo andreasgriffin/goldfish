@@ -118,7 +118,9 @@ must match `ui/`.
   Your own server or node gets the same: sent through it, the node would
   tell its peers from its own IP address unless it runs over Tor, which
   Umbrel's, say, doesn't by default. Only regtest gets it straight from the
-  server, since its peers are only local.
+  server, since its peers are only local, and a custom signet like
+  Mutinynet (signet's genesis block, another block 1, checked when the
+  server is saved), whose peers aren't signet's.
 - Sent shows the transaction ID with a Copy button and no block explorer
   link: opening one from this computer right after the broadcast would tie
   its IP to the transaction. Activity shows it confirm.

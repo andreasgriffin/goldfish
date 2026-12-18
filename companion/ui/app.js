@@ -1520,7 +1520,7 @@ $("ready-copy").onclick = async () => {
   }
 };
 function offerOthers() {
-  if (sendHow === "server") return; // regtest: the server gets it itself
+  if (sendHow === "server") return; // regtest or a custom signet: the server gets it itself
   $("ready-server").hidden = modeOf(server) === "private"; // Private has no server
   $("ready-more").hidden = false;
 }

@@ -379,10 +379,11 @@ struct ServerCheck {
 /// block headers); its built-in Tor is started, so a Tor problem shows now.
 #[tauri::command(async)]
 fn set_server(url: String, proxy: String, decoys: bool, waits: bool, handle: AppHandle, state: State<Shared>) -> Res<ServerCheck> {
-    let server = ServerConfig { url: url.trim().into(), proxy: proxy.trim().into(), decoys, waits };
+    let mut server = ServerConfig { url: url.trim().into(), proxy: proxy.trim().into(), decoys, waits, custom_signet: false };
     let network = state.lock().unwrap().account.as_ref().map(|a| a.network).unwrap_or(bdk_wallet::bitcoin::Network::Signet);
     let backend = server.connect(network)?;
     backend.check_network(network)?;
+    server.custom_signet = backend.custom_signet()?;
     let check = match &backend {
         Backend::P2p(p) => ServerCheck { rates: None, about: p.describe()? },
         Backend::Node(n) => ServerCheck { rates: Some(n.fee_rates()?), about: Some(n.describe()?) },
@@ -1053,14 +1054,15 @@ fn own_socks(app: &App) -> Option<std::net::SocketAddr> {
 
 /// A broadcast goes to peers, not to the server, even your own: a node
 /// relays it from its own IP address unless it runs over Tor (Umbrel's
-/// doesn't by default). Not for regtest, whose peers are only local.
+/// doesn't by default). Not for regtest, whose peers are only local, nor a
+/// custom signet like Mutinynet, whose peers aren't the ones Dove knows.
 fn to_peers(app: &App) -> bool {
-    app.wallet.as_ref().is_some_and(|w| w.network() != bdk_wallet::bitcoin::Network::Regtest)
+    !app.settings.server.custom_signet && app.wallet.as_ref().is_some_and(|w| w.network() != bdk_wallet::bitcoin::Network::Regtest)
 }
 
 /// How Broadcast will send, for the Signed screen: "tor" (once Tor is up;
 /// at once if it already is), "proxy" (your own SOCKS5 proxy) or "server"
-/// (regtest: the server gets it itself).
+/// (regtest or a custom signet: the server gets it itself).
 #[tauri::command(async)]
 fn tor_ready(state: State<Shared>) -> Res<&'static str> {
     {
