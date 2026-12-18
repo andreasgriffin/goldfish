@@ -1,5 +1,6 @@
 part case parts/case.gcad
-part board parts/board.gcad
+let fd5640=0
+part board parts/board.gcad fd5640=fd5640
 explode board.main 0,0,25
 explode board.cam 0,0,12
 interference none

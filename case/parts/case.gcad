@@ -39,10 +39,6 @@ rect rib+0.2 0.6 at=camx-camw/2+0.05,camy
 ribs: extrude 2
 plane case.start
 lens: hole lens camx,-camy csink=lens+2*t-0.4,90
-plane XY offset=zb+t
-circle 7.5 at=camx,camy
-circle lens at=camx,camy
-collar: extrude 1.05
 plane XY offset=top
 rect 35+2*clr 48.2+2*lc at=0,oy r=1
 pocket: cut dep-glass+0.2

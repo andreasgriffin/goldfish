@@ -41,7 +41,7 @@ SIM_SHOTS=docs/screens .pio/build/sim/program   # headless scripted run, writes 
 
 Simulator camera: it decodes the image at `sim/camera.png` (or `$SIM_CAMERA`), reloaded on change. With a scan screen open, `cp sim/samples/<file>.png sim/camera.png`. `sim/samples` has handwritten test backups (`handwritten_page_demo.png`: a filled-in word card from `cards/` with the demo seed, made by `handwriting/make_card.py`, which the landing hero offers), SeedSigner's public test SeedQRs and a matching seed + testnet PSBT (`testseed_height_demise_*`, `testpsbt_height_demise_base64.png`) that the unit tests use, and the demo seed "happy gold fish swim round glass tank sign forget hello again satoshi" (fingerprint 963ee9d9) for screenshots and the website: its SeedQR (`demoseed_happy_gold_fish_12word.png`) and a mainnet PSBT (`mainpsbt_happy_gold_fish_base64.png`, from `sim/make_mainnet_psbt.py`) that `SIM_SHOTS` signs and the landing hero offers.
 
-Case: `gcad check stateless-signer.gasm` (add `--set clip=0` for the screw variant), `gcad export parts/case.gcad exports/case.stl`.
+Case: `gcad check stateless-signer.gasm` (the kit's camera; run it again with `--set fd5640=1` for the other camera module), `gcad export parts/case.gcad exports/case.stl`.
 
 Renders: `blender -b -P marketing/renders/render.py` (`ONLY=1,3 SAMPLES=64 PCT=50` for a quick preview).
 

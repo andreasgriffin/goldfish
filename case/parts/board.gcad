@@ -42,11 +42,13 @@ rect 3 3 at=-keyx,-24.3+1.5
 buttons: extrude 2
 color #2a5db0
 body cam
-let camx=0 camy=4.8+oy lensz=-15.05
-plane XY offset=lensz+1.19
-rect 8.5 8.5 at=camx,camy
-cbody: extrude 3.84
-plane XY offset=lensz+1.19
-circle 6 at=camx,camy
-barrel: extrude -1.19
+let fd5640=0
+let camx=0 camy=4.8+oy lensz=-15.92 camb=6.96 baseh=2.3 hold=3.6 holdd=6
+if fd5640 let lensz=-15.05 camb=8.5 baseh=3.84 hold=1.19 holdd=6
+plane XY offset=lensz+hold
+rect camb camb at=camx,camy
+cbody: extrude baseh
+plane XY offset=lensz+hold
+circle holdd at=camx,camy
+barrel: extrude -hold
 color #444444

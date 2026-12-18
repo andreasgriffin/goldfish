@@ -19,7 +19,8 @@ board's four M2 standoffs press into sockets in the posts, where crush ribs
 - `renders/`: engineering views from gcad
 
 ```bash
-gcad check stateless-signer.gasm                 # fit check
+gcad check stateless-signer.gasm                 # fit check, with the kit's camera
+gcad check stateless-signer.gasm --set fd5640=1  # and with the FD5640 from Amazon
 gcad export parts/case.gcad exports/case.stl
 ```
 
@@ -97,9 +98,17 @@ toward the USB end, so `camy` is 4.5. That leaves the lens 1.35 mm above the cas
 (`lens`) countersunk to 7.8 mm on the outside so the floor stays out of the
 picture. The hole is narrower than the Ø6 barrel, so from outside you see the
 lens and not the module around it; it still clears a 75° lens by about 6° (estimated, not yet printed)
-with the module ±0.25 mm off centre in its frame. A collar round the hole (Ø7.5, 1.05 tall) carries the 5 mm bore up to 0.3 mm
-short of the lens, so there is no gap between lens and floor to see into. A square frame on the floor (`camw`, with crush ribs `rib`)
-still surrounds the lens.
+with the module ±0.25 mm off centre in its frame. A square frame on the floor (`camw`, with crush ribs `rib`)
+surrounds the lens.
 
-Not checked: that the module in the Waveshare -C bundle (flex marked
-`DC-5M21-5640`) matches this drawing.
+Not every OV5640 module has the same height. The one in Waveshare's -C kit, which `/parts` asks for (flex marked
+`DC-5M21-5640-803-V1`, round lens holder), measures 5.90 mm overall, against 4.9 mm for the module the case was measured with (`FD5640 500W-V11`, square holder, 8.43 mm), so
+its lens sits about 1 mm closer to the floor, 0.35 mm above it. A collar that once carried the bore up towards the
+lens (Ø7.5, 1.05 tall) is gone for that reason: the taller module hit it and the board would not seat.
+
+`board.gcad` models both modules; a change to the case should pass the fit check with each (the two
+commands at the top), and a new module gets its own switch next to `fd5640`, from its measurements.
+By default, and in the demo on `/assemble/`, it is the kit's module, the one `/parts` recommends: its back
+where it rests on the card slot stays at −10.02, its lens front at −15.92. Measured: 5.90 overall and a 6.96 mm
+square base, so in the 9 mm frame it can sit up to about 0.8 mm off centre; the frame stays that size for the
+8.5 mm FD5640. Estimated from a photo, not measured: base 2.3 tall, round holder and lens 3.6 tall. The holder is about Ø6: the old collar's 5 mm bore was too narrow for it.

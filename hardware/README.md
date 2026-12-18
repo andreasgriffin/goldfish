@@ -22,6 +22,7 @@ found in November 2026 (prices and stock change, check the listing):
 | Region | Seller | Version | Notes |
 |---|---|---|---|
 | Worldwide | [Waveshare](https://www.waveshare.com/rp2350-touch-lcd-2.htm?sku=30718) | -C and base | $19.99 with camera, $14.99 without |
+| Worldwide | [AliExpress](https://www.aliexpress.com/item/1005008720134956.html) | -C | Seller Sporpear; one bought in December 2026 came with the DC-5M21-5640-803-V1 camera |
 | US | [Amazon](https://www.amazon.com/Waveshare-Capacitive-Display-Development-Interface/dp/B0F38FP89S), [Newegg](https://www.newegg.com/p/3D0-006J-002N4) | -C and base | |
 | EU | [OpenELAB](https://openelab.io/products/waveshare-rp2350-2inch-capacitive-touch-display-dev-board-240x320) | base (30711) | ~€17, ships from Germany |
 | EU | [Amazon](https://www.amazon.de/dp/B0F38FP89S) | -C | ~€34, takes ~3 weeks (sent by Waveshare) |

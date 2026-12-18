@@ -345,15 +345,15 @@ def kit_case(loc, rz, color):
 
 
 def kit_camera(loc, rz):
-    """OV5640 module: a small lens block on its flat amber ribbon."""
+    """The kit's OV5640 module (DC-5M21-5640-803-V1): a square base, a round lens holder on top, on its flat amber ribbon."""
     root = bpy.data.objects.new("kit_cam", None)
     link(root)
-    rounded_box("kc_flex", 0.75, 2.6, 0.02, 0.05, 0.0, mat("flex", (0.55, 0.28, 0.04, 1), rough=0.35), root, (0, -1.5, 0.01))
-    rounded_box("kc_block", 0.85, 0.85, 0.42, 0.06, 0.02, mat("cam_block", (0.015, 0.015, 0.015, 1), rough=0.6), root, (0, 0, 0.23))
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.14, vertices=96, location=(0, 0, 0.51))
+    rounded_box("kc_flex", 0.6, 2.6, 0.02, 0.05, 0.0, mat("flex", (0.55, 0.28, 0.04, 1), rough=0.35), root, (0, -1.5, 0.01))
+    rounded_box("kc_block", 0.696, 0.696, 0.23, 0.04, 0.02, mat("cam_block", (0.015, 0.015, 0.015, 1), rough=0.6), root, (0, 0, 0.125))
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.36, vertices=96, location=(0, 0, 0.42))
     barrel = bpy.context.object; barrel.parent = root; barrel.data.materials.append(m_dark)
     bpy.ops.object.shade_smooth()
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.2, segments=64, ring_count=32, location=(0, 0, 0.58))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.17, segments=64, ring_count=32, location=(0, 0, 0.60))
     lens = bpy.context.object; lens.scale = (1, 1, 0.3); lens.parent = root
     lens.data.materials.append(m_lens); bpy.ops.object.shade_smooth()
     root.location = loc; root.rotation_euler = (0, 0, rz)

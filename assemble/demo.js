@@ -14,7 +14,7 @@ const GW = 37.1, GH = 58.7, GR = 2.6, GLASS = 1.1, DEP = 7.2, PCB = 1.6;
 const PW = 35, PH = 48.2, BACK = -DEP;            // the PCB and the z of its back face
 const SOX = 14.5, SOY = 21.1, SO_H = 2.8;         // brass standoffs
 const HDR_X = 15.24, PIN_END = -(DEP + 8.64);     // pin headers
-const CAM_Y = 4.8, CAM_TOP = -10.02, CAM_BASE = -13.86, LENS_Z = -15.05;   // camera, lens toward -z
+const CAM_Y = 4.8, CAM_TOP = -10.02, CAM_BASE = -12.32, LENS_Z = -15.92, CAM_W = 6.96;   // the kit's camera, lens toward -z
 const FPC_Y = -10.9, FPC_W = 16.5, FPC_D = 4.6;   // camera connector (the flip is its USB-side third)
 const SLOT_Z = -8.2, RIBBON_END = 3.4;            // the black strip at the ribbon's end                              // where the ribbon lies in the connector
 const CASE_ZB = -(DEP + 9.2 + 1.6), CASE_TOP = -GLASS, WALL = 1.6, CASE_H = 58.8;
@@ -131,7 +131,7 @@ function ribbonTexture(gold) {
 // the connector (battery socket, regulators): `ahead` is how far it still has to slide, so while
 // it slides in, its end stays above them and dips into the slot at the last moment.
 function makeRibbon() {
-  const Y0 = CAM_Y - 4.25, Y1 = FPC_Y + FPC_D / 2 - RIBBON_END / 2, N = 28;   // half of the black end goes into the slot
+  const Y0 = CAM_Y - CAM_W / 2, Y1 = FPC_Y + FPC_D / 2 - RIBBON_END / 2, N = 28;   // half of the black end goes into the slot
   const halfWidth = (y) => lerp(3.4, 6.25, ease(-4.2, -6.8, y));       // narrow neck, wide contact strip
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array((N + 1) * 2 * 3), uv = new Float32Array((N + 1) * 2 * 2), idx = [];
@@ -205,8 +205,15 @@ function buildBoard(screenUrl) {
   part(9.4, -16.1, 3.2, 3.2, 0.9, M.chip);
   for (const [bx, y] of [[-8.3, -16.6], [-11.2, -16.6], [-3.4, -18.4], [4.6, -17.6], [11.6, -9.2], [-12, 1.5], [3.2, 18.6], [-2.4, 19.2], [11.3, 6.5]])
     part(bx, y, 1.6, 0.9, 0.6, std('#b08a5a', 0.6));   // a few capacitors
-  part(0.25, -21.72, 8.94, 7.35, 3.26, M.steel);
-  const mouth = box(7.6, 0.5, 1.9, M.chip); mouth.position.set(-0.25, -25.3, BACK - 1.63); g.add(mouth);
+  // USB-C receptacle: a steel shell with fully rounded ends, open toward the -y edge, the tongue inside
+  const usbFront = -21.72 - 7.35 / 2, usbZ = BACK - 1.63;
+  const along = (shape, y0, d, mat) => {   // a shape in XZ, run along +y from y0
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 12 }); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat); m.position.set(-0.25, y0, usbZ); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+  };
+  along(rr(8.94, 3.26, 1.63), usbFront, 7.35, M.steel);
+  along(rr(8.34, 2.56, 1.28), usbFront - 0.02, 0.6, M.chip);                  // the opening
+  along(rr(6.6, 0.7, 0.2), usbFront - 0.04, 0.6, std('#2a2c30', 0.5));      // the tongue
   for (const bx of [-9.45, 9.45]) { part(bx, -22.6, 4.2, 3, 1.6, M.steel); part(bx, -23.5, 2, 1.6, 2.0, M.white); }   // RST, BOOT (the white nub stands proud of the steel, not flush with it)
 
   // the camera connector: a white body with, on the face toward the camera, the slot with teeth
@@ -241,7 +248,7 @@ function buildCamera() {
   roll.position.z = CAM_TOP; inner.position.z = -CAM_TOP;       // roll turns it about its own long axis
   g.add(roll); roll.add(inner);
   const black = std('#15161a', 0.45);
-  const base = box(8.5, 8.5, CAM_TOP - CAM_BASE, black); base.position.set(0, CAM_Y, (CAM_TOP + CAM_BASE) / 2);
+  const base = box(CAM_W, CAM_W, CAM_TOP - CAM_BASE, black); base.position.set(0, CAM_Y, (CAM_TOP + CAM_BASE) / 2);
   const barrel = cyl(3, CAM_BASE - LENS_Z, std('#1d1e22', 0.35, 0.2)); barrel.position.set(0, CAM_Y, (CAM_BASE + LENS_Z) / 2);
   const ring = cyl(2.1, 0.06, std('#08090b', 0.2)); ring.position.set(0, CAM_Y, LENS_Z - 0.06);
   const lens = cyl(1.25, 0.06, std('#7a1f2a', 0.08, 0.4)); lens.position.set(0, CAM_Y, LENS_Z - 0.12);
@@ -251,7 +258,7 @@ function buildCamera() {
 }
 
 // The printed case, from case.gcad: floor with the lens hole, walls (thinner beside the pocket the
-// LCD and PCB drop into), the USB-C opening, four posts with sockets, the frame around the camera and the collar round its hole.
+// LCD and PCB drop into), the USB-C opening, four posts with sockets, and the frame around the camera.
 function buildCase() {
   const g = new THREE.Group();
   const mat = std('#ff9a55', 0.62, 0, { side: THREE.DoubleSide });
@@ -290,9 +297,6 @@ function buildCase() {
   }
   const frame = rr(11, 11, 1); frame.holes.push(rr(9, 9, 0.3));
   const f = add(slab(frame, CASE_ZB + WALL, CASE_ZB + WALL + 2, mat)); f.position.y = CAM_Y;
-  const collar = new THREE.Shape(); collar.absarc(0, 0, 3.75, 0, Math.PI * 2, false);
-  const bore = new THREE.Path(); bore.absarc(0, 0, 2.5, 0, Math.PI * 2, true); collar.holes.push(bore);
-  const c = add(slab(collar, CASE_ZB + WALL, CASE_ZB + WALL + 1.05, mat)); c.position.y = CAM_Y;   // the tube up to the lens
   return g;
 }
 
