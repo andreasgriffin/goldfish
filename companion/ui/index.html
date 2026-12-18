@@ -164,7 +164,7 @@
             <span class="pill" id="fp-pill"><svg><use href="#i-fingerprint"/></svg><span id="fp"></span><span id="fp-more" class="wide-only"></span><span id="net" class="net" hidden></span></span>
           </span>
           <button id="conn" class="pill conn private"><svg><use href="#i-shield"/></svg><span id="conn-label" class="wide-only">Private · Tor</span></button>
-          <button id="w-settings" class="icon settings" aria-label="Settings"><svg><use href="#i-settings"/></svg><span class="wide-only">Settings</span></button>
+          <button id="w-settings" class="icon settings" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
         </span>
       </header>
       <div class="wallet-grid">
@@ -207,6 +207,7 @@
       <div class="addr-block">
         <p class="label" id="r-label"></p>
         <p class="mono addr" id="r-addr"></p>
+        <input id="r-note" class="note" maxlength="255" spellcheck="false" autocomplete="off" placeholder="Add a label, like who's paying" aria-label="Label">
       </div>
       <div class="actions">
         <button id="r-copy" class="primary wide copy"><svg><use href="#i-copy"/></svg><span>Copy address</span></button>
@@ -225,6 +226,7 @@
         <label class="cam-pick" hidden><svg><use href="#i-camera"/></svg><select aria-label="Camera"></select><svg class="chev"><use href="#i-up"/></svg></label>
         <button type="button" class="link center-block cam-cancel" hidden>Cancel</button>
         <label class="field"><span>Amount</span><div class="unit"><b>₿</b><input id="s-amount" type="number" min="1" required placeholder="10,000"><button type="button" id="s-all" class="unit-btn" aria-pressed="false">All</button></div></label>
+        <label class="field"><span>Label</span><input id="s-note" maxlength="255" spellcheck="false" autocomplete="off" placeholder="Optional, only you see it"></label>
         <label class="field"><span>Fee rate</span><div class="unit"><input id="s-fee" type="number" min="0.1" step="0.1" value="2" required><i>₿/vB</i></div></label>
         <div class="chips" id="s-rates" hidden>
           <button type="button" data-rate="fast"><b>Fast</b><span></span></button>
@@ -280,6 +282,7 @@
           <button type="button" class="set-row" data-page="find"><b>Find payments</b><span id="row-find"></span><svg><use href="#i-next"/></svg></button>
           <button type="button" class="set-row" data-page="created"><b>Wallet created</b><span id="row-created"></span><svg><use href="#i-next"/></svg></button>
           <button type="button" class="set-row" data-page="backup" id="set-backup" hidden><b>Backup</b><svg><use href="#i-next"/></svg></button>
+          <button type="button" class="set-row" data-page="labels"><b>Labels</b><svg><use href="#i-next"/></svg></button>
           <button type="button" id="set-forget" class="set-row danger"><b>Forget this wallet</b></button>
         </div>
         <p class="label">This computer</p>
@@ -340,6 +343,13 @@
           <button type="button" id="pw-remove" class="link danger" hidden>Remove password</button>
           <p class="ok" id="pw-ok" hidden></p>
         </form>
+      </div>
+      <div class="set-page" id="sp-labels" data-title="Labels" hidden>
+        <p class="hint">Move your labels to or from Sparrow and other wallets, in the BIP-329 format they share.</p>
+        <div class="stack">
+          <button type="button" id="lb-import" class="secondary wide"><svg><use href="#i-upload"/></svg><span>Import labels</span></button>
+          <button type="button" id="lb-export" class="secondary wide"><svg><use href="#i-download"/></svg><span>Export labels</span></button>
+        </div>
       </div>
       <div class="set-page" id="sp-backup" data-title="Backup" hidden>
         <p class="hint">Your seeds alone can't bring a multisig wallet back. Keep the backup sheet with each of them.</p>

@@ -362,6 +362,13 @@ must match `ui/`.
   choose. All sends everything in them (or the whole wallet) less the fee,
   with no change. To merge coins into one, tick them, pick All and send to
   your own receive address; Goldfish shows it as a send to yourself.
+- Labels (BIP-329): click an Activity row's title to label it, give an
+  address a label on Receive (a payment to it shows that label) or the
+  payment one on Send; coins in Send show theirs. Saved with the wallet,
+  locked with it under a password. Settings → Labels imports and exports
+  the BIP-329 file Sparrow and other wallets use; records Dove doesn't show
+  (xpub, input, `spendable`: Dove freezes no coins) go back out as they
+  came in.
 - Send pays P2PKH, P2SH, P2WPKH, P2WSH and P2TR addresses only. Other segwit
   versions and lengths (`bc1z…`, a `bc1p…` that isn't 32 bytes) parse as
   addresses but have no spending rules yet, so coins sent there are any
@@ -457,6 +464,6 @@ it is for testing only.
 
 ## Not done yet
 
-Android/iOS builds, CPFP, coin control and labels, multisig descriptors as
+Android/iOS builds, CPFP, multisig descriptors as
 `crypto-output` UR (only text is read), swaps and buying. With your own
 Bitcoin Core: Dove running `bitcoind` itself.

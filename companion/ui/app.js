@@ -285,6 +285,54 @@ listen("preview", ({ payload: p }) => {
   }
 });
 
+// An Activity row's title is its label, or Received / Sent; a click (or
+// Enter) edits the label in place (Enter or leaving keeps it, Escape
+// doesn't). A label that comes from the address it paid is cleared there.
+function noteable(title, t) {
+  const what = (t.net_sat >= 0 ? "Received" : "Sent") + (t.confirmed ? "" : " · pending");
+  title.textContent = t.label ? t.label + (t.confirmed ? "" : " · pending") : what;
+  title.className = "note-title";
+  title.title = "Add a label";
+  title.tabIndex = 0;
+  title.setAttribute("role", "button");
+  title.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      title.onclick();
+    }
+  };
+  title.onclick = () => {
+    const input = document.createElement("input");
+    input.className = "note";
+    input.maxLength = 255;
+    input.value = t.label || "";
+    input.placeholder = what;
+    input.setAttribute("aria-label", "Label");
+    let done = false;
+    const finish = async (keep) => {
+      if (done) return;
+      done = true;
+      const label = input.value.trim();
+      if (keep && label !== (t.label || "")) {
+        try {
+          if (!label && t.label_from) await call("set_label", { kind: "addr", reference: t.label_from, label });
+          else await call("set_label", { kind: "tx", reference: t.txid, label });
+          [t.label, t.label_from] = [label || null, null];
+        } catch (_) {}
+      }
+      input.replaceWith(title);
+      noteable(title, t);
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") finish(true);
+      if (e.key === "Escape") finish(false);
+    };
+    input.onblur = () => finish(true);
+    title.replaceWith(input);
+    input.focus();
+  };
+}
+
 function renderOverview(o) {
   current = o;
   // "2 of 3" (+ " multisig" where there's room), or the single key's fingerprint
@@ -320,7 +368,7 @@ function renderOverview(o) {
         li.querySelector("use").setAttribute("href", "#i-in");
         li.querySelector(".amt").classList.add("in");
       }
-      li.querySelector(".what span").textContent = (incoming ? "Received" : "Sent") + (t.confirmed ? "" : " · pending");
+      noteable(li.querySelector(".what span"), t);
       li.querySelector(".what small").textContent = [
         shortId(t.txid),
         when(t.time),
@@ -804,6 +852,8 @@ $("r-new").onclick = async () => {
 };
 function showReceive(r) {
   $("r-label").textContent = `Address #${r.index}`;
+  $("r-note").value = $("r-note").dataset.saved = r.label || "";
+  $("r-note").dataset.address = r.address;
   renderAddress(r, "r-qr", "r-addr");
   $("r-copy").dataset.text = r.address;
   $("r-new").disabled = !r.more;
@@ -821,6 +871,17 @@ function renderAddress(r, qr, addr) {
     }),
   );
 }
+// the address's label, kept as it's typed; a payment to it shows it in Activity
+// (a save that fails puts the saved one back)
+$("r-note").onchange = async () => {
+  const note = $("r-note");
+  try {
+    await call("set_label", { kind: "addr", reference: note.dataset.address, label: note.value });
+    note.dataset.saved = note.value;
+  } catch (_) {
+    note.value = note.dataset.saved;
+  }
+};
 $("w-send").onclick = () => {
   show("send");
   sendAll(false);
@@ -1206,14 +1267,15 @@ $("s-form").onsubmit = async (ev) => {
   ev.preventDefault();
   if (coinsLoading) return; // the ticks aren't known yet: none would mean every coin
   const all = $("s-all").getAttribute("aria-pressed") === "true";
-  showReview(
-    await call("create_send", {
-      to: $("s-to").value.trim(),
-      amountSat: all ? null : Number($("s-amount").value),
-      satPerVb: Number($("s-fee").value),
-      coins: pickedCoins().map((c) => c.outpoint),
-    }),
-  );
+  const r = await call("create_send", {
+    to: $("s-to").value.trim(),
+    amountSat: all ? null : Number($("s-amount").value),
+    satPerVb: Number($("s-fee").value),
+    coins: pickedCoins().map((c) => c.outpoint),
+    // put on the transaction once it's broadcast
+    label: $("s-note").value,
+  });
+  showReview(r);
 };
 
 // To from a QR or a pasted bitcoin: link, which may name the amount.
@@ -1289,7 +1351,7 @@ async function loadCoins(keepTicks) {
       amt.className = "amt";
       amt.textContent = btc(c.sat);
       const sub = document.createElement("small");
-      sub.textContent = [shortId(c.address), c.change ? "change" : "", c.confirmed ? "" : "pending"].filter(Boolean).join(" · ");
+      sub.textContent = [c.label, shortId(c.address), c.change ? "change" : "", c.confirmed ? "" : "pending"].filter(Boolean).join(" · ");
       what.append(amt, sub);
       const label = document.createElement("label");
       label.append(box, what);
@@ -1569,6 +1631,7 @@ async function broadcast(via = "") {
     const txid = await invoke("broadcast_signed", { via });
     if (run !== sendRun) return;
     waiting = null;
+    $("s-note").value = ""; // the next payment gets its own
     show("sent");
     $("sent-txid").textContent = groups(txid);
     $("sent-copy").dataset.text = txid;
@@ -1739,6 +1802,36 @@ for (const b of document.querySelectorAll("button[data-backup]")) {
     }
   };
 }
+
+// ---- labels: BIP-329 files to and from other wallets
+const labelFilter = [{ name: "BIP-329 labels", extensions: ["jsonl", "json"] }];
+function saidOnButton(b, text) {
+  const label = b.querySelector("span");
+  const was = label.dataset.was || (label.dataset.was = label.textContent);
+  label.textContent = text;
+  setTimeout(() => (label.textContent = was), 2400);
+}
+$("lb-import").onclick = async () => {
+  try {
+    const path = await window.__TAURI__.dialog.open({ filters: labelFilter });
+    if (!path) return;
+    const [count, o] = await call("import_labels", { path });
+    renderOverview(o);
+    saidOnButton($("lb-import"), !count ? "No labels for this wallet" : count === 1 ? "1 label imported" : `${count} labels imported`);
+  } catch (e) {
+    error(e);
+  }
+};
+$("lb-export").onclick = async () => {
+  try {
+    const path = await window.__TAURI__.dialog.save({ defaultPath: "dove-labels.jsonl", filters: labelFilter });
+    if (!path) return;
+    await call("export_labels", { path });
+    saidOnButton($("lb-export"), "Saved");
+  } catch (e) {
+    error(e);
+  }
+};
 
 // ---- start: reopen the saved wallet, if any
 invoke("startup")

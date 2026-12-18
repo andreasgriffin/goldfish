@@ -101,6 +101,15 @@ button.wide { width: 100%; }
 .list .what small { color: var(--text-3); font: 500 12px/1 var(--mono); }
 .list .amt { font: 500 15px/1 var(--mono); }
 .list .amt.in { color: var(--green); }
+/* a label: the Activity title that turns into a field on click, and Receive's */
+/* a long label ends in "…": the text column may shrink, the icon may not */
+.list .what { min-width: 0; }
+.list .ic { flex: none; }
+.note-title { cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-title:hover { text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; }
+#s-note { font-family: var(--sans); }
+input.note { font: inherit; height: auto; padding: 2px 6px; margin: -3px -7px; }
+.addr-block input.note { width: min(100%, 300px); margin: 4px 0 0; padding: 8px 10px; text-align: center; font-size: 14px; }
 .list:empty { display: none; }
 
 /* framed like a .card, so it has an edge on the white page cards too; no
@@ -420,7 +429,6 @@ main > #v-wallet { min-height: 0; }
 .wallet-id { display: inline-flex; align-items: center; gap: 6px; }
 .pill:not(.mono) { font: 600 13px/1 var(--sans); }
 .wide-only { display: none; }
-button.settings { gap: 6px; }
 /* how Dove finds payments: green Private, blue your own node, amber (with a
    border, so it isn't missed) a public server that sees the addresses */
 button.conn { height: auto; padding: 6px 12px; border-radius: 999px; gap: 6px; border: 1px solid transparent; font: 600 13px/1 var(--sans); }
@@ -438,7 +446,7 @@ button.conn svg { color: inherit; }
   }
   .appbar::after { content: ""; position: absolute; left: -100vmax; right: -100vmax; bottom: 0; height: 1px; background: var(--border); }
   .appbar .top-right { gap: 16px; }
-  button.settings { width: auto; height: 36px; padding: 0 12px; border-radius: 10px; color: var(--text-2); font-size: 14px; font-weight: 500; }
+  button.settings { width: 36px; height: 36px; border-radius: 10px; }
   button.settings:hover { background: var(--surface-2); }
   .wallet-side .balance .label { margin-top: 0; }
   .wallet-main .list-head { margin-top: 0; }
@@ -500,7 +508,7 @@ html, body { overflow-x: clip; }
 .set-row span { color: var(--text-2); font-size: 14px; font-weight: 400; }
 .set-row svg { color: var(--text-3); width: 16px; height: 16px; }
 .set-row.danger b { color: var(--red); }
-.set-page > form > .hint:first-child, #sp-backup > .hint { margin: 4px 0 14px; }
+.set-page > form > .hint:first-child, #sp-backup > .hint, #sp-labels > .hint { margin: 4px 0 14px; }
 #set-save { margin-top: 4px; }
 #set-form .ok { margin-top: 10px; }
 #v-update { display: flex; flex-direction: column; }
