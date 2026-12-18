@@ -54,12 +54,18 @@ Only the latest release is fixed.
 
 Each `v*` tag gets a GitHub release built by
 [`release.yml`](.github/workflows/release.yml), with `firmware.uf2`,
-`SHA256SUMS` and a build provenance attestation:
+`SHA256SUMS` and a build provenance attestation (from v0.2.0 on; v0.1.0 has
+none, so check it against its `SHA256SUMS` or rebuild it):
 
 ```bash
-gh attestation verify firmware.uf2 --repo getAlby/goldfish \
-  --signer-workflow getAlby/goldfish/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
+gh attestation verify firmware.uf2 --repo getAlby/goldfish --cert-identity-regex "^https://github\.com/getAlby/goldfish/\.github/workflows/release\.yml@refs/tags/v"
 ```
+
+It passes only for a file that `release.yml` built from a `v*` tag, so it
+works unchanged for every release. It doesn't say which release: to be sure
+you have the one you meant, compare the file's hash with that release's
+`SHA256SUMS` too, or add `--source-ref refs/tags/` and its tag (e.g.
+`--source-ref refs/tags/v0.5.2`), which fails for any other release.
 
 The build is reproducible: building the tag in the pinned Docker image
 [`firmware/Dockerfile`](firmware/Dockerfile), which the release is built in

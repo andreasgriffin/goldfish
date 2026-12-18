@@ -3,8 +3,7 @@ name: Release
 # Builds the board firmware for a release tag (v0.1.0) and publishes it as a
 # GitHub release: firmware.uf2, SHA256SUMS and a build provenance attestation,
 # so anyone can check the file came from this workflow at this tag:
-#   gh attestation verify firmware.uf2 --repo getAlby/goldfish \
-#     --signer-workflow getAlby/goldfish/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
+#   gh attestation verify firmware.uf2 --repo getAlby/goldfish --cert-identity-regex "^https://github\.com/getAlby/goldfish/\.github/workflows/release\.yml@refs/tags/v"
 # It builds in the image firmware/Dockerfile makes, the one REPRODUCIBLE.md
 # has anyone rebuild a release with, so their build gives the same hash.
 # Only the signer: camdump, the test firmware for contribute/, isn't released
@@ -72,8 +71,7 @@ jobs:
           Check it before flashing, either way:
 
           \`\`\`bash
-          gh attestation verify firmware.uf2 --repo $GITHUB_REPOSITORY \\
-            --signer-workflow $GITHUB_REPOSITORY/.github/workflows/release.yml --source-ref $GITHUB_REF
+          gh attestation verify firmware.uf2 --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/release.yml --source-ref $GITHUB_REF
           \`\`\`
 
           Or build it yourself and compare: [REPRODUCIBLE.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/REPRODUCIBLE.md)

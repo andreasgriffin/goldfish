@@ -18,7 +18,7 @@ and Dove's firmware update install, and Goldfish checks no signature, so the
 file you build is one you can flash yourself.
 
 `gh attestation verify` (in [`SECURITY.md`](SECURITY.md)) checks something else:
-that the file came from the release workflow at that tag. Rebuilding checks
+that the file came from the release workflow, run on a release tag. Rebuilding checks
 what that workflow did with the source, without trusting GitHub's runner.
 
 ## What you need

@@ -5,8 +5,7 @@ name: Companion release
 # silicon in one), a setup .exe for Windows, SHA256SUMS and a build
 # provenance attestation for each, so anyone can check a file came from this
 # workflow at this tag:
-#   gh attestation verify dove-0.1.0-amd64.deb --repo getAlby/goldfish \
-#     --signer-workflow getAlby/goldfish/.github/workflows/companion-release.yml --source-ref refs/tags/dove-v0.1.0
+#   gh attestation verify dove-<version>-amd64.deb --repo getAlby/goldfish --cert-identity-regex "^https://github\.com/getAlby/goldfish/\.github/workflows/companion-release\.yml@refs/tags/dove-v"
 # Unlike the firmware, these builds aren't reproducible. The macOS build is
 # signed with Alby's Developer ID and notarized by Apple (the same certificate
 # and secrets as Alby Hub's); the Windows build isn't signed yet, so
@@ -180,11 +179,10 @@ jobs:
           $(cat dist/SHA256SUMS)
           \`\`\`
 
-          Check a file before running it:
+          Check a file before running it, with its name in place of FILE:
 
           \`\`\`bash
-          gh attestation verify <file> --repo $GITHUB_REPOSITORY \\
-            --signer-workflow $GITHUB_REPOSITORY/.github/workflows/companion-release.yml --source-ref $GITHUB_REF
+          gh attestation verify FILE --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/companion-release.yml --source-ref $GITHUB_REF
           \`\`\`
           EOF
           # Draft first, then publish: an immutable release can't take assets once published.

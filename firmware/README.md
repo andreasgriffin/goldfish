@@ -489,12 +489,12 @@ workflow and tag. CI prints the hash of each commit's build in the run
 summary. Check a downloaded file:
 
 ```bash
-gh attestation verify firmware.uf2 --repo getAlby/goldfish \
-  --signer-workflow getAlby/goldfish/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
+gh attestation verify firmware.uf2 --repo getAlby/goldfish --cert-identity-regex "^https://github\.com/getAlby/goldfish/\.github/workflows/release\.yml@refs/tags/v"
 ```
 
-Without `--signer-workflow` and `--source-ref` any workflow run in the repo,
-on any branch, would pass. Or rebuild it ([`REPRODUCIBLE.md`](../REPRODUCIBLE.md))
+The pattern names the release workflow and a `v*` tag: without it, any
+workflow run in the repo, on any branch, would pass. It fits every release, so
+it doesn't say which one; the release's `SHA256SUMS` does. Or rebuild it ([`REPRODUCIBLE.md`](../REPRODUCIBLE.md))
 and compare against the release's `SHA256SUMS`, not only the hash the web
 flasher shows: that page and its file come from the same place.
 
