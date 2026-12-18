@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run a workshop · Goldfish</title>
+<meta name="description" content="Run a Goldfish workshop in your community: real devices, test coins on Mutinynet, single-sig or multisig. What to bring and the steps, on one page.">
+<link rel="canonical" href="https://goldfish.getalby.com/workshop/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Goldfish">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Run a workshop · Goldfish">
+<meta property="og:description" content="Run a Goldfish workshop in your community: real devices, test coins on Mutinynet, single-sig or multisig. What to bring and the steps, on one page.">
+<meta property="og:url" content="https://goldfish.getalby.com/workshop/">
+<meta property="og:image" content="https://goldfish.getalby.com/img/social/landing.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Goldfish, a camera-based bitcoin signer">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@getAlby">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Follows the landing page's brand (landing/index.html), same as parts/. */
+  :root {
+    --bg: #FFFFFF; --raised: #EDF2F4; --rule: #D9E2E6;
+    --text: #14222B; --muted: #5A6B75; --faint: #75858E; --accent: #C2501A;
+    --amber: #A16207; --amber-dim: #F5E6C4;
+    --sans: "Rethink Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  a { color: var(--accent); }
+
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  /* layout:css */
+
+  main.wrap { padding-top: 32px; padding-bottom: 96px; }
+  h1 { font-size: clamp(36px, 5.6vw, 52px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; margin: 0; }
+  .lede { color: var(--muted); max-width: 58ch; margin: 14px 0 0; }
+  h2 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; margin: 56px 0 8px; }
+  h3 { font-size: 18px; font-weight: 600; margin: 0; }
+  p { color: var(--muted); max-width: 62ch; margin: 0 0 12px; }
+  b { color: var(--text); font-weight: 600; }
+  code { font-family: var(--mono); font-size: .9em; color: var(--text); }
+  @media (max-width: 640px) { h2 { margin-top: 40px; font-size: 24px; } }
+
+  /* ---- single-sig or multisig: radio buttons, as on start/, that hide the other one's
+     lines and steps (the step numbers are CSS counters, so they follow). The script at the end
+     only keeps the choice in the address. */
+  .seg { border: 0; padding: 0; margin: 28px 0 0; min-width: 0; }
+  .seg legend { padding: 0; margin: 0 0 8px; color: var(--faint); font-size: 14px; font-weight: 500; }
+  .seg div { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--raised); }
+  .seg label { display: flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+               color: var(--muted); font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .seg label:hover { color: var(--text); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(:checked) { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(20, 34, 43, .12); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 420px) { .seg label { padding: 0 11px; font-size: 15px; } }
+  main:has(#w-single:checked) .multi, main:has(#w-multi:checked) .single { display: none; }
+  .about { margin: 16px 0 0; }
+  /* The warm-up before the workshop itself: its own page, with its own, shorter list of what it takes. */
+  .warm { display: flex; gap: 16px; align-items: center; justify-content: space-between; max-width: 62ch; margin: 28px 0 0; padding: 16px 18px;
+          border-radius: 14px; background: var(--raised); color: var(--muted); text-decoration: none; }
+  .warm b { display: block; }
+  .warm svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .warm:hover b { text-decoration: underline; }
+  .hero { margin: 32px 0 0; border-radius: 16px; overflow: hidden; background: var(--raised); }
+  .hero img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
+  ul.need, ol.do { margin: 8px 0 0; padding: 0; list-style: none; max-width: 62ch; }
+  ul.need li, ol.do li { color: var(--muted); padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  ul.need span { display: block; color: var(--faint); font-size: 15px; }
+  ul.need .ic.dev { display: grid; place-items: center; padding: 0; }
+  .ic.dev img { height: 34px; aspect-ratio: 3 / 4; border: 1.5px solid var(--text); border-radius: 4px; display: block; }
+  ul.need.pics li { display: flex; gap: 14px; align-items: center; }
+  .ic { flex: none; width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: var(--raised); color: var(--text);
+        fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  ol.do { counter-reset: n; }
+  ol.do li { counter-increment: n; position: relative; padding-left: 42px; }
+  ol.do li::before { content: counter(n); position: absolute; left: 0; top: 12px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+                     background: var(--text); color: var(--bg); font-size: 14px; font-weight: 600; }
+  .total { margin: 14px 0 0; }
+  h3.who { margin: 28px 0 0; font-size: 15px; color: var(--faint); font-weight: 500; }
+  .small { font-size: 15px; margin-top: 24px; }
+  details.other { margin-top: 40px; max-width: 62ch; border: 1px solid var(--rule); border-radius: 12px; padding: 0 18px; }
+  details.other summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+  details.other p { margin: 0; }
+  details.other li:last-child { border-bottom: 0; }
+  .foot { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+          margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--rule); }
+  .foot .back { color: var(--muted); font-weight: 500; text-decoration: none; }
+  .foot .back:hover { color: var(--text); }
+  .foot .fwd { display: inline-flex; align-items: center; height: 48px; padding: 0 20px; border-radius: 12px;
+               background: var(--text); color: var(--bg); font-size: 16px; font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- layout:header -->
+
+<main class="wrap">
+  <h1>Run a workshop</h1>
+  <p class="lede">Hand everyone a real Goldfish and let them make a seed, receive and send.
+     The coins are test coins on Mutinynet: worth nothing, with a new block every 30 seconds.</p>
+
+  <a class="warm" href="../hands-on/">
+    <span><b>Warm up first</b>Hands-on with a Goldfish: a few codes to scan, straight off a phone.
+      All it takes is a Goldfish, power for it and a phone.</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+  </a>
+
+  <fieldset class="seg">
+    <legend>Key setup</legend>
+    <div>
+      <label><input type="radio" name="wallet" id="w-single" value="single" checked>Single-sig</label>
+      <label><input type="radio" name="wallet" id="w-multi" value="multisig">Multisig</label>
+    </div>
+  </fieldset>
+  <p class="about single">Everyone has a wallet of their own, with Dove on a laptop.</p>
+  <p class="about multi">Groups of three share a 2 of 3 wallet: each holds one key, and two of them sign to send.
+     One laptop with Dove per group.</p>
+
+  <figure class="hero">
+    <img src="../img/renders/06_lineup.png" alt="Render: several Goldfish devices side by side">
+  </figure>
+
+  <h2>You need</h2>
+  <h3 class="who"><span class="single">Each participant, or pair</span><span class="multi">Each participant</span></h3>
+  <ul class="need pics">
+    <li><span class="ic dev"><img src="../img/screens/1_home.png" alt=""></span><div><b>A Goldfish</b>, flashed and assembled<span><a href="../parts/">What to buy and how to build one</a></span></div></li>
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><path d="m11 9.5-2 2.5h3l-2 2.5"/></svg><div><b>A USB-C cable</b> and a <b>small power bank</b> or <b>USB charger</b><span>Try each power bank first: some switch off when little power is drawn</span></div></li>
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg><div><b>A printed backup card</b> and a pen<span><a href="../cards/">Backup cards to print</a></span></div></li>
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.5"/><g fill="currentColor" stroke="none"><circle cx="8" cy="8" r="1.4"/><circle cx="16" cy="8" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="8" cy="16" r="1.4"/><circle cx="16" cy="16" r="1.4"/></g></svg><div><b>A die</b></div></li>
+    <li class="single"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="11" rx="2"/><path d="M2 19h20"/><circle cx="12" cy="6.6" r=".6" fill="currentColor"/></svg><div><b>A laptop with a webcam</b> and <a href="../wallet/">Dove</a>, the wallet app</div></li>
+    <li class="single"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><div><b>A GitHub account</b>, to sign in at the <a href="https://faucet.mutinynet.com/">Mutinynet faucet</a><span>It hands out the test coins</span></div></li>
+  </ul>
+  <h3 class="who multi">Each group of three</h3>
+  <ul class="need pics multi">
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="11" rx="2"/><path d="M2 19h20"/><circle cx="12" cy="6.6" r=".6" fill="currentColor"/></svg><div><b>A laptop with a webcam</b> and <a href="../wallet/">Dove</a>, the wallet app</div></li>
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><div><b>A GitHub account</b>, to sign in at the <a href="https://faucet.mutinynet.com/">Mutinynet faucet</a><span>It hands out the test coins</span></div></li>
+  </ul>
+
+  <h2>Do</h2>
+  <ol class="do">
+    <li><b>Make a seed.</b> Plug Goldfish in, tap <b>Create new seed</b>, then <b>Dice rolls</b>.
+        Write the words on the card in clear capitals.</li>
+    <li><b>Load it.</b> Tap <b>Scan</b> and hold the card up to the camera. The screen says <b>Ready to sign</b>.</li>
+
+
+    <li><b>Switch to test coins.</b> Tap <b>Wallet options</b>, then <b>Network</b>, and choose <b>Testnet</b>.</li>
+
+    <li class="single"><b>Connect Dove.</b> On Goldfish, tap <b>Connect wallet</b>. In Dove, click <b>Get started</b>,
+        <b>One signer</b>, then <b>Scan QR</b>, and follow it to <b>Open wallet</b>. Click
+        <b>It's a new wallet</b>.</li>
+
+    <li class="multi"><b>Show your key.</b> Each of the three: tap <b>Wallet options</b>, <b>Multisig</b>, then <b>Show public key</b>.</li>
+    <li class="multi"><b>Create the wallet.</b> On the group's laptop, in Dove, click <b>Get started</b>, then <b>Multisig</b>.
+        Click <b>Scan a key or descriptor</b> and scan each Goldfish in turn. Set <b>Signatures needed</b> to 2
+        and click <b>Link multisig wallet</b>. Click <b>Save as file</b>, <b>I saved it</b>, then <b>Skip for now</b>.</li>
+    <li class="multi"><b>Show each Goldfish the wallet.</b> Dove says <b>Connect your signers</b> and shows the wallet as a QR code.
+        Each of the three: tap <b>Wallet options</b>, <b>Multisig</b>, then <b>Load multisig</b>, scan the code,
+        check that it says <b>2 of 3 multisig</b> and tap <b>Use wallet</b>.
+        In Dove, click <b>Open wallet</b>, then <b>It's a new wallet</b>.</li>
+
+    <li><b>Point Dove at Mutinynet.</b> In <b>Settings</b>, open <b>Find payments</b>, choose
+        <b>My own node</b>, enter <code>tcp://electrum.mutinynet.com:50001</code> as the server and click <b>Save</b>.</li>
+
+    <li class="single"><b>Receive.</b> In Dove, click <b>Receive</b> and scan the address with Goldfish's
+        <b>Scan QR</b>: <b>Address verified</b>. Paste the address into the <a href="https://faucet.mutinynet.com/">Mutinynet faucet</a>, which pays test coins to it.</li>
+    <li class="multi"><b>Receive.</b> In Dove, click <b>Receive</b>. Each of the three scans the address with
+        <b>Scan QR</b>: <b>Address verified</b> on all three. Paste the address into the <a href="https://faucet.mutinynet.com/">Mutinynet faucet</a>, which pays test coins to it.</li>
+
+    <li class="single"><b>Send some on.</b> In Dove, click <b>Send</b>, paste the address of the person next to you and click <b>Review</b>.
+        Scan the code with Goldfish, check the address and the amount on its screen, then <b>Slide to sign</b>.
+        In Dove, click <b>Scan signed QR</b>, then <b>Broadcast</b>.</li>
+    <li class="multi"><b>Send some on.</b> In Dove, click <b>Send</b>, paste the address of the group next to you and click <b>Review</b>.
+        One of the three scans the code, checks the address and the amount, then <b>Slide to sign</b>.
+        In Dove, click <b>Scan signature 1 of 2</b> and scan that Goldfish. A second one signs the same way.
+        Dove says <b>Signed</b>: click <b>Broadcast</b>.</li>
+
+    <li class="single"><b>Unplug.</b> Plug it in again: the seed is gone. The card brings it back.</li>
+    <li class="multi"><b>Unplug.</b> Plug it in again: the seed and the wallet are gone. The card brings the seed back,
+        and Dove shows the wallet again under <b>Connect your signers</b>.</li>
+  </ol>
+
+  <p class="small">Dove sends to signet's peers first, and Mutinynet's are others. When <b>Broadcast</b>
+     doesn't get through, click the arrow next to it, then <b>Send through your server</b>.</p>
+
+  <details class="other">
+    <summary>Other testnet options</summary>
+    <p>If Mutinynet is down, use <b>signet</b>. Goldfish stays on <b>Testnet</b>, and the seeds and wallets stay as they are.</p>
+    <ul class="need">
+      <li>In Dove's <b>Settings</b>, open <b>Find payments</b>, choose <b>Public server</b> and click <b>Save</b><span>That is <a href="https://mempool.space/signet">mempool.space's signet server</a></span></li>
+      <li><b>Broadcast</b> gets through as it is</li>
+      <li>A block takes about ten minutes instead of 30 seconds</li>
+      <li>The coins come from a <a href="https://signet.2nd.dev/">signet faucet</a> instead</li>
+    </ul>
+  </details>
+
+  <div class="foot">
+    <a class="back" href="../parts/">← Build one</a>
+    <a class="fwd" href="../start/">Every step in detail →</a>
+  </div>
+</main>
+
+<script>
+  // Keep the choice in the address (?wallet=multisig), so a link or a reload opens the same steps.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    document.querySelectorAll('.seg input').forEach(function (r) {
+      if (q.get(r.name) === r.value) r.checked = true;
+      r.addEventListener('change', function () {
+        var u = new URLSearchParams(location.search);
+        if (r.defaultChecked) u.delete(r.name); else u.set(r.name, r.value);
+        var s = u.toString();
+        try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) {}
+      });
+    });
+  })();
+</script>
+
+<!-- layout:footer -->
+
+</body>
+</html>

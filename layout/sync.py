@@ -35,6 +35,8 @@ PAGES = {
     "cards":     dict(here=None, note="Save this page and print it offline."),
     "start":     dict(here=None, note=NOTE),
     "metal":     dict(here=None, note=NOTE),
+    "workshop":  dict(here=None, note=NOTE),
+    "hands-on":  dict(here=None, note=NOTE),
     "compare":   dict(here=None, note=NOTE),
     "compare/seedsigner": dict(root="../../", here=None, note=NOTE),
     "compare/seedsigner-esp32": dict(root="../../", here=None, note=NOTE),

@@ -7,6 +7,8 @@ name: Website
 #   /flasher/  flasher/index.html plus firmware.uf2 and firmware.json
 #   /cards/    cards/index.html (blank backup cards to print)
 #   /metal/    metal/index.html (stamping the seed into steel washers)
+#   /workshop/ workshop/index.html (running a workshop: what to bring, the steps on Mutinynet, single-sig or multisig)
+#   /hands-on/ hands-on/index.html (for builder spaces, a real Goldfish on the table: demo seeds, an address and a transaction to scan off the screen)
 #   /changelog/ changelog/index.html (recent changes, written by hand, newest first)
 #   /compare/  compare/index.html and a folder per signer (Goldfish next to other signers)
 #   /blog/     built by blog/build.py from blog/posts
@@ -30,7 +32,7 @@ name: Website
 on:
   push:
     branches: [master]
-    paths: ['landing/**', 'flasher/**', 'contribute/**', 'cards/**', 'metal/**', 'changelog/**', 'blog/**', 'compare/**', 'wallet/**', 'marketing/companion/*.svg', 'marketing/mascot/*.svg', 'parts/**', 'assemble/**', 'start/**', 'case/exports/**', 'firmware/src/**', 'firmware/web/**', 'firmware/platformio.ini', 'firmware/include/**', 'firmware/lib/**', 'firmware/sim/samples/**', 'firmware/docs/screens/**', 'marketing/renders/out/**', 'layout/**', '.github/workflows/pages.yml']
+    paths: ['landing/**', 'flasher/**', 'contribute/**', 'cards/**', 'metal/**', 'workshop/**', 'hands-on/**', 'changelog/**', 'blog/**', 'compare/**', 'wallet/**', 'marketing/companion/*.svg', 'marketing/mascot/*.svg', 'parts/**', 'assemble/**', 'start/**', 'case/exports/**', 'firmware/src/**', 'firmware/web/**', 'firmware/platformio.ini', 'firmware/include/**', 'firmware/lib/**', 'firmware/sim/samples/**', 'firmware/docs/screens/**', 'marketing/renders/out/**', 'layout/**', '.github/workflows/pages.yml']
   workflow_run:
     workflows: [Release, Companion release]   # the changelog's chips show each product's latest version
     types: [completed]
@@ -231,7 +233,7 @@ jobs:
           cp cards/index.html site/cards/
           cp contribute/index.html site/contribute/
           # parts/files is a symlink too (case/exports); start/ uses the landing page's img/screens
-          cp -rL parts assemble start metal wallet changelog compare site/
+          cp -rL parts assemble start metal workshop hands-on wallet changelog compare site/
           cp -r "$RUNNER_TEMP/sim" site/sim && rm -rf site/sim/obj
           # the shared nav, footer and their CSS go into every page here (layout/sync.py)
           python3 layout/sync.py site
@@ -274,7 +276,7 @@ jobs:
               top = (im.height - h) // 2
               im.crop((0, top, im.width, top + h)).resize((1200, 630), Image.LANCZOS).save(cards / (png.stem + ".jpg"), quality=85)
           EOF
-          sed -i -E 's#(img/renders/[A-Za-z0-9_]+)\.png#\1.webp#g' site/index.html site/parts/index.html site/metal/index.html
+          sed -i -E 's#(img/renders/[A-Za-z0-9_]+)\.png#\1.webp#g' site/index.html site/parts/index.html site/metal/index.html site/workshop/index.html
           # the blog: /blog/, a page per post and its feed, from blog/posts.
           # After the step above, so its pictures are the WebP copies.
           python3 blog/build.py site

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hands-on sheets · Goldfish</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<style>
+  /* hands-on/ on paper, three pages: the demo seed as a QR code, the same seed as a written card
+     (one of the two is enough, and each alone on its page, so the camera sees nothing else), then
+     the codes to scan with it: its first test address, a transaction of that seed (still: paper
+     can't animate) and a second seed that both fail with. The pictures are hands-on/img's. */
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; padding: 24px; max-width: 186mm; background: #fff; color: #14222B;
+         font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .print { margin: 0 0 24px; height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #14222B; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  .page { break-after: page; padding-bottom: 28px; margin-bottom: 28px; border-bottom: 1px dashed #D9E2E6; }
+  .page:last-child { break-after: auto; border-bottom: 0; }
+  h1 { font-size: 24px; margin: 0; }
+  .warn { margin: 4px 0 0; }
+  section { margin-top: 22px; break-inside: avoid; }
+  h2 { font-size: 19px; margin: 0 0 2px; display: flex; align-items: center; }
+  h2 span { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 8px; border-radius: 50%; background: #14222B; color: #fff; font-size: 14px;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  p { margin: 0 0 10px; color: #5A6B75; }
+  b { color: #14222B; }
+  img { display: block; image-rendering: pixelated; }
+  .card { width: 100%; image-rendering: auto; }
+  .big { width: 130mm; height: 130mm; margin: 12mm auto 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
+  .qr { width: 88mm; height: 88mm; }
+  .below { margin-top: 16mm; }
+  @media print { body { padding: 0; } .print { display: none; } .page { padding: 0; margin: 0; border: 0; } }
+</style>
+</head>
+<body>
+  <button class="print" onclick="print()">Print</button>
+
+  <div class="page">
+    <h1>Hands-on with a Goldfish</h1>
+    <p class="warn"><b>A demo seed, public on the Goldfish website.</b> Never send coins to its addresses.</p>
+    <section>
+      <h2><span>1</span>The seed, as a QR code</h2>
+      <p>Tap <b>Scan</b> and point the camera at the code. The screen says Ready to sign, with the fingerprint 963e e9d9.</p>
+      <img class="big" src="img/demo_seed_qr.png" alt="QR code of the demo seed">
+    </section>
+  </div>
+
+  <div class="page">
+    <h1>Hands-on with a Goldfish</h1>
+    <p class="warn"><b>A demo seed, public on the Goldfish website.</b> Never send coins to its addresses.</p>
+    <section>
+      <h2><span>1</span>The seed, as written words</h2>
+      <p>The same seed as the QR code. Tap <b>Scan</b> and hold the camera over the card until it finds the words.
+         Tap <b>Read</b>, check the words, then tap <b>Matches my backup</b>.</p>
+      <img class="card" src="img/demo_seed_card.png" alt="A backup card filled in by hand with the twelve words of the demo seed">
+    </section>
+  </div>
+
+  <div class="page">
+    <h1>Hands-on with a Goldfish</h1>
+    <p class="warn"><b>Demo seeds, public on the Goldfish website.</b> Never send coins to their addresses.</p>
+    <div class="two">
+      <section>
+        <h2><span>2</span>An address</h2>
+        <p>Tap <b>Scan QR</b>: Address verified.</p>
+        <img class="qr" src="img/demo_address.png" alt="QR code of the demo seed's first test address">
+      </section>
+      <section>
+        <h2><span>3</span>A transaction</h2>
+        <p>Tap <b>Scan QR</b>, check it, then <b>Slide to sign</b>.</p>
+        <img class="qr" src="img/demo_transaction.png" alt="QR code of a transaction of the demo seed">
+      </section>
+    </div>
+    <section class="below">
+      <h2><span>4</span>Another seed</h2>
+      <p>Unplug and plug in again, tap <b>Scan</b> and scan this code. Then scan 2 and 3 again:
+         Not from this seed, Can't sign this.</p>
+      <img class="qr" src="img/other_seed_qr.png" alt="QR code of a second demo seed">
+    </section>
+  </div>
+</body>
+</html>

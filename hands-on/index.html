@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hands-on with a Goldfish · Goldfish</title>
+<meta name="description" content="For builder spaces, bitcoin learning centers and meetups with a real Goldfish on the table: scan a demo seed, an address and a transaction with it, straight off your screen. No wallet app, no coins.">
+<link rel="canonical" href="https://goldfish.getalby.com/hands-on/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Goldfish">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Hands-on with a Goldfish · Goldfish">
+<meta property="og:description" content="For builder spaces, bitcoin learning centers and meetups with a real Goldfish on the table: scan a demo seed, an address and a transaction with it, straight off your screen. No wallet app, no coins.">
+<meta property="og:url" content="https://goldfish.getalby.com/hands-on/">
+<meta property="og:image" content="https://goldfish.getalby.com/img/social/landing.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Goldfish, a camera-based bitcoin signer">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@getAlby">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Follows the landing page's brand (landing/index.html), same as parts/. */
+  :root {
+    --bg: #FFFFFF; --raised: #EDF2F4; --rule: #D9E2E6;
+    --text: #14222B; --muted: #5A6B75; --faint: #75858E; --accent: #C2501A;
+    --sans: "Rethink Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  a { color: var(--accent); }
+
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  /* layout:css */
+
+  main.wrap { padding-top: 32px; padding-bottom: 96px; }
+  h1 { font-size: clamp(36px, 5.6vw, 52px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; margin: 0; }
+  .lede { color: var(--muted); max-width: 58ch; margin: 14px 0 0; }
+  h2 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; margin: 56px 0 8px; }
+  p { color: var(--muted); max-width: 62ch; margin: 0 0 12px; }
+  b { color: var(--text); font-weight: 600; }
+  @media (max-width: 640px) { h2 { margin-top: 40px; font-size: 24px; } }
+
+  /* One step per card: what to tap, the code to scan (white around it, and big enough to scan
+     off a phone held in the hand), then what Goldfish's screen says. */
+  ol.steps { margin: 32px 0 0; padding: 0; list-style: none; counter-reset: n; display: grid; gap: 20px; max-width: 760px; }
+  ol.steps > li { counter-increment: n; border: 1px solid var(--rule); border-radius: 16px; padding: 22px; }
+  ol.steps h3 { font-size: 20px; font-weight: 700; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
+  ol.steps h3::before { content: counter(n); flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+                        background: var(--text); color: var(--bg); font-size: 14px; font-weight: 600; }
+  ol.steps p { margin: 0 0 4px; }
+  .scan { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: center; margin-top: 16px; }
+  .scan .qr { width: min(100%, 300px); aspect-ratio: 1; padding: 10px; background: #fff; border: 1px solid var(--rule); border-radius: 12px;
+              image-rendering: pixelated; display: block; }
+  .scan .card { width: min(100%, 560px); border-radius: 12px; display: block; }
+  .full { display: block; margin: 10px 0 0; height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--raised);
+          color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+  #card-full { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #373737; overflow: hidden; cursor: zoom-out; }
+  #card-full::backdrop { background: #373737; }
+  #card-full img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  @media (orientation: portrait) {
+    #card-full img { inset: auto; top: 50%; left: 50%; width: 100dvh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); }
+  }
+  .scan figure { margin: 0; display: flex; gap: 14px; align-items: center; }
+  .scan figure img { width: 96px; aspect-ratio: 3 / 4; border: 1.5px solid var(--text); border-radius: 8px; display: block; }
+  .scan figcaption { color: var(--faint); font-size: 15px; max-width: 18ch; }
+  /* The backup as a QR code or as written words, and the transaction animated (as a wallet app
+     shows it) or still: radio buttons, as on start/, that hide the other one. The script at the
+     end only keeps the choice in the address. */
+  .seg { border: 0; padding: 0; margin: 4px 0 12px; min-width: 0; }
+  .seg legend { padding: 0; margin: 0 0 8px; color: var(--faint); font-size: 14px; font-weight: 500; }
+  .seg div { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--raised); }
+  .seg label { display: flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+               color: var(--muted); font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .seg label:hover { color: var(--text); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(:checked) { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(20, 34, 43, .12); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main:has(#s-qr:checked) .swritten, main:has(#s-written:checked) .sqr,
+  main:has(#t-anim:checked) .still, main:has(#t-still:checked) .anim { display: none; }
+  .small { font-size: 15px; margin-top: 20px; }
+  ul.more { margin: 8px 0 0; padding: 0; list-style: none; max-width: 62ch; }
+  ul.more li { color: var(--muted); padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .foot { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+          margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--rule); }
+  .foot .back { color: var(--muted); font-weight: 500; text-decoration: none; }
+  .foot .back:hover { color: var(--text); }
+  .foot .fwd { display: inline-flex; align-items: center; height: 48px; padding: 0 20px; border-radius: 12px;
+               background: var(--text); color: var(--bg); font-size: 16px; font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- layout:header -->
+
+<main class="wrap">
+  <h1>Hands-on with a Goldfish</h1>
+  <p class="lede">For builder spaces, bitcoin learning centers, meetups and anywhere a real Goldfish sits on the table. Plug it in and scan these codes with it,
+     straight off this screen. No wallet app, no coins.</p>
+
+  <ol class="steps">
+    <li>
+      <h3>Load a seed</h3>
+      <fieldset class="seg">
+        <legend>The backup</legend>
+        <div>
+          <label><input type="radio" name="seed" id="s-qr" value="qr" checked>QR code</label>
+          <label><input type="radio" name="seed" id="s-written" value="written">Written words</label>
+        </div>
+      </fieldset>
+      <p class="sqr">On Goldfish, tap <b>Scan</b> and point its camera at this code.</p>
+      <p class="swritten">On Goldfish, tap <b>Scan</b> and hold its camera over this card until it finds the words.
+         Tap <b>Read</b>, check the words, then tap <b>Matches my backup</b>.</p>
+      <div class="scan">
+        <img class="qr sqr" src="img/demo_seed_qr.png" alt="QR code of the demo seed">
+        <div class="swritten">
+          <img class="card" src="img/demo_seed_card.png" alt="A backup card filled in by hand with the twelve words of the demo seed">
+          <button type="button" class="full" id="card-open">Full screen</button>
+        </div>
+        <figure><img src="../img/screens/3_seed_loaded.png" alt=""><figcaption><b>Ready to sign</b>, with the fingerprint 963e e9d9</figcaption></figure>
+      </div>
+    </li>
+    <li>
+      <h3>Check an address</h3>
+      <p>Tap <b>Scan QR</b> and scan this address. Goldfish says whether it belongs to the seed you loaded.</p>
+      <div class="scan">
+        <img class="qr" src="img/demo_address.png" alt="QR code of the demo seed's first test address">
+        <figure><img src="img/address_verified.png" alt=""><figcaption><b>Address verified</b></figcaption></figure>
+      </div>
+    </li>
+    <li>
+      <h3>Sign a transaction</h3>
+      <fieldset class="seg">
+        <legend>The code</legend>
+        <div>
+          <label><input type="radio" name="tx" id="t-anim" value="animated" checked>Animated</label>
+          <label><input type="radio" name="tx" id="t-still" value="still">Still</label>
+        </div>
+      </fieldset>
+      <p>Tap <b>Scan QR</b> and scan this transaction<span class="anim">, holding still until Goldfish has all its parts</span>.
+         Check the amount and the fee, tap <b>Check addresses</b>,
+         then <b>Slide to sign</b>. Goldfish shows the signed transaction as a QR code for a wallet app to send.</p>
+      <div class="scan">
+        <img class="qr anim" src="img/demo_transaction_animated.gif" alt="Animated QR code of a transaction of the demo seed">
+        <img class="qr still" src="img/demo_transaction.png" alt="QR code of a transaction of the demo seed">
+        <figure><img src="../img/screens/7_psbt_overview.png" alt=""><figcaption><b>Review</b>: you're sending ₿24,857</figcaption></figure>
+      </div>
+    </li>
+    <li>
+      <h3>Unplug</h3>
+      <p>Plug it in again: the seed is gone. Nothing is saved on the device.</p>
+    </li>
+    <li>
+      <h3>Load another seed</h3>
+      <p>Now a seed that the address and the transaction don't belong to. Tap <b>Scan</b> and point the camera at this code.</p>
+      <div class="scan">
+        <img class="qr" src="img/other_seed_qr.png" alt="QR code of a second demo seed">
+        <figure><img src="img/other_seed_loaded.png" alt=""><figcaption><b>Ready to sign</b>, now with the fingerprint 8b21 8e81</figcaption></figure>
+      </div>
+    </li>
+    <li>
+      <h3>Check the address again</h3>
+      <p>Tap <b>Scan QR</b> and scan the same address. This seed can't make it, and Goldfish says so.</p>
+      <div class="scan">
+        <img class="qr" src="img/demo_address.png" alt="QR code of the first demo seed's test address">
+        <figure><img src="img/address_not_found.png" alt=""><figcaption><b>Not from this seed</b></figcaption></figure>
+      </div>
+    </li>
+    <li>
+      <h3>Try to sign again</h3>
+      <p>Tap <b>Scan QR</b> and scan the same transaction. It spends a coin of the first seed, so Goldfish refuses.</p>
+      <div class="scan">
+        <img class="qr anim" src="img/demo_transaction_animated.gif" alt="Animated QR code of a transaction of the first demo seed">
+        <img class="qr still" src="img/demo_transaction.png" alt="QR code of a transaction of the first demo seed">
+        <figure><img src="img/transaction_refused.png" alt=""><figcaption><b>Can't sign this</b>: the transaction is for a different wallet</figcaption></figure>
+      </div>
+    </li>
+  </ol>
+
+  <p class="small">Both seeds are public: they are printed on this website. Never send coins to their addresses.
+     The transaction spends a coin that doesn't exist, so it can't be sent.</p>
+
+  <h2>More to try</h2>
+  <ul class="more">
+    <li><b>Make your own seed.</b> With a die, a pen and a <a href="../cards/">backup card</a>: tap <b>Create new seed</b>,
+        then <b>Dice rolls</b>, write the words on the card and load them with <b>Scan</b>.</li>
+    <li><b>On paper.</b> <a href="sheet.html">Print the codes</a> on three pages, to leave next to a Goldfish.</li>
+    <li><b>With real test coins.</b> <a href="../workshop/">Run a workshop</a>: receive and send on a test network, with a wallet app.</li>
+  </ul>
+
+  <div class="foot">
+    <a class="back" href="../">← What Goldfish is</a>
+    <a class="fwd" href="../parts/">Build one →</a>
+  </div>
+</main>
+
+<!-- The written card alone on the screen: with the rest of the page in view, the camera finds
+     other writing too. Turned sideways on an upright phone, so it fills the screen. -->
+<dialog id="card-full" aria-label="The written card, full screen">
+  <img src="img/demo_seed_card.png" alt="A backup card filled in by hand with the twelve words of the demo seed">
+</dialog>
+
+<script>
+  (function () {
+    var d = document.getElementById('card-full');
+    document.getElementById('card-open').addEventListener('click', function () { d.showModal(); });
+    d.addEventListener('click', function () { d.close(); });
+  })();
+  // Keep the choices in the address (?seed=written&tx=still), so a link or a reload opens the same codes.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    document.querySelectorAll('.seg input').forEach(function (r) {
+      if (q.get(r.name) === r.value) r.checked = true;
+      r.addEventListener('change', function () {
+        var u = new URLSearchParams(location.search);
+        if (r.defaultChecked) u.delete(r.name); else u.set(r.name, r.value);
+        var s = u.toString();
+        try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) {}
+      });
+    });
+  })();
+</script>
+
+<!-- layout:footer -->
+
+</body>
+</html>
