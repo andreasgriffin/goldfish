@@ -937,7 +937,7 @@ fn sat_per_vb(r: FeeRate) -> f64 {
 /// sat/vB, fractions allowed (0.1 sat/vB is relayed by current nodes).
 fn fee_rate(sat_per_vb: f64) -> Res<FeeRate> {
     if !(sat_per_vb.is_finite() && sat_per_vb > 0.0 && sat_per_vb < 10_000.0) {
-        return Err("fee rate: give sat/vB between 0.1 and 10,000".into());
+        return Err("fee rate: give ₿/vB between 0.1 and 10,000".into());
     }
     Ok(FeeRate::from_sat_per_kwu((sat_per_vb * 250.0).round() as u64))
 }
@@ -1160,7 +1160,7 @@ fn spend_error(e: bdk_wallet::error::CreateTxError) -> String {
             f.available.to_sat()
         ),
         OutputBelowDustLimit(_) => "That's too small to send.".into(),
-        FeeRateTooLow { required } => format!("Pick at least {:.1} sat/vB.", required.to_sat_per_kwu() as f64 / 250.0),
+        FeeRateTooLow { required } => format!("Pick at least {:.1} ₿/vB.", required.to_sat_per_kwu() as f64 / 250.0),
         FeeTooLow { required } => format!("The fee has to be at least ₿{}.", required.to_sat()),
         e => e.to_string(),
     }

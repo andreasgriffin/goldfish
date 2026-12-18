@@ -224,8 +224,8 @@
         <p class="cam-msg" role="status" hidden></p>
         <label class="cam-pick" hidden><svg><use href="#i-camera"/></svg><select aria-label="Camera"></select><svg class="chev"><use href="#i-up"/></svg></label>
         <button type="button" class="link center-block cam-cancel" hidden>Cancel</button>
-        <label class="field"><span>Amount</span><div class="unit"><b>₿</b><input id="s-amount" type="number" min="1" required placeholder="sats"><button type="button" id="s-all" class="unit-btn" aria-pressed="false">All</button></div></label>
-        <label class="field"><span>Fee rate</span><div class="unit"><input id="s-fee" type="number" min="0.1" step="0.1" value="2" required><i>sat/vB</i></div></label>
+        <label class="field"><span>Amount</span><div class="unit"><b>₿</b><input id="s-amount" type="number" min="1" required placeholder="10,000"><button type="button" id="s-all" class="unit-btn" aria-pressed="false">All</button></div></label>
+        <label class="field"><span>Fee rate</span><div class="unit"><input id="s-fee" type="number" min="0.1" step="0.1" value="2" required><i>₿/vB</i></div></label>
         <div class="chips" id="s-rates" hidden>
           <button type="button" data-rate="fast"><b>Fast</b><span></span></button>
           <button type="button" data-rate="normal"><b>Normal</b><span></span></button>
@@ -259,7 +259,7 @@
       <p class="para">Sends the same payment again with a higher fee. It replaces the pending one, so only one of them can confirm.</p>
       <dl class="card kv"><dt>Transaction</dt><dd class="mono" id="b-txid"></dd><dt>Pays now</dt><dd class="mono" id="b-now"></dd></dl>
       <form id="b-form" class="fill">
-        <label class="field"><span>New fee rate</span><div class="unit"><input id="b-fee" type="number" min="0.1" step="0.1" required><i>sat/vB</i></div></label>
+        <label class="field"><span>New fee rate</span><div class="unit"><input id="b-fee" type="number" min="0.1" step="0.1" required><i>₿/vB</i></div></label>
         <div class="chips" id="b-rates" hidden>
           <button type="button" data-rate="fast"><b>Fast</b><span></span></button>
           <button type="button" data-rate="normal"><b>Normal</b><span></span></button>

@@ -324,7 +324,7 @@ function renderOverview(o) {
       li.querySelector(".what small").textContent = [
         shortId(t.txid),
         when(t.time),
-        !incoming && t.fee_rate ? `${t.fee_rate.toFixed(1)} sat/vB` : "",
+        !incoming && t.fee_rate ? `${t.fee_rate.toFixed(1)} ₿/vB` : "",
       ].filter(Boolean).join(" · ");
       li.querySelector(".amt").textContent = (incoming ? "+" : "−") + btc(t.net_sat);
       return li;
@@ -998,7 +998,7 @@ async function loadRates(chips, input) {
   if (ask !== ratesAsked) return;
   for (const b of $(chips).querySelectorAll("button")) {
     const r = rates[b.dataset.rate];
-    b.querySelector("span").textContent = `${r} sat/vB`;
+    b.querySelector("span").textContent = `${r} ₿/vB`;
     b.onclick = () => pick(chips, input, b, r);
     b.disabled = false;
   }
@@ -1023,7 +1023,7 @@ async function openBump(t) {
   bumping = t;
   show("bump");
   $("b-txid").textContent = shortId(t.txid);
-  $("b-now").textContent = t.fee_rate ? `${t.fee_rate.toFixed(1)} sat/vB` : "unknown";
+  $("b-now").textContent = t.fee_rate ? `${t.fee_rate.toFixed(1)} ₿/vB` : "unknown";
   $("b-fee").value = t.fee_rate ? Math.ceil(t.fee_rate + 1) : "";
   const rates = await loadRates("b-rates", "b-fee");
   if (rates && !$("b-fee").dataset.edited && t.fee_rate && rates.fast > t.fee_rate) pick("b-rates", "b-fee", $("b-rates").querySelector('[data-rate="fast"]'), rates.fast);
@@ -1101,7 +1101,7 @@ $("set-form").onsubmit = async (ev) => {
     server = next;
     renderConn();
     $("set-ok").textContent = r.rates
-      ? `Connected and saved. Fees now ${r.rates.fast} / ${r.rates.normal} / ${r.rates.slow} sat/vB.${r.about ? " " + r.about : ""}`
+      ? `Connected and saved. Fees now ${r.rates.fast} / ${r.rates.normal} / ${r.rates.slow} ₿/vB.${r.about ? " " + r.about : ""}`
       : r.about
         ? `Connected and saved. ${r.about}`
         : "Saved. Dove now finds your payments on the Bitcoin network.";
@@ -1241,7 +1241,7 @@ function sendAll(on) {
   $("s-all").setAttribute("aria-pressed", String(on));
   $("s-amount").disabled = on;
   $("s-amount").required = !on;
-  $("s-amount").placeholder = on ? "All, less the fee" : "sats";
+  $("s-amount").placeholder = on ? "All, less the fee" : "10,000";
   if (on) $("s-amount").value = "";
 }
 $("s-all").onclick = () => sendAll($("s-all").getAttribute("aria-pressed") !== "true");
