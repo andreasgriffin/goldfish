@@ -93,11 +93,12 @@ alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf1[LCD_W * DISPLAY_BUF_LINES * 2];
 alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf2[LCD_W * DISPLAY_BUF_LINES * 2];
 
 lv_display_t *display_init() {
-    // Start conservatively: Waveshare's reference runs near 66.5 MHz, but
-    // long board traces / panel revisions can corrupt pixels at high SPI rates.
-    // Explicitly select the reference mode (8-bit, mode 0, MSB first) and use
-    // 20 MHz until the panel is validated; this is ample for initial bring-up.
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    // Keep the validated conservative SPI rate for the larger panel.
     spi_init(spi0, 20000000);
+#else
+    spi_init(spi0, 62500000);
+#endif
     spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     gpio_set_function(PIN_LCD_SCK, GPIO_FUNC_SPI);
     gpio_set_function(PIN_LCD_MOSI, GPIO_FUNC_SPI);
