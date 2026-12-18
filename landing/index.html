@@ -105,12 +105,15 @@
   .turn {
     --frame-w: 366; --frame-h: 571;   /* one frame of the sheet, px */
     display: block; position: relative; margin: 0 auto; padding: 0; border: 0; background: none no-repeat; font: inherit;
-    height: 404px; aspect-ratio: var(--frame-w) / var(--frame-h); max-width: 100%;
+    /* Reserve the frame width even when the grid only measures the colour swatches. */
+    --turn-height: 404px;
+    width: calc(var(--turn-height) * var(--frame-w) / var(--frame-h)); max-width: 100%;
+    aspect-ratio: var(--frame-w) / var(--frame-h);
     background-size: 600% 600%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
     filter: drop-shadow(0 18px 18px rgba(20, 34, 43, .22));
   }
   .turn:active { cursor: grabbing; }
-  .turn img { width: 100%; height: 100%; pointer-events: none; }
+  .turn img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .turn.ready img { visibility: hidden; }
   .swatches { display: flex; align-items: center; justify-content: center; gap: 8px; height: 28px; margin-top: 16px; font-size: 14px; color: var(--faint); }
   /* an 18px dot in a 28px button, so it stays easy to tap. Borders, not box-shadows,
@@ -357,7 +360,7 @@
     .hero-fig .swatches { margin-top: 36px; }
     .bowl { min-height: 0; margin-top: 40px; padding: 20px 0; }
     .water { width: min(440px, 100%); height: auto; aspect-ratio: 1; top: 20px; }
-    .turn { height: 340px; }
+    .turn { --turn-height: 340px; }
     .camera { margin-top: 20px; }
     .hero-fig.on .camera { margin-top: 84px; }
     .plug { scale: .84; transform-origin: 50% 0; }
