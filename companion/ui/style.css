@@ -518,7 +518,12 @@ html, body { overflow-x: clip; }
 #v-update .kv dd.mono { word-break: break-all; }
 .up-status { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); font-size: 13px; text-align: center; }
 .up-status.found { background: var(--green-dim); color: var(--text); }
-#pw-remove, #bd-clear { margin-top: 10px; }
+#pw-remove { margin-top: 10px; }
+.field-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.field-head label { color: var(--text-2); font-size: 14px; }
+#bd-clear, #bd-clear.danger { padding: 0; font-size: 13px; font-weight: 400; }
+#bd-rescan { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+#bd-rescan .hint { margin: 0 0 12px; }
 #unlock-reset-hint { text-align: center; margin: 0; }
 #set-version { text-align: center; margin-top: 32px; }
 button.link.danger { color: var(--red); padding: 4px 0; font-size: 14px; justify-content: flex-start; }

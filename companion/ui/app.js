@@ -923,7 +923,7 @@ function settingsPage(page) {
     $("bd-date").value = birthday;
     $("bd-ok").hidden = true;
     $("bd-clear").hidden = !birthday;
-    $("set-rescan").hidden = !scanned;
+    $("bd-rescan").hidden = !scanned;
     bdReset();
   }
   if (page === "password") passwordSection();
@@ -941,10 +941,12 @@ const earlier = (date) => date < birthday; // "" is 2017, before any date
 function bdReset() {
   $("set-rescan").dataset.sure = "";
   $("set-rescan").classList.remove("danger");
-  $("set-rescan").textContent = "Sync from scratch";
+  $("set-rescan").querySelector("span").textContent = "Sync from scratch";
+  $("set-rescan-hint").textContent = "Missing a payment? Dove can forget what syncs found and look again from the date above.";
   $("bd-clear").dataset.sure = "";
   $("bd-clear").classList.remove("danger");
-  $("bd-clear").textContent = "Clear date";
+  $("bd-clear").textContent = "Clear";
+  $("bd-clear-hint").hidden = true;
   $("bd-save").dataset.sure = "";
   $("bd-save").querySelector("span").textContent = "Save date";
 }
@@ -953,7 +955,8 @@ $("bd-clear").onclick = () => {
   if (scanned && $("bd-clear").dataset.sure !== "1") {
     $("bd-clear").dataset.sure = "1";
     $("bd-clear").classList.add("danger");
-    $("bd-clear").textContent = "Tap again to clear: the blocks from 2017 up to the old date are checked, which can take a long time";
+    $("bd-clear").textContent = "Tap again";
+    $("bd-clear-hint").hidden = false;
     return;
   }
   bdReset();
@@ -1001,7 +1004,7 @@ $("bd-form").onsubmit = async (ev) => {
       scanned = s.scanned;
       return s.wallet || current;
     });
-    $("set-rescan").hidden = !scanned;
+    $("bd-rescan").hidden = !scanned;
     if (current) renderOverview(current);
     sync();
   } catch (_) {
@@ -1016,7 +1019,8 @@ $("set-rescan").onclick = async () => {
   if ($("set-rescan").dataset.sure !== "1") {
     $("set-rescan").dataset.sure = "1";
     $("set-rescan").classList.add("danger");
-    $("set-rescan").textContent = "Tap again: Dove forgets what syncs found and looks for your payments all over again, which can take a long time";
+    $("set-rescan").querySelector("span").textContent = "Tap again to sync from scratch";
+    $("set-rescan-hint").textContent = "Dove forgets what syncs found and looks for your payments all over again, which can take a long time.";
     return;
   }
   bdReset();
@@ -1028,7 +1032,7 @@ $("set-rescan").onclick = async () => {
       scanned = s.scanned;
       return s.wallet || current;
     });
-    $("set-rescan").hidden = !scanned;
+    $("bd-rescan").hidden = !scanned;
     if (current) renderOverview(current);
     sync();
   } catch (_) {
