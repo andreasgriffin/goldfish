@@ -1,8 +1,9 @@
 // The 3D assembly demo: board, camera and case going together, on /assemble/.
-// Everything is drawn here in code (no model files): sizes and positions
-// come from case/parts/board.gcad and case/parts/case.gcad, the small parts on the back of the
+// The board and camera are drawn here in code: sizes and positions come from
+// case/parts/board.gcad and case/parts/case.gcad, the small parts on the back of the
 // board from Waveshare's product photos. It is a picture of the steps, not a fit check; the
-// gcad files stay the source for that. Captions must match the steps on assemble/index.html.
+// gcad files stay the source for that. The case is case.stl itself (buildCase).
+// Captions must match the steps on assemble/index.html.
 //
 // demo-loader.js, which the pages include, supplies three.js through an import map and imports
 // this file only when the demo is wanted. mount(host, options) builds the view inside `host` and returns its controls.
@@ -17,7 +18,7 @@ const HDR_X = 15.24, PIN_END = -(DEP + 8.64);     // pin headers
 const CAM_Y = 4.8, CAM_TOP = -10.02, CAM_BASE = -12.32, LENS_Z = -15.92, CAM_W = 6.96;   // the kit's camera, lens toward -z
 const FPC_Y = -10.9, FPC_W = 16.5, FPC_D = 4.6;   // camera connector (the flip is its USB-side third)
 const SLOT_Z = -8.2, RIBBON_END = 3.4;            // the black strip at the ribbon's end                              // where the ribbon lies in the connector
-const CASE_ZB = -(DEP + 9.2 + 1.6), CASE_TOP = -GLASS, WALL = 1.6, CASE_H = 58.8;
+const CASE_ZB = -(DEP + 9.2 + 1.6);
 
 const DURATION = 30;
 export const STEPS = [
@@ -257,57 +258,53 @@ function buildCamera() {
   return { group: g, roll, setBend: ribbon.setBend };
 }
 
-// The printed case, from case.gcad: floor with the lens hole, walls (thinner beside the pocket the
-// LCD and PCB drop into), the USB-C opening, four posts with sockets, and the frame around the camera.
+// The printed case: case.stl as /parts/ offers it for download (case/exports, from case.gcad), so the
+// demo always shows the case people print. It is in the same frame as the drawing here. Binary STL:
+// an 80-byte header, a triangle count, then 50 bytes a triangle (normal, three corners, 2 spare).
 function buildCase() {
   const g = new THREE.Group();
-  const mat = std('#ff9a55', 0.62, 0, { side: THREE.DoubleSide });
-  const caps = mat.clone(); caps.polygonOffset = true; caps.polygonOffsetFactor = 2; caps.polygonOffsetUnits = 8;
-  const add = (m) => { m.material = m.geometry.groups.length > 1 ? [caps, mat] : mat; g.add(m); return m; };
-  const outer = () => rr(GW, CASE_H, GR);
-  const floor = outer(); const lensHole = new THREE.Path(); lensHole.absarc(0, CAM_Y, 2.5, 0, Math.PI * 2, true); floor.holes.push(lensHole);
-  add(slab(floor, CASE_ZB, CASE_ZB + WALL, mat));
-  const H = CASE_H / 2, h = H - WALL, USBW = 6.8;
-  const ring = (iw) => { const s = outer(); s.holes.push(rr(iw, 2 * h, 1)); return s; };
-  const open = (iw) => {            // the same ring, cut through at the USB end
-    const p = outer().getPoints(10), w = iw / 2, out = [];
-    // start right of the opening on the -y edge, go round the outside, come back along the inside
-    let start = p.findIndex((v) => Math.abs(v.y + H) < 1e-6 && v.x >= USBW);
-    if (start < 0) start = 0;
-    out.push(new THREE.Vector2(USBW, -H));
-    for (let i = 0; i < p.length; i++) {
-      const v = p[(start + i) % p.length];
-      if (Math.abs(v.y + H) < 1e-6 && Math.abs(v.x) < USBW) continue;
-      out.push(v);
+  fetch(new URL('../parts/files/case.stl', import.meta.url)).then((r) => {
+    if (!r.ok) throw new Error(`case.stl: ${r.status}`);
+    return r.arrayBuffer();
+  }).then((buf) => {
+    const v = new DataView(buf), n = v.getUint32(80, true);
+    const pos = new Float32Array(n * 9), nrm = new Float32Array(n * 9);
+    for (let i = 0; i < n; i++) {
+      const o = 84 + i * 50;
+      for (let k = 0; k < 3; k++) {
+        for (let j = 0; j < 3; j++) {
+          nrm[i * 9 + k * 3 + j] = v.getFloat32(o + j * 4, true);
+          pos[i * 9 + k * 3 + j] = v.getFloat32(o + 12 + k * 12 + j * 4, true);
+        }
+      }
     }
-    out.push(new THREE.Vector2(-USBW, -H), new THREE.Vector2(-USBW, -h), new THREE.Vector2(-w, -h), new THREE.Vector2(-w, h),
-             new THREE.Vector2(w, h), new THREE.Vector2(w, -h), new THREE.Vector2(USBW, -h));
-    return new THREE.Shape(out);
-  };
-  const shelf = -(DEP + 0.2), usbB = -(DEP + 1.63 + 4.1), usbT = -(DEP - 2.9), narrow = GW - 2 * WALL, wide = PW + 0.6;
-  add(slab(ring(narrow), CASE_ZB + WALL, usbB, mat));
-  add(slab(open(narrow), usbB, shelf, mat));
-  add(slab(open(wide), shelf, usbT, mat));
-  add(slab(ring(wide), usbT, CASE_TOP - 0.05, mat));   // a hair under the glass that comes to rest on it
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-    const post = new THREE.Shape(); post.absarc(0, 0, 3, 0, Math.PI * 2);
-    const sock = new THREE.Path(); sock.absarc(0, 0, 1.9, 0, Math.PI * 2, true); post.holes.push(sock);
-    const top = add(slab(post, -10.5, -7.6, mat)); top.position.x = sx * SOX; top.position.y = sy * SOY;
-    const stem = add(cyl(3, 10.5 + CASE_ZB + WALL, mat)); stem.position.set(sx * SOX, sy * SOY, (CASE_ZB + WALL - 10.5) / 2);
-  }
-  const frame = rr(11, 11, 1); frame.holes.push(rr(9, 9, 0.3));
-  const f = add(slab(frame, CASE_ZB + WALL, CASE_ZB + WALL + 2, mat)); f.position.y = CAM_Y;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    const m = new THREE.Mesh(geo, std('#ff9a55', 0.62));
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  }).catch((err) => console.error(err));
   return g;
 }
 
+// The USB-C cable: a plug with a steel shell of fully rounded ends, its dark mouth, a rounded overmold.
 function buildCable() {
   const g = new THREE.Group(), ink = std('#1b2a33', 0.55);
-  const tip = box(8.3, 6.5, 2.4, std('#c9ced4', 0.4, 0.25)); tip.position.y = -3.25;
-  const grip = box(11, 15, 6, ink); grip.position.y = -14;
+  const along = (shape, y0, d, mat, bevel = 0) => {   // a shape in XZ, run along +y from y0
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: d, curveSegments: 12, bevelEnabled: bevel > 0,
+      bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4 });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat); m.position.y = y0 + bevel; m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+  };
+  along(rr(8.25, 2.4, 1.2), -6.5, 6.5, std('#c9ced4', 0.35, 0.6));        // the shell
+  along(rr(7.65, 1.8, 0.9), -0.5, 0.52, std('#111417', 0.5));             // its mouth
+  along(rr(6.2, 0.5, 0.25), -0.5, 0.54, std('#2a2c30', 0.45));            // the paddle inside
+  along(rr(9.4, 4.4, 2.2), -21.5, 13.4, ink, 0.8);                         // the overmold
   const relief = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.6, 9, 20), ink); relief.position.y = -26;
   const wire = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 400, 16), ink); wire.position.y = -230;
   for (const m of [relief, wire]) m.castShadow = true;
-  g.add(tip, grip, relief, wire);
+  g.add(relief, wire);
   return g;
 }
 
