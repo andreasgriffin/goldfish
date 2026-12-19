@@ -529,7 +529,7 @@ static int run_shots(const char *dir) {
     pump(600); save(dir, "34_child_ready");
     char parent_fp[9], child_fp[9];
     wallet_fingerprint_hex(parent_fp);
-    ui_child_use();                   // Use it: the child replaces the loaded seed
+    ui_seed_use();                    // Use it: the child replaces the loaded seed
     wallet_fingerprint_hex(child_fp);
     if (ui_current() != UI_WALLET || !strcmp(parent_fp, child_fp)) { fprintf(stderr, "child not loaded\n"); return 1; }
     pump(300); save(dir, "34b_child_wallet");

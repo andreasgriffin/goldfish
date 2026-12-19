@@ -29,10 +29,9 @@ def linked_wallet(dev, mnemonic=MNEMONIC):
     return Wallet.singlesig(key)
 
 
-def test_new_seed_to_signed_transaction(dev):
-    """The whole life of a wallet: roll dice for a new seed, write down the
-    words, load them, link the wallet app, check a receive address, sign."""
-    # New seed from 50 dice rolls. The signer shows the words to write down.
+def new_seed(dev):
+    """Create new seed from 50 dice rolls, write the words down: on Seed ready.
+    Returns the words."""
     dev.tap("Create new seed")
     dev.tap("Dice rolls")
     for roll in "63124551326645213355162443316625514432216653411526":
@@ -51,10 +50,24 @@ def test_new_seed_to_signed_transaction(dev):
     assert len(words) == 12 and bip39.mnemonic_is_valid(mnemonic)
     assert "Seed ready" in dev.text()
     assert fingerprint_on_screen(dev) == Seed(mnemonic).fingerprint   # there with "Seed ready", not after it
-    dev.tap("Done")
-    assert dev.screen == "HOME"   # a new seed is never loaded by itself
+    return mnemonic
 
-    # Load it from the words just written down; link the wallet app.
+
+def test_new_seed_use_it(dev):
+    """Use it on Seed ready loads the new seed: no typing it in again."""
+    mnemonic = new_seed(dev)
+    dev.tap("Use it")
+    assert dev.screen == "WALLET", dev.text()
+    assert fingerprint_on_screen(dev) == Seed(mnemonic).fingerprint
+    assert "CHILD" not in dev.text()
+
+
+def test_new_seed_to_signed_transaction(dev):
+    """The whole life of a wallet: roll dice for a new seed, write down the
+    words, enter them again to test the backup, link the wallet app, check a
+    receive address, sign."""
+    mnemonic = new_seed(dev)
+    # Enter words on Seed ready: the new seed is dropped and typed in from the backup.
     wallet = linked_wallet(dev, mnemonic)
     assert fingerprint_on_screen(dev) == Seed(mnemonic).fingerprint
 

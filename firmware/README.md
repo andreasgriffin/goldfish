@@ -239,9 +239,9 @@ then all use the passphrase wallet. Back up as QR still writes the seed alone:
 the passphrase is never part of a backup. Characters outside ASCII and a
 passphrase QR aren't supported.
 
-New seed is a tool: it makes a 12-word seed and its backup, but
-doesn't load it. To use the seed, load it like any other (Scan QR or Enter
-words). The device has no RNG of any kind, not even in tests: every bit
+New seed makes a 12-word seed and its backup. Seed ready offers Use it, which
+loads it, or Enter words, which drops it and types it in again from what you
+wrote, which tests the backup. The device has no RNG of any kind, not even in tests: every bit
 comes from the user and can be re-checked offline.
 
 - A dice, coin or number key keeps its pressed colour for half a second after
@@ -278,8 +278,8 @@ without repeated neighbours, every one with face counts 9, 9, 8, 8, 8, 8, and
 98% of coin flips never run longer than two.
 
 Then an offline warning, the words to write down on one scrolling list ("Written down" works once
-it has been scrolled to its end), and the fingerprint to write on the backup ("Seed ready" only shows with it); leaving it wipes the seed.
-The new seed isn't loaded: scan or type what you wrote to load it, which also checks the backup.
+it has been scrolled to its end), and the fingerprint to write on the backup ("Seed ready" only shows with it). Use it loads the seed (-> Wallet); Enter words
+wipes it and opens Enter words, so the seed is loaded from what you wrote, which checks the backup.
 
 Back up as QR (Wallet options) copies whatever seed is loaded onto a paper
 QR card: a Compact SeedQR (21×21 for 12 words, 25×25 for 24)

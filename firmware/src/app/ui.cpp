@@ -1654,9 +1654,9 @@ static void build_update() {
 // ---------------------------------------------------------------- new seed, restore, backup
 // New seed is a tool: entropy only ever comes from the user (dice, coins, or
 // words drawn by hand with coin flips for the last word, see seed_create.h),
-// then the user writes down the words. The
-// new seed is never loaded: the user loads it like any other, by Scan seed or
-// Enter words. Enter words loads straight away. "Back up as QR" runs the card
+// then the user writes down the words. Seed
+// ready's Use it loads the new seed; its Enter words drops it, to be typed in
+// from the backup, which tests it. Enter words loads straight away. "Back up as QR" runs the card
 // flow for the loaded seed.
 static int new_words = 12;               // 12; Enter words can switch to 24
 static char entropy_in[257];             // dice '1'..'6' or coins '1'/'0' so far
@@ -3285,29 +3285,32 @@ static void build_backup_words() {
 // "Use it" on Child (or on its Seed ready after Words): the child replaces the
 // loaded seed, like Forget seed and then loading the child by hand. The seed,
 // its passphrase and its multisig wallet are gone until the seed is loaded again.
-void ui_child_use() {
-    if ((ui_current() != UI_CHILD_READY && ui_current() != UI_SEED_READY) || !child_seed) return;
+// "Use it" on a new seed's Seed ready loads it the same way (nothing is loaded then).
+void ui_seed_use() {
+    if (ui_current() != UI_SEED_READY && (ui_current() != UI_CHILD_READY || !child_seed)) return;
+    bool child = child_seed;
     psbt_clear();
     multisig_clear();
     ms_confirmed = false;
     bool ok = wallet_load(pending);
-    new_seed_wipe();
-    if (ok) {
+    if (ok && child) {
         snprintf(loaded_child, sizeof(loaded_child), "%s", child_num);
         wallet_fingerprint(loaded_child_fp);
     }
+    new_seed_wipe();
     ui_goto(ok ? UI_WALLET : UI_HOME);
 }
-static void child_use_cb(lv_event_t *e) {
+static void seed_use_cb(lv_event_t *e) {
     lv_label_set_text(lv_obj_get_child(lv_event_get_target_obj(e), 0), "Loading" "\xE2\x80\xA6");
     lv_refr_now(nullptr);
-    ui_child_use();
+    ui_seed_use();
 }
 
 static void go_cb_child_index(lv_event_t *) { ui_goto(UI_CHILD_INDEX); }
 
 // ---------------------------------------------------------------- seed ready
-// The end of New seed. The seed isn't loaded: Done wipes it from the device.
+// The end of New seed. Use it loads the seed; Enter words wipes it and types
+// it in again from the backup, which tests what was written down.
 // The fingerprint (PBKDF2) is worked out before the screen is built, so
 // "Seed ready" never shows without it.
 static void build_seed_ready() {
@@ -3321,12 +3324,18 @@ static void build_seed_ready() {
     else snprintf(title, sizeof(title), "Seed ready");
     lv_obj_align(text(scr, title, &rethink_24, TEXT), LV_ALIGN_TOP_MID, 0, 92);
     lv_obj_align(fingerprint_pill(scr, spaced), LV_ALIGN_TOP_MID, 0, 136);
-    char note[96];
+    char note[128];
     if (child_seed) snprintf(note, sizeof(note), "Note #%s and this fingerprint with your main seed's backup.", child_num);
-    else snprintf(note, sizeof(note), "Write this fingerprint on your backup. The seed is forgotten when you tap Done.");
+    else snprintf(note, sizeof(note), "Write this fingerprint on your backup. Use it now, or enter your words to test your backup.");
     lv_obj_align(para(scr, note, &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, 180);
-    if (child_seed) bottom_pair(btn_ghost(scr, "Done", to_home_cb, nullptr, TEXT), btn_primary(scr, "Use it", child_use_cb));
-    else place_bottom(btn_primary(scr, "Done", to_home_cb));
+    if (child_seed) bottom_pair(btn_ghost(scr, "Done", to_home_cb, nullptr, TEXT), btn_primary(scr, "Use it", seed_use_cb));
+    else {
+        // "Enter words" needs more than the usual narrow left button; "Use it" needs little.
+        lv_obj_t *words = btn_ghost(scr, "Enter words", restore_cb, nullptr, TEXT), *use = btn_primary(scr, "Use it", seed_use_cb);
+        bottom_pair(words, use);
+        lv_obj_set_width(words, 120);
+        lv_obj_set_width(use, CW - 120 - 8);
+    }
     show(scr);
 }
 
@@ -3405,7 +3414,7 @@ static void build_child_ready() {
     lv_obj_align(para(scr, note, &inter_13, TEXT_2), LV_ALIGN_TOP_MID, 0, BAR + 84);
     lv_obj_align(para(scr, "Use it replaces your seed. To go back, load your seed again.", &inter_13, TEXT_3),
                  LV_ALIGN_TOP_MID, 0, BAR + 136);
-    bottom_pair(btn_ghost(scr, "Export", go_cb, GO(UI_CHILD_EXPORT), TEXT), btn_primary(scr, "Use it", child_use_cb));
+    bottom_pair(btn_ghost(scr, "Export", go_cb, GO(UI_CHILD_EXPORT), TEXT), btn_primary(scr, "Use it", seed_use_cb));
     show(scr);
 }
 
