@@ -4,7 +4,7 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
-const VIEWS = ["unlock", "link", "wallet", "receive", "send", "bump", "settings", "update", "show", "sign", "ready", "sent"];
+const VIEWS = ["unlock", "link", "wallet", "receive", "send", "bump", "settings", "update", "show", "key", "sign", "ready", "sent"];
 let waiting = null; // txid of a signed transaction not broadcast yet
 let current = null; // the linked wallet's overview
 let showTimer = null;
@@ -339,7 +339,7 @@ function renderOverview(o) {
   $("fp").textContent = o.multisig ? o.kind.replace(" multisig", "") : fingerprint(o.fingerprints[0]);
   $("fp-more").textContent = o.multisig ? " multisig" : "";
   $("fp-pill").classList.toggle("mono", !o.multisig);
-  $("fp-pill").title = o.multisig ? o.kind : "Your signer's fingerprint";
+  $("fp-pill").title = o.multisig ? o.kind : "Wallet details";
   $("fp-pill").querySelector("use").setAttribute("href", o.multisig ? "#i-users" : "#i-fingerprint");
   $("w-show").hidden = !o.multisig;
   $("net").hidden = o.network === "bitcoin";
@@ -646,10 +646,9 @@ async function showDone() {
   $("done-addr").hidden = ms;
   $("done-kv").hidden = !ms;
   $("done-qr").innerHTML = "";
-  $("done-part").hidden = true;
   if (ms) {
     const w = await call("wallet_descriptor");
-    if (wzStep === "done" && currentView === "link") showDescriptor(w, "done-qr", "done-part", "done-kv");
+    if (wzStep === "done" && currentView === "link") showDescriptor(w, "done-qr", "done-kv");
     return;
   }
   const r = await call("receive_address");
@@ -698,13 +697,37 @@ listen("text", (e) => {
 $("ms-link").onclick = async () =>
   linkedFirst(await call("link_multisig", { threshold: Number($("ms-threshold").value), keys: $("ms-keys").value }));
 
+// ---- the wallet's details from its pill: single-sig's key and path, or multisig's descriptor
+$("fp-pill").onclick = async () => {
+  if (current.multisig) return $("w-show").onclick();
+  const k = await call("wallet_key");
+  show("key");
+  $("k-kv").replaceChildren(
+    ...[
+      ["Wallet", "Single-sig"],
+      ["Fingerprint", fingerprint(k.fingerprint)],
+      ["Path", k.path],
+      ["First address", groups(k.first_address)],
+    ].flatMap(([key, v]) => {
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = key;
+      dd.textContent = v;
+      dd.className = "mono";
+      return [dt, dd];
+    }),
+  );
+  $("k-key").textContent = k.key;
+  $("k-copy").dataset.text = k.key;
+};
+
 // ---- show the multisig wallet to Goldfish
 $("w-show").onclick = async () => {
   const w = await call("wallet_descriptor");
   show("show");
-  showDescriptor(w, "sh-qr", "sh-part", "sh-kv");
+  showDescriptor(w, "sh-qr", "sh-kv");
 };
-function showDescriptor(w, qr, part, kv) {
+function showDescriptor(w, qr, kv) {
   const rows = [
     ["Wallet", w.kind],
     ...w.fingerprints.map((fp, i) => [i ? "" : "Cosigners", fingerprint(fp)]),
@@ -726,11 +749,9 @@ function showDescriptor(w, qr, part, kv) {
       return [dt, dd];
     }),
   );
-  $(part).hidden = false;
   const tick = async () => {
     const f = await invoke("next_wallet_frame");
     $(qr).innerHTML = f.svg; // SVG made by the qrcode crate from our own descriptor
-    $(part).textContent = `Animated · ${partOf(f)}`;
   };
   tick();
   clearInterval(showTimer);

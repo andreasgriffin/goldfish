@@ -235,6 +235,29 @@ fn wallet_descriptor(state: State<Shared>) -> Res<ShowWallet> {
     Ok(ShowWallet { descriptor: a.descriptor.clone(), kind: a.kind(), fingerprints: a.fingerprints.clone(), first_address })
 }
 
+#[derive(Serialize)]
+struct WalletKey {
+    key: String,
+    fingerprint: String,
+    path: String,
+    first_address: String,
+}
+
+/// Single-sig: the key Dove watches, as Goldfish's Connect wallet shows it,
+/// to check against the signer.
+#[tauri::command]
+fn wallet_key(state: State<Shared>) -> Res<WalletKey> {
+    let mut app = state.lock().unwrap();
+    let (a, w) = loaded(&mut app)?;
+    let (path, key) = a.single_key().ok_or("not a single-sig wallet")?;
+    Ok(WalletKey {
+        key,
+        fingerprint: a.fingerprints[0].clone(),
+        path,
+        first_address: w.peek_address(KeychainKind::External, 0).address.to_string(),
+    })
+}
+
 /// Multisig backup, saved at `path`: the descriptor as a text file, or the
 /// sheet to print (`date` is today's, from the page), which then opens in
 /// the browser.
@@ -1253,6 +1276,7 @@ fn main() {
             rescan_all,
             link_multisig,
             wallet_descriptor,
+            wallet_key,
             next_wallet_frame,
             save_descriptor,
             save_backup_sheet,

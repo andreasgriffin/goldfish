@@ -436,6 +436,9 @@ button.conn.private { background: var(--green-dim); color: var(--green); }
 button.conn.own { background: var(--accent-dim); color: var(--accent); }
 button.conn.public { background: var(--amber-dim); color: var(--amber); border-color: var(--amber); }
 button.conn svg { color: inherit; }
+button#fp-pill { height: auto; padding: 6px 12px; border: 1px solid transparent; font-weight: 400; }
+button#fp-pill:not(.mono) { font-weight: 600; }
+button#fp-pill:hover { background: #DAE3E7; }
 @media (min-width: 900px) {
   .wide-only { display: inline; }
   /* a full-width white bar across the window, content on the page's grid */
@@ -559,7 +562,7 @@ button.link.danger { color: var(--red); padding: 4px 0; font-size: 14px; justify
    behind the fish and the line (Dove's own hints stay grey) */
 :root { --gf-wash: rgba(255, 122, 47, .09); --gf-edge: rgba(255, 122, 47, .22); }
 .gf-hint { background: var(--gf-wash); border: 1px solid var(--gf-edge); color: var(--text-2); }
-#sign-part, #sh-part { font-variant-numeric: tabular-nums; }
+#sign-part { font-variant-numeric: tabular-nums; }
 .caption.gf-cap { width: fit-content; margin: 10px auto 0; padding: 6px 14px 6px 10px; border-radius: 999px;
   background: var(--gf-wash); border: 1px solid var(--gf-edge); color: var(--text-2); font-size: 13px; }
 

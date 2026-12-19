@@ -280,6 +280,16 @@ impl Account {
         self.descriptor.starts_with("wsh(")
     }
 
+    /// Single-sig: its key's derivation path ("m/84h/0h/0h") and the key
+    /// the way Goldfish's Connect wallet shows it (`[fingerprint/84h/0h/0h]zpub…`,
+    /// vpub on testnet), whatever spelling it was linked with.
+    pub fn single_key(&self) -> Option<(String, String)> {
+        let key = Key::parse(self.descriptor.strip_prefix("wpkh(")?.split(')').next()?).ok()?;
+        let mut raw = key.xpub.encode();
+        raw[..4].copy_from_slice(if key.mainnet { &ZPUB } else { &VPUB });
+        Some((format!("m/{}", key.path), format!("[{}/{}]{}", key.fingerprint, key.path, base58::encode_check(&raw))))
+    }
+
     /// "2 of 3 multisig", the way Goldfish says it.
     pub fn kind(&self) -> String {
         if self.is_multisig() {
@@ -2678,6 +2688,10 @@ mod tests {
         let account = parse_wallet(vectors[2].1).unwrap();
         assert!(account.descriptor.starts_with("wpkh([73c5da0a/84h/0h/0h]xpub6CatW"));
         assert_eq!(account.network, Network::Bitcoin);
+        // its details show the key as Goldfish does, though it was linked as an xpub
+        assert_eq!(account.single_key(), Some(("m/84h/0h/0h".into(), abandon_export())));
+        assert_eq!(parse_wallet(&abandon_export()).unwrap().single_key().unwrap().1, abandon_export());
+        assert_eq!(multisig_from_keys(2, &[vectors[1].1, &three_cosigners()[0].1]).unwrap().single_key(), None);
         // and says what it is among multisig keys
         assert!(multisig_from_keys(2, &[vectors[2].1, vectors[0].1]).unwrap_err().contains("isn't a multisig key"));
 

@@ -51,6 +51,10 @@ must match `ui/`.
   the app's data folder (`~/.local/share/dev.goldfish.companion/` on Linux),
   so the wallet reopens on start with its history. Settings → Forget this
   wallet removes the key and the history.
+- The fingerprint pill in the top bar opens Wallet details: for single-sig
+  the fingerprint, path (`m/84h/0h/0h`), first address and the public key
+  as Goldfish's Connect wallet shows it (zpub/vpub), with a Copy button, to check
+  against the signer; for multisig, "Connect your signers".
 - Optional password (offered in the first-use wizard after the server, or
   Settings → Password): the settings then go to
   `settings.age` instead, encrypted in the [age](https://age-encryption.org)

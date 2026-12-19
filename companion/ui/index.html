@@ -109,7 +109,6 @@
           <h1 class="display" id="done-title"></h1>
           <p class="gf-hint"><img class="gf" src="goldfish.svg" alt="On Goldfish"><span id="done-hint"></span></p>
           <div id="done-qr" class="qr"></div>
-          <p class="caption" id="done-part" hidden></p>
           <p class="mono addr" id="done-addr"></p>
           <dl class="card kv" id="done-kv"></dl>
         </div>
@@ -161,7 +160,7 @@
         <span class="lockup"><img src="dove.svg" alt="">dove</span>
         <span class="top-right">
           <span class="wallet-id">
-            <span class="pill" id="fp-pill"><svg><use href="#i-fingerprint"/></svg><span id="fp"></span><span id="fp-more" class="wide-only"></span><span id="net" class="net" hidden></span></span>
+            <button class="pill" id="fp-pill"><svg><use href="#i-fingerprint"/></svg><span id="fp"></span><span id="fp-more" class="wide-only"></span><span id="net" class="net" hidden></span></button>
           </span>
           <button id="conn" class="pill conn private"><svg><use href="#i-shield"/></svg><span id="conn-label" class="wide-only">Private · Tor</span></button>
           <button id="w-settings" class="icon settings" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
@@ -248,8 +247,20 @@
       <header class="bar"><button class="back" aria-label="Back"><svg><use href="#i-back"/></svg></button><h2>Connect your signers</h2></header>
       <p class="gf-hint"><img class="gf" src="goldfish.svg" alt="On Goldfish"><span>Choose <b>Load multisig</b> to scan this with Goldfish, then tap <b>Use wallet</b> if the details match.</span></p>
       <div id="sh-qr" class="qr"></div>
-      <p class="caption" id="sh-part" hidden></p>
       <dl class="card kv" id="sh-kv"></dl>
+      <div class="actions">
+        <button class="primary wide back">Done</button>
+      </div>
+    </section>
+
+    <!-- Single-sig: the key Dove watches, to check against Goldfish -->
+    <section id="v-key" hidden>
+      <header class="bar"><button class="back" aria-label="Back"><svg><use href="#i-back"/></svg></button><h2>Wallet details</h2></header>
+      <p class="gf-hint"><img class="gf" src="goldfish.svg" alt="On Goldfish"><span><b>Connect wallet</b> on Goldfish shows the same public key.</span></p>
+      <dl class="card kv" id="k-kv"></dl>
+      <p class="label">Public key</p>
+      <p class="card mono backup-text" id="k-key"></p>
+      <button id="k-copy" class="secondary wide copy"><svg><use href="#i-copy"/></svg><span>Copy public key</span></button>
       <div class="actions">
         <button class="primary wide back">Done</button>
       </div>
