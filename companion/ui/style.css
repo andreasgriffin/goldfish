@@ -82,6 +82,7 @@ button.wide { width: 100%; }
 .bar .back { width: 40px; height: 40px; padding: 0; background: none; color: var(--text-2); }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.label + .card { margin-top: 10px; }
 .kv { display: grid; grid-template-columns: auto 1fr; margin: 16px 0; padding: 0 14px; }
 .kv dt, .kv dd { padding: 11px 0; border-top: 1px solid var(--border); margin: 0; }
 .kv dt:first-of-type, .kv dt:first-of-type + dd { border-top: 0; }
