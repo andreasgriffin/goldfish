@@ -818,9 +818,10 @@ computer, when a seed is loaded.
 - Buttons react where you touch. If touches are mirrored or swapped, fix the
   mapping in `src/board/touch.cpp` (marked TODO).
 - The scan screen shows the camera image. If it stays black, the line under
-  it says why: `Chip id 0x…, not 0x5640` (camera not found or not an OV5640)
-  or `No image within 1s` (no pixel clock or sync). If the image is
-  blurry on an autofocus module, tune `CAM_FOCUS` in `src/board/camera.cpp`.
+  it says why: `Not found: check its cable` (nothing answers on SCCB),
+  `Not an OV5640 (id 0x…)` (another sensor, by its chip id) or
+  `No picture: check its cable` (no pixel clock or sync within 1s). If the
+  image is blurry on an autofocus module, tune `CAM_FOCUS` in `src/board/camera.cpp`.
 - The picture is the right way up for the camera in Waveshare's -C kit
   (`DC-5M21-5640-803-V1` on its ribbon). Some other OV5640 modules sit the
   other way round in their holder (`FD5640 500W-V11`, from Amazon): the

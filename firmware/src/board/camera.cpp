@@ -154,8 +154,12 @@ static bool camera_init() {
 
     uint8_t hi = 0, lo = 0;
     bool ok = rd(0x300A, &hi) && rd(0x300B, &lo);
-    if (!ok || hi != 0x56 || lo != 0x40) {
-        snprintf(cam_err, sizeof(cam_err), "Chip id 0x%02X%02X, not 0x5640", hi, lo);
+    if (!ok) {   // nothing answers on SCCB: the ribbon, most often
+        snprintf(cam_err, sizeof(cam_err), "Not found: check its cable");
+        return false;
+    }
+    if (hi != 0x56 || lo != 0x40) {
+        snprintf(cam_err, sizeof(cam_err), "Not an OV5640 (id 0x%02X%02X)", hi, lo);
         return false;
     }
 
@@ -302,7 +306,7 @@ static const uint8_t *zoom_frame(int *width, int *height) {
         zoomed = true;
     }
     if (settle && !wait_frames(2)) {
-        snprintf(cam_err, sizeof(cam_err), "No image within 1s");
+        snprintf(cam_err, sizeof(cam_err), "No picture: check its cable");
         return nullptr;
     }
     restart_sm(uint32_t(zh - OUT_H) / 2 * zw);
@@ -319,7 +323,7 @@ static const uint8_t *zoom_frame(int *width, int *height) {
     dma_channel_abort(dma_ch);
     pio_sm_set_enabled(pio, sm, false);
     if (!ok) {
-        snprintf(cam_err, sizeof(cam_err), "No image within 1s");
+        snprintf(cam_err, sizeof(cam_err), "No picture: check its cable");
         return nullptr;
     }
     for (int y = 0; y < OUT_H; y++)   // each row moves down, never over one still to come
@@ -363,7 +367,7 @@ const uint8_t *platform_camera_frame(int *width, int *height) {
         }
         if (millis() - armed < 1000) return nullptr;
         // no VSYNC/PCLK, or fewer bytes than expected
-        snprintf(cam_err, sizeof(cam_err), "No image within 1s");
+        snprintf(cam_err, sizeof(cam_err), "No picture: check its cable");
         stop_capture();
     }
     set_focus(true);
@@ -497,7 +501,7 @@ bool platform_camera_band(int y0, int rows, uint8_t *buf) {
     }
     // the frame under way when the size or power changed can be torn: skip it
     if (settle && !wait_frames(2)) {
-        snprintf(cam_err, sizeof(cam_err), "No image within 1s");
+        snprintf(cam_err, sizeof(cam_err), "No picture: check its cable");
         return false;
     }
     // The sensor sends the rows the right way up (see orient): the PIO
@@ -521,7 +525,7 @@ bool platform_camera_band(int y0, int rows, uint8_t *buf) {
         dma_channel_abort(dma_ch);
         pio_sm_set_enabled(pio, sm, false);
         if (!ok) {
-            snprintf(cam_err, sizeof(cam_err), "No image within 1s");
+            snprintf(cam_err, sizeof(cam_err), "No picture: check its cable");
             memset(buf, 0, n);
             return false;
         }
