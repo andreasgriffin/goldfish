@@ -759,10 +759,28 @@ fn set_label(kind: String, reference: String, label: String, handle: AppHandle, 
     save_settings(&handle)
 }
 
+/// Freeze a coin (`txid:vout`) so Dove never spends it, or unfreeze it.
+#[tauri::command(async)]
+fn set_frozen(outpoint: String, frozen: bool, handle: AppHandle, state: State<Shared>) -> Res<()> {
+    {
+        let mut app = state.lock().unwrap();
+        unlocked(&app)?;
+        loaded(&mut app)?;
+        app.settings.labels.set_spendable(&outpoint, !frozen)?;
+    }
+    save_settings(&handle)
+}
+
 /// The wallet's labels as a BIP-329 file, for Sparrow and other wallets.
 #[tauri::command]
 fn export_labels(path: String, state: State<Shared>) -> Res<()> {
-    let text = state.lock().unwrap().settings.labels.export();
+    let text = {
+        let app = state.lock().unwrap();
+        match &app.wallet {
+            Some(w) => labels_file(w, &app.settings.labels),
+            None => app.settings.labels.export(),
+        }
+    };
     std::fs::write(with_extension(path, "jsonl"), text).map_err(|e| format!("Couldn't save the file: {e}"))
 }
 
@@ -796,8 +814,11 @@ fn payment_request(text: String, state: State<Shared>) -> Res<PaymentRequest> {
 #[tauri::command]
 fn create_send(to: String, amount_sat: Option<u64>, sat_per_vb: f64, coins: Vec<String>, label: String, state: State<Shared>) -> Res<Review> {
     let mut app = state.lock().unwrap();
-    let (_, w) = loaded(&mut app)?;
-    let psbt = build_spend(w, &to, amount_sat, sat_per_vb, &coins)?;
+    loaded(&mut app)?;
+    let App { wallet, settings, .. } = &mut *app;
+    let w = wallet.as_mut().unwrap();
+    let frozen = frozen_coins(w, &settings.labels);
+    let psbt = build_spend(w, &to, amount_sat, sat_per_vb, &coins, &frozen)?;
     let review = to_sign(&mut app, psbt)?;
     let label = label.trim().to_string();
     app.pending_label = Some((review.txid.clone(), label, None)).filter(|p| !p.1.is_empty());
@@ -808,8 +829,11 @@ fn create_send(to: String, amount_sat: Option<u64>, sat_per_vb: f64, coins: Vec<
 #[tauri::command]
 fn create_bump(txid: String, sat_per_vb: f64, state: State<Shared>) -> Res<Review> {
     let mut app = state.lock().unwrap();
-    let (_, w) = loaded(&mut app)?;
-    let psbt = build_bump(w, &txid, sat_per_vb)?;
+    loaded(&mut app)?;
+    let App { wallet, settings, .. } = &mut *app;
+    let w = wallet.as_mut().unwrap();
+    let frozen = frozen_coins(w, &settings.labels);
+    let psbt = build_bump(w, &txid, sat_per_vb, &frozen)?;
     let review = to_sign(&mut app, psbt)?;
     // the replacement keeps the label of the payment it replaces
     let label = app.settings.labels.get("tx", &txid).map(str::to_string);
@@ -1291,6 +1315,7 @@ fn main() {
             new_receive_address,
             list_coins,
             set_label,
+            set_frozen,
             export_labels,
             import_labels,
             payment_request,

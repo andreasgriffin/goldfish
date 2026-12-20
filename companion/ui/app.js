@@ -1368,7 +1368,9 @@ async function loadCoins(keepTicks) {
       const li = document.createElement("li");
       const box = document.createElement("input");
       box.type = "checkbox";
-      box.checked = keep.has(c.outpoint);
+      // a frozen coin is never spent, picked or not
+      box.checked = keep.has(c.outpoint) && !c.frozen;
+      box.disabled = c.frozen;
       box.onchange = coinsChanged;
       const what = document.createElement("span");
       what.className = "what";
@@ -1376,16 +1378,36 @@ async function loadCoins(keepTicks) {
       amt.className = "amt";
       amt.textContent = btc(c.sat);
       const sub = document.createElement("small");
-      sub.textContent = [c.label, shortId(c.address), c.change ? "change" : "", c.confirmed ? "" : "pending"].filter(Boolean).join(" · ");
-      what.append(amt, sub);
+      sub.textContent = [c.label, shortId(c.address), c.change ? "change" : "", c.confirmed ? "" : "pending", c.frozen ? "frozen" : ""]
+        .filter(Boolean)
+        .join(" · ");
+      const top = document.createElement("span");
+      top.className = "amt-line";
+      top.append(amt);
+      if (c.dust) {
+        const warn = document.createElement("span");
+        warn.className = "dust";
+        warn.title = `Someone sent a tiny amount to an address you've used, likely to link your coins once you spend it with them. ${c.frozen ? "Dove keeps it frozen." : "You unfroze it."}`;
+        warn.innerHTML = '<svg><use href="#i-alert"/></svg>Possible dust attack';
+        top.append(warn);
+      }
+      what.append(top, sub);
       const label = document.createElement("label");
       label.append(box, what);
-      li.append(label);
+      const freeze = document.createElement("button");
+      freeze.type = "button";
+      freeze.className = "bump freeze";
+      freeze.textContent = c.frozen ? "Unfreeze" : "Freeze";
+      freeze.onclick = async () => {
+        await call("set_frozen", { outpoint: c.outpoint, frozen: !c.frozen });
+        loadCoins(true);
+      };
+      li.append(label, freeze);
       return li;
     }),
   );
-  // with one coin there's nothing to pick or merge
-  $("s-coins").hidden = coinList.length < 2;
+  // even one coin can be frozen
+  $("s-coins").hidden = coinList.length === 0;
   coinsChanged();
 }
 function pickedCoins() {
@@ -1395,7 +1417,10 @@ function pickedCoins() {
 function coinsChanged() {
   const picked = pickedCoins();
   const sum = picked.reduce((s, c) => s + c.sat, 0);
-  $("s-coins-sum").textContent = picked.length ? `${picked.length} picked · ${btc(sum)}` : "Dove picks";
+  const frozen = coinList.filter((c) => c.frozen).length;
+  $("s-coins-sum").textContent = [picked.length ? `${picked.length} picked · ${btc(sum)}` : "Dove picks", frozen ? `${frozen} frozen` : ""]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function showReview(r) {

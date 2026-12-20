@@ -31,7 +31,7 @@ fn run(args: &[String]) -> Res<()> {
         [cmd, export, to, amount] if cmd == "demo-psbt" => {
             let mut w = demo_wallet(export)?;
             let amount = if amount == "all" { None } else { Some(amount.parse().map_err(|e| format!("{e}"))?) };
-            let psbt = build_spend(&mut w, to, amount, 2.0, &[])?;
+            let psbt = build_spend(&mut w, to, amount, 2.0, &[], &[])?;
             println!("PSBT {}", psbt_base64(&psbt));
             let mut enc = psbt_encoder(&psbt)?;
             let first = enc.next_part().map_err(|e| e.to_string())?;

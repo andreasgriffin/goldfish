@@ -361,18 +361,36 @@ must match `ui/`.
 - Fees: Fast / Normal / Slow suggestions from the server (next block, ~1 hour,
   ~1 day), fractional sat/vB, and Speed up (RBF) on a pending send, which
   Goldfish signs like any other transaction.
-- Coins: with two or more, Send lists them (confirmed first, biggest
+- Coins: Send lists them (confirmed first, biggest
   first). Ticked ones are the only ones spent; none ticked lets the wallet
   choose. All sends everything in them (or the whole wallet) less the fee,
   with no change. To merge coins into one, tick them, pick All and send to
   your own receive address; Goldfish shows it as a send to yourself.
+- Freezing: Freeze (shown when the pointer or the keyboard is on a coin
+  in Send) keeps
+  that coin out of every send, Dove's picks, All and Speed up alike, until
+  it's unfrozen; a frozen coin can't be ticked. Saved as BIP-329's `spendable` on the coin, as Sparrow writes it,
+  so it goes out and comes in with the labels. Dust Dove froze by itself
+  (below) goes out frozen too. "Not enough bitcoin" counts only the coins
+  that aren't frozen, and says so.
+- Dust: Sparrow's rule. A coin of ₿1000 or less on an address that has
+  received before, in a transaction not all paid for by this wallet, is
+  marked "Possible dust attack" (with a warning sign) and frozen until you
+  unfreeze it: spent with your other coins, it would show they're one
+  wallet's. An attacker only sees addresses already on chain, so a tiny
+  first payment to a fresh one isn't flagged.
+- Lookalike addresses: Send refuses an address that isn't in the wallet's
+  history but shares 7 or more of its first and last characters (after
+  `bc1q`, `1` or `3`) with one that is, yours or one you paid. That's
+  address poisoning: a tiny payment from an address ground to look like one
+  you use, hoping you'll copy it. Addresses only in strangers' transactions
+  to you don't count as yours.
 - Labels (BIP-329): click an Activity row's title to label it, give an
   address a label on Receive (a payment to it shows that label) or the
   payment one on Send; coins in Send show theirs. Saved with the wallet,
   locked with it under a password. Settings → Labels imports and exports
   the BIP-329 file Sparrow and other wallets use; records Dove doesn't show
-  (xpub, input, `spendable`: Dove freezes no coins) go back out as they
-  came in.
+  (xpub, input) go back out as they came in.
 - Send pays P2PKH, P2SH, P2WPKH, P2WSH and P2TR addresses only. Other segwit
   versions and lengths (`bc1z…`, a `bc1p…` that isn't 32 bytes) parse as
   addresses but have no spending rules yet, so coins sent there are any

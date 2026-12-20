@@ -961,7 +961,7 @@ fn fee_rate(sat_per_vb: f64) -> Res<FeeRate> {
 
 /// The same payment again at a higher fee rate, replacing the pending `txid`
 /// (RBF). Goldfish signs it like any other transaction.
-pub fn build_bump(wallet: &mut Wallet, txid: &str, sat_per_vb: f64) -> Res<Psbt> {
+pub fn build_bump(wallet: &mut Wallet, txid: &str, sat_per_vb: f64, frozen: &[OutPoint]) -> Res<Psbt> {
     let txid: Txid = txid.parse().map_err(err)?;
     let rate = fee_rate(sat_per_vb)?;
     // A send made with another app may pay a kind of address Goldfish won't
@@ -983,14 +983,14 @@ pub fn build_bump(wallet: &mut Wallet, txid: &str, sat_per_vb: f64) -> Res<Psbt>
         .map(|t| t.tx_node.tx.output[0].script_pubkey.clone())
         .filter(|s| wallet.is_mine(s.clone()));
     use bdk_wallet::error::CreateTxError::CoinSelection;
-    let psbt = match fee_bump(wallet, txid, rate, None)? {
+    let psbt = match fee_bump(wallet, txid, rate, None, frozen)? {
         Ok(psbt) => psbt,
         // no other coins to add: the fee comes out of that output instead
-        Err(CoinSelection(_)) if lone.is_some() => fee_bump(wallet, txid, rate, lone)?.map_err(|e| match e {
+        Err(CoinSelection(_)) if lone.is_some() => fee_bump(wallet, txid, rate, lone, frozen)?.map_err(|e| match e {
             CoinSelection(_) => "This one can't be sped up: what it sends can't cover a higher fee.".to_string(),
             e => spend_error(e),
         })?,
-        Err(e) => return Err(spend_error(e)),
+        Err(e) => return Err(not_frozen(spend_error(e), frozen)),
     };
     Ok(for_goldfish(wallet, psbt))
 }
@@ -1001,6 +1001,7 @@ fn fee_bump(
     txid: Txid,
     rate: FeeRate,
     drain_to: Option<ScriptBuf>,
+    frozen: &[OutPoint],
 ) -> Res<Result<Psbt, bdk_wallet::error::CreateTxError>> {
     use bdk_wallet::error::BuildFeeBumpError::*;
     let mut builder = wallet.build_fee_bump(txid).map_err(|e| match e {
@@ -1009,7 +1010,8 @@ fn fee_bump(
         TransactionNotFound(_) => "That transaction isn't in this wallet any more. Refresh and try again.".to_string(),
         e => e.to_string(),
     })?;
-    builder.fee_rate(rate).only_witness_utxo();
+    // a higher fee may add a coin, never a frozen one
+    builder.fee_rate(rate).only_witness_utxo().unspendable(frozen.to_vec());
     if let Some(script) = drain_to {
         builder.set_recipients(vec![]).drain_to(script);
     }
@@ -1028,10 +1030,27 @@ pub struct Coin {
     pub change: bool,
     /// its own label, else its address's, else its transaction's
     pub label: Option<String>,
+    /// left out when Dove picks coins, and can't be ticked
+    pub frozen: bool,
+    /// tiny and sent by someone else: likely sent to tie your coins
+    /// together once it's spent with them
+    pub dust: bool,
 }
+
+/// A coin at most this big, sent by someone else to an address that has
+/// received before, is taken for dust sent to track you (Sparrow's rule
+/// and threshold), and frozen unless you unfreeze it: spending it with your
+/// other coins would show they're one wallet's.
+pub const DUST_ATTACK_SAT: u64 = 1000;
 
 /// Unspent coins, confirmed first, biggest first.
 pub fn coins(wallet: &Wallet, labels: &Labels) -> Vec<Coin> {
+    // every output the wallet ever got, spent or not
+    let ours: std::collections::HashSet<OutPoint> = wallet.list_output().map(|o| o.outpoint).collect();
+    let mut received = std::collections::HashMap::<ScriptBuf, usize>::new();
+    for o in wallet.list_output() {
+        *received.entry(o.txout.script_pubkey).or_default() += 1;
+    }
     let mut coins: Vec<Coin> = wallet
         .list_unspent()
         .map(|u| {
@@ -1043,6 +1062,16 @@ pub fn coins(wallet: &Wallet, labels: &Labels) -> Vec<Coin> {
                 .iter()
                 .find_map(|(kind, r)| labels.get(kind, r))
                 .map(str::to_string);
+            // Sparrow's rule: tiny, on an address that has received before
+            // (an attacker only sees addresses already on chain), and not
+            // all paid for by us
+            let from_us = wallet
+                .get_tx(u.outpoint.txid)
+                .is_some_and(|t| t.tx_node.tx.input.iter().all(|i| ours.contains(&i.previous_output)));
+            let reused = received.get(&u.txout.script_pubkey).is_some_and(|n| *n > 1);
+            let dust = u.txout.value.to_sat() <= DUST_ATTACK_SAT && reused && !from_us;
+            // frozen or unfrozen by hand, else dust is frozen
+            let frozen = labels.spendable(&outpoint).map_or(dust, |s| !s);
             Coin {
                 outpoint,
                 sat: u.txout.value.to_sat(),
@@ -1050,11 +1079,30 @@ pub fn coins(wallet: &Wallet, labels: &Labels) -> Vec<Coin> {
                 confirmed: u.chain_position.is_confirmed(),
                 change: u.keychain == KeychainKind::Internal,
                 label,
+                frozen,
+                dust,
             }
         })
         .collect();
     coins.sort_by_key(|c| (!c.confirmed, std::cmp::Reverse(c.sat)));
     coins
+}
+
+/// The labels file, with dust Dove froze by itself written as frozen, so a
+/// wallet that takes the file in doesn't spend it either.
+pub fn labels_file(wallet: &Wallet, labels: &Labels) -> String {
+    let mut out = labels.clone();
+    for c in coins(wallet, labels) {
+        if c.dust && c.frozen && labels.spendable(&c.outpoint).is_none() {
+            let _ = out.set_spendable(&c.outpoint, false);
+        }
+    }
+    out.export()
+}
+
+/// The coins Dove leaves out when it picks.
+pub fn frozen_coins(wallet: &Wallet, labels: &Labels) -> Vec<OutPoint> {
+    coins(wallet, labels).iter().filter(|c| c.frozen).filter_map(|c| c.outpoint.parse().ok()).collect()
 }
 
 // ------------------------------------------------------------ labels
@@ -1124,6 +1172,31 @@ impl Labels {
                 other: Default::default(),
             }),
         }
+        Ok(())
+    }
+
+    /// A coin's BIP-329 `spendable`: `Some(false)` frozen, `Some(true)`
+    /// unfrozen by hand, `None` never set.
+    pub fn spendable(&self, outpoint: &str) -> Option<bool> {
+        self.0
+            .iter()
+            .find(|l| l.kind == "output" && l.reference == outpoint)
+            .and_then(|l| l.other.get("spendable"))
+            .and_then(|v| v.as_bool())
+    }
+
+    /// Freeze a coin (`txid:vout`), or unfreeze it, as BIP-329's
+    /// `spendable`: Sparrow reads and writes the same.
+    pub fn set_spendable(&mut self, outpoint: &str, spendable: bool) -> Res<()> {
+        outpoint.parse::<OutPoint>().map_err(|_| format!("not a coin: {outpoint}"))?;
+        let i = match self.0.iter().position(|l| l.kind == "output" && l.reference == outpoint) {
+            Some(i) => i,
+            None => {
+                self.0.push(Label { kind: "output".into(), reference: outpoint.into(), label: None, other: Default::default() });
+                self.0.len() - 1
+            }
+        };
+        self.0[i].other.insert("spendable".into(), spendable.into());
         Ok(())
     }
 
@@ -1236,7 +1309,7 @@ pub fn parse_payment(text: &str, network: Network) -> Res<PaymentRequest> {
 }
 
 pub fn build_psbt(wallet: &mut Wallet, to: &str, amount_sat: u64, sat_per_vb: f64) -> Res<Psbt> {
-    build_spend(wallet, to, Some(amount_sat), sat_per_vb, &[])
+    build_spend(wallet, to, Some(amount_sat), sat_per_vb, &[], &[])
 }
 
 // Other segwit versions and lengths parse as addresses (BIP350), but have
@@ -1247,13 +1320,68 @@ fn address_in_use(address: &Address) -> bool {
     matches!(address.address_type(), Some(P2pkh | P2sh | P2wpkh | P2wsh | P2tr))
 }
 
+/// An address in this wallet's history (yours, or one you paid) that `to`
+/// is made to look like: different, but with the same first and last
+/// characters, as an address poisoning scam grinds them. An address you
+/// really used is never one.
+fn lookalike(wallet: &Wallet, to: &Address) -> Option<String> {
+    let network = wallet.network();
+    let mut known = std::collections::BTreeSet::new();
+    for t in wallet.transactions() {
+        let tx = &t.tx_node.tx;
+        let ours_sent = wallet.sent_and_received(tx).0 > Amount::ZERO;
+        // what you sent pays its recipients; anything else, only your own
+        // outputs count: a stranger's transaction is where the decoy is
+        known.extend(
+            tx.output
+                .iter()
+                .filter(|o| ours_sent || wallet.is_mine(o.script_pubkey.clone()))
+                .filter_map(|o| Address::from_script(&o.script_pubkey, network).ok())
+                .map(|a| a.to_string()),
+        );
+    }
+    let to = to.to_string();
+    if known.contains(&to) {
+        return None;
+    }
+    known.into_iter().find(|k| looks_alike(k, &to))
+}
+
+/// Two different addresses whose ends match where people check them: 7 or
+/// more of their first and last characters together, after the part every
+/// address of their kind shares (`bc1q`, `1`, `3`). By chance that's about
+/// one pair in 4 billion.
+fn looks_alike(a: &str, b: &str) -> bool {
+    let bech32 = |s: &str| ["bc1", "tb1", "bcrt1"].iter().any(|p| s.to_ascii_lowercase().starts_with(p));
+    // bech32 is the same in either case; base58 isn't, and its length varies
+    let both = bech32(a) && bech32(b);
+    let (a, b) = if both { (a.to_ascii_lowercase(), b.to_ascii_lowercase()) } else { (a.to_string(), b.to_string()) };
+    // bech32: the network part, the 1 and the witness version
+    let head = |s: &str| if bech32(s) { s.rfind('1').map_or(1, |i| i + 2) } else { 1 };
+    let n = head(&a);
+    if a == b || head(&b) != n || (both && a.len() != b.len()) || a[..n] != b[..n] {
+        return false;
+    }
+    let (a, b) = (&a.as_bytes()[n..], &b.as_bytes()[n..]);
+    let front = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let back = a.iter().rev().zip(b.iter().rev()).take_while(|(x, y)| x == y).count();
+    front + back >= 7
+}
+
 const UNUSED_ADDRESS_KIND: &str = "That's a kind of address bitcoin doesn't use yet. Coins sent there could be lost.";
 
 /// A payment of `amount_sat` to `to`, or with `None` everything less the fee.
 /// `coins` (txid:vout) are the only ones it spends; empty lets the wallet
 /// choose. Everything from a few coins to one of your own addresses is how
 /// they're consolidated.
-pub fn build_spend(wallet: &mut Wallet, to: &str, amount_sat: Option<u64>, sat_per_vb: f64, coins: &[String]) -> Res<Psbt> {
+pub fn build_spend(
+    wallet: &mut Wallet,
+    to: &str,
+    amount_sat: Option<u64>,
+    sat_per_vb: f64,
+    coins: &[String],
+    frozen: &[OutPoint],
+) -> Res<Psbt> {
     let address = to
         .trim()
         .parse::<Address<_>>()
@@ -1262,6 +1390,11 @@ pub fn build_spend(wallet: &mut Wallet, to: &str, amount_sat: Option<u64>, sat_p
         .map_err(err)?;
     if !address_in_use(&address) {
         return Err(UNUSED_ADDRESS_KIND.into());
+    }
+    if let Some(known) = lookalike(wallet, &address) {
+        return Err(format!(
+            "This address looks like {known} from your wallet's history, but it isn't the same. Scammers send tiny payments from lookalike addresses hoping you'll copy theirs. Check where you got it."
+        ));
     }
     // Nodes don't relay outputs below the dust limit: say so before building.
     let min = address.script_pubkey().minimal_non_dust().to_sat();
@@ -1273,7 +1406,11 @@ pub fn build_spend(wallet: &mut Wallet, to: &str, amount_sat: Option<u64>, sat_p
         .iter()
         .map(|c| c.parse::<OutPoint>().map_err(|_| format!("not a coin: {c}")))
         .collect::<Res<Vec<_>>>()?;
+    if picked.iter().any(|p| frozen.contains(p)) {
+        return Err("A coin you picked is frozen. Unfreeze it to spend it.".into());
+    }
     let mut builder = wallet.build_tx();
+    builder.unspendable(frozen.to_vec());
     match amount_sat {
         Some(a) => {
             builder.add_recipient(address.script_pubkey(), Amount::from_sat(a));
@@ -1303,10 +1440,15 @@ pub fn build_spend(wallet: &mut Wallet, to: &str, amount_sat: Option<u64>, sat_p
         }
         e => {
             let e = spend_error(e);
-            if picked_any { e.replace("the wallet has", "the coins you picked have") } else { e }
+            if picked_any { e.replace("the wallet has", "the coins you picked have") } else { not_frozen(e, frozen) }
         }
     })?;
     Ok(for_goldfish(wallet, psbt))
+}
+
+/// "The wallet has" counts only coins that aren't frozen: say so when some are.
+fn not_frozen(e: String, frozen: &[OutPoint]) -> String {
+    if frozen.is_empty() { e } else { e.replace("the wallet has", "the coins that aren't frozen have") }
 }
 
 /// What Goldfish needs to check the fee. A segwit signature covers only its
@@ -1479,7 +1621,12 @@ pub fn add_signatures(wallet: &Wallet, psbt: &mut Psbt, mut signed: Psbt, needed
 
 /// For tests without a chain: a confirmed coin of `sat` on receive address 0.
 pub fn fund_for_demo(wallet: &mut Wallet, sat: u64) {
-    let addr = wallet.peek_address(KeychainKind::External, 0).address;
+    fund_address(wallet, 0, sat)
+}
+
+/// A confirmed coin of `sat` on receive address `index`, from someone else.
+fn fund_address(wallet: &mut Wallet, index: u32, sat: u64) {
+    let addr = wallet.peek_address(KeychainKind::External, index).address;
     let tx = Transaction {
         version: transaction::Version::TWO,
         lock_time: absolute::LockTime::ZERO,
@@ -2288,10 +2435,10 @@ mod tests {
         assert!(row.can_bump && !row.confirmed);
         assert!((row.fee_rate.unwrap() - 1.5).abs() < 0.2, "{:?}", row.fee_rate);
 
-        let bump = build_bump(&mut w, &txid.to_string(), 5.0).unwrap();
+        let bump = build_bump(&mut w, &txid.to_string(), 5.0, &[]).unwrap();
         assert_eq!(bump.unsigned_tx.input[0].previous_output, old_input);
         assert!(bump.fee().unwrap() > old_fee);
-        assert!(build_bump(&mut w, &txid.to_string(), 0.0).is_err());
+        assert!(build_bump(&mut w, &txid.to_string(), 0.0, &[]).is_err());
     }
 
     #[test]
@@ -2324,7 +2471,7 @@ mod tests {
         assert_eq!(reused(&mut w, other), (false, false));
 
         // a fee bump pays the same recipient again by design: no warning
-        let bump = build_bump(&mut w, &txid.to_string(), 5.0).unwrap();
+        let bump = build_bump(&mut w, &txid.to_string(), 5.0, &[]).unwrap();
         assert!(!review(&w, &bump, 1).recipients[0].reused);
     }
 
@@ -2962,7 +3109,7 @@ mod tests {
         let anchor = Address::from_script(&ScriptBuf::from_bytes(vec![0x51, 2, 0x4e, 0x73]), net).unwrap().to_string();
         for to in [segwit(2, 32), segwit(16, 2), segwit(1, 20), anchor] {
             assert!(build_psbt(&mut w, &to, 10_000, 1.0).unwrap_err().contains("doesn't use yet"), "{to}");
-            assert!(build_spend(&mut w, &to, None, 1.0, &[]).unwrap_err().contains("doesn't use yet"), "{to}");
+            assert!(build_spend(&mut w, &to, None, 1.0, &[], &[]).unwrap_err().contains("doesn't use yet"), "{to}");
         }
         let p2pkh = Address::from_script(&ScriptBuf::from_bytes([&[0x76, 0xa9, 20][..], &[0x44; 20], &[0x88, 0xac]].concat()), net).unwrap().to_string();
         let p2sh = Address::from_script(&ScriptBuf::from_bytes([&[0xa9, 20][..], &[0x55; 20], &[0x87]].concat()), net).unwrap().to_string();
@@ -2987,7 +3134,7 @@ mod tests {
         let tx = psbt.extract_tx().unwrap();
         let txid = tx.compute_txid();
         w.apply_unconfirmed_txs([(tx, 2)]);
-        assert!(build_bump(&mut w, &txid.to_string(), 5.0).unwrap_err().contains("doesn't use yet"));
+        assert!(build_bump(&mut w, &txid.to_string(), 5.0, &[]).unwrap_err().contains("doesn't use yet"));
     }
 
     #[test]
@@ -3030,6 +3177,144 @@ mod tests {
     }
 
     #[test]
+    fn dust_is_frozen_and_frozen_coins_stay_put() {
+        let mut w = signing_wallet();
+        fund_for_demo(&mut w, 100_000);
+        fund_for_demo(&mut w, 50_000);
+        fund_for_demo(&mut w, 600);
+        let to = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
+        let mut labels = Labels::default();
+        let c = coins(&w, &labels);
+        let flags = |c: &[Coin]| c.iter().map(|c| (c.sat, c.dust, c.frozen)).collect::<Vec<_>>();
+        assert_eq!(flags(&c), [(100_000, false, false), (50_000, false, false), (600, true, true)]);
+        let dust = c[2].outpoint.clone();
+        // sending everything leaves the dust where it is
+        let frozen = frozen_coins(&w, &labels);
+        let all = build_spend(&mut w, to, None, 1.0, &[], &frozen).unwrap();
+        assert_eq!(all.unsigned_tx.input.len(), 2);
+        assert!(all.unsigned_tx.input.iter().all(|i| i.previous_output.to_string() != dust));
+        // and it can't be picked
+        let frozen = frozen_coins(&w, &labels);
+        let e = build_spend(&mut w, to, Some(10_000), 1.0, &[dust.clone()], &frozen).unwrap_err();
+        assert!(e.contains("frozen"), "{e}");
+        // unfrozen by hand it's spendable, still marked as dust
+        labels.set_spendable(&dust, true).unwrap();
+        assert_eq!(flags(&coins(&w, &labels))[2], (600, true, false));
+        // any coin can be frozen: then Dove has only the small one
+        labels.set_spendable(&c[0].outpoint, false).unwrap();
+        let frozen = frozen_coins(&w, &labels);
+        let e = build_spend(&mut w, to, Some(80_000), 1.0, &[], &frozen).unwrap_err();
+        assert!(e.starts_with("Not enough bitcoin") && e.contains("the coins that aren't frozen have"), "{e}");
+        // dust Dove froze by itself goes out frozen; unfrozen by hand, as it is
+        assert!(labels_file(&w, &labels).contains(&format!(r#"{{"type":"output","ref":"{dust}","spendable":true}}"#)));
+        let fresh = Labels::default();
+        assert!(labels_file(&w, &fresh).contains(&format!(r#"{{"type":"output","ref":"{dust}","spendable":false}}"#)));
+        assert!(fresh.is_empty(), "the wallet's own labels stay as they are");
+        // a tiny coin to a fresh address is someone you gave it to
+        fund_address(&mut w, 5, 700);
+        assert!(coins(&w, &labels).iter().any(|c| (c.sat, c.dust, c.frozen) == (700, false, false)));
+        // BIP-329's spendable, as Sparrow writes it, goes out with the labels
+        let out = labels.export();
+        assert!(out.contains(&format!(r#"{{"type":"output","ref":"{}","spendable":false}}"#, c[0].outpoint)), "{out}");
+        let mut again = Labels::default();
+        again.import(&out, None).unwrap();
+        assert_eq!(again.spendable(&c[0].outpoint), Some(false));
+        assert!(labels.set_spendable("nope", false).is_err());
+    }
+
+    #[test]
+    fn speeding_up_never_adds_a_frozen_coin() {
+        let mut w = signing_wallet();
+        fund_for_demo(&mut w, 100_000);
+        fund_for_demo(&mut w, 50_000);
+        let mut labels = Labels::default();
+        let c = coins(&w, &labels);
+        labels.set_spendable(&c[1].outpoint, false).unwrap();
+        let frozen = frozen_coins(&w, &labels);
+        assert_eq!(frozen, [c[1].outpoint.parse::<OutPoint>().unwrap()]);
+        // almost all of the big coin: little change left for a higher fee
+        let to = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
+        let mut psbt = build_spend(&mut w, to, Some(99_000), 1.0, &[], &frozen).unwrap();
+        assert_eq!(psbt.unsigned_tx.input.len(), 1);
+        #[allow(deprecated)]
+        w.sign(&mut psbt, SignOptions { trust_witness_utxo: true, ..Default::default() }).unwrap();
+        let tx = psbt.extract_tx().unwrap();
+        let txid = tx.compute_txid().to_string();
+        w.apply_unconfirmed_txs([(tx, 1)]);
+        // the frozen coin could pay it, but stays where it is
+        let e = build_bump(&mut w, &txid, 20.0, &frozen).unwrap_err();
+        assert!(e.starts_with("Not enough bitcoin"), "{e}");
+        // unfrozen, it's what pays the higher fee
+        let bump = build_bump(&mut w, &txid, 20.0, &[]).unwrap();
+        assert_eq!(bump.unsigned_tx.input.len(), 2);
+    }
+
+    #[test]
+    fn send_refuses_a_lookalike_of_an_address_paid() {
+        use bdk_wallet::bitcoin::hashes::Hash;
+        let mut w = signing_wallet();
+        fund_for_demo(&mut w, 100_000);
+        let paid = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
+        let mut psbt = build_spend(&mut w, paid, Some(30_000), 1.0, &[], &[]).unwrap();
+        #[allow(deprecated)]
+        w.sign(&mut psbt, SignOptions { trust_witness_utxo: true, ..Default::default() }).unwrap();
+        w.apply_unconfirmed_txs([(psbt.extract_tx().unwrap(), 1)]);
+        // Grind a decoy as a scammer would: the paid address's first bytes
+        // (its first 4 characters after tb1q), then other bytes until the
+        // checksum ends in the same 3 characters.
+        let program = paid.parse::<Address<_>>().unwrap().assume_checked().script_pubkey().as_bytes()[2..].to_vec();
+        let decoy = (0u32..)
+            .map(|n| {
+                let mut p = [0xa5; 20];
+                p[..3].copy_from_slice(&program[..3]);
+                p[16..].copy_from_slice(&n.to_be_bytes());
+                let hash = bdk_wallet::bitcoin::WPubkeyHash::from_byte_array(p);
+                Address::from_script(&ScriptBuf::new_p2wpkh(&hash), Network::Signet).unwrap().to_string()
+            })
+            .find(|a| a != paid && a.ends_with(&paid[paid.len() - 3..]))
+            .unwrap();
+        assert_eq!(decoy[..8], paid[..8]);
+        assert_ne!(decoy[8..20], paid[8..20], "the middle is another address's");
+        let e = build_spend(&mut w, &decoy, Some(10_000), 1.0, &[], &[]).unwrap_err();
+        assert!(e.starts_with(&format!("This address looks like {paid}")), "{e}");
+        // the real one is fine to pay again
+        assert!(build_spend(&mut w, paid, Some(10_000), 1.0, &[], &[]).is_ok());
+    }
+
+    #[test]
+    fn lookalike_addresses_are_refused() {
+        let real = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+        // same first and last characters, different middle: a poisoning decoy
+        assert!(looks_alike(real, "bc1qar0sxxxxxxxxxxxxxxxxxxxxxxxxxxxzwf5mdq"));
+        assert!(looks_alike(real, "bc1qxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzwf5mdq"), "the last 7 alone");
+        assert!(!looks_alike(real, real), "the same address isn't a lookalike");
+        assert!(!looks_alike(real, "bc1qxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxmdq"), "3 by chance");
+        // bc1q itself counts for nothing
+        assert!(!looks_alike(real, "bc1qzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"));
+        assert!(!looks_alike(real, "bc1par0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"), "another kind");
+        assert!(looks_alike("1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "1BoatxxxxxxxxxxxxxxxxxxxxxxxxxtpyT"));
+        // base58: a character short, or another letter case, still looks alike
+        assert!(looks_alike("1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "1BoatxxxxxxxxxxxxxxxxxxxxxxxxtpyT"));
+        assert!(looks_alike("1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "1boatSLRHtKNngkdXEeobR76b53LETtpyT"));
+        // bech32 in capitals is the same address
+        assert!(!looks_alike(real, &real.to_uppercase()));
+
+        // the wallet's own address and one it paid are known; a stranger's isn't
+        let mut w = signing_wallet();
+        fund_for_demo(&mut w, 100_000);
+        let paid = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
+        let mut psbt = build_spend(&mut w, paid, Some(30_000), 1.0, &[], &[]).unwrap();
+        #[allow(deprecated)]
+        w.sign(&mut psbt, SignOptions { trust_witness_utxo: true, ..Default::default() }).unwrap();
+        w.apply_unconfirmed_txs([(psbt.extract_tx().unwrap(), 1)]);
+        let ours = w.peek_address(KeychainKind::External, 0).address;
+        let addr = |s: &str| s.parse::<Address<_>>().unwrap().assume_checked();
+        assert_eq!(lookalike(&w, &addr(paid)), None, "paying it again is fine");
+        assert_eq!(lookalike(&w, &ours), None);
+        assert_eq!(lookalike(&w, &addr("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx")), None);
+    }
+
+    #[test]
     fn picked_coins_are_the_only_ones_spent() {
         let mut w = signing_wallet();
         fund_for_demo(&mut w, 100_000);
@@ -3039,14 +3324,14 @@ mod tests {
         assert_eq!(c.iter().map(|c| c.sat).collect::<Vec<_>>(), [100_000, 50_000], "biggest first");
         // left alone, the wallet would take the big one
         let small = &c[1].outpoint;
-        let psbt = build_spend(&mut w, to, Some(30_000), 1.0, &[small.clone()]).unwrap();
+        let psbt = build_spend(&mut w, to, Some(30_000), 1.0, &[small.clone()], &[]).unwrap();
         assert_eq!(psbt.unsigned_tx.input.len(), 1);
         assert_eq!(&psbt.unsigned_tx.input[0].previous_output.to_string(), small);
         // and no more than them, even when they're not enough
-        let e = build_spend(&mut w, to, Some(80_000), 1.0, &[small.clone()]).unwrap_err();
+        let e = build_spend(&mut w, to, Some(80_000), 1.0, &[small.clone()], &[]).unwrap_err();
         assert!(e.contains("the coins you picked have ₿50000"), "{e}");
         let gone = format!("{}:0", "00".repeat(32));
-        assert!(build_spend(&mut w, to, Some(10_000), 1.0, &[gone]).unwrap_err().contains("spent or gone"));
+        assert!(build_spend(&mut w, to, Some(10_000), 1.0, &[gone], &[]).unwrap_err().contains("spent or gone"));
     }
 
     #[test]
@@ -3057,7 +3342,7 @@ mod tests {
         fund_for_demo(&mut w, 20_000);
         let own = receive_address(&mut w).address.to_string();
         // all of them, nothing back as change
-        let all = build_spend(&mut w, &own, None, 1.0, &[]).unwrap();
+        let all = build_spend(&mut w, &own, None, 1.0, &[], &[]).unwrap();
         assert_eq!((all.unsigned_tx.input.len(), all.unsigned_tx.output.len()), (3, 1));
         let r = review(&w, &all, 1);
         assert_eq!((r.recipients[0].yours, r.change_sat), (true, 0));
@@ -3065,7 +3350,7 @@ mod tests {
         // just the two picked
         let c = coins(&w, &Labels::default());
         let two = [c[1].outpoint.clone(), c[2].outpoint.clone()];
-        let some = build_spend(&mut w, &own, None, 1.0, &two).unwrap();
+        let some = build_spend(&mut w, &own, None, 1.0, &two, &[]).unwrap();
         assert_eq!((some.unsigned_tx.input.len(), some.unsigned_tx.output.len()), (2, 1));
         assert_eq!(some.unsigned_tx.output[0].value.to_sat() + some.fee().unwrap().to_sat(), 70_000);
     }
@@ -3076,7 +3361,7 @@ mod tests {
         fund_for_demo(&mut w, 100_000);
         fund_for_demo(&mut w, 50_000);
         let own = receive_address(&mut w).address.to_string();
-        let mut psbt = build_spend(&mut w, &own, None, 1.0, &[]).unwrap();
+        let mut psbt = build_spend(&mut w, &own, None, 1.0, &[], &[]).unwrap();
         let sent = psbt.unsigned_tx.output[0].value.to_sat();
         #[allow(deprecated)]
         let signed = w.sign(&mut psbt, SignOptions { trust_witness_utxo: true, ..Default::default() }).unwrap();
@@ -3084,10 +3369,10 @@ mod tests {
         let tx = psbt.extract_tx().unwrap();
         let txid = tx.compute_txid();
         w.apply_unconfirmed_txs([(tx, 1)]);
-        let bump = build_bump(&mut w, &txid.to_string(), 5.0).unwrap();
+        let bump = build_bump(&mut w, &txid.to_string(), 5.0, &[]).unwrap();
         assert_eq!((bump.unsigned_tx.input.len(), bump.unsigned_tx.output.len()), (2, 1));
         assert!(bump.unsigned_tx.output[0].value.to_sat() < sent, "the higher fee comes out of it");
-        assert!(build_bump(&mut w, &txid.to_string(), 5000.0).unwrap_err().contains("can't be sped up"));
+        assert!(build_bump(&mut w, &txid.to_string(), 5000.0, &[]).unwrap_err().contains("can't be sped up"));
     }
 
     #[test]
@@ -3096,14 +3381,14 @@ mod tests {
         fund_for_demo(&mut w, 100_000);
         let to = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"; // BIP173's: not this wallet's
         // all of it: one output, no change, like a payment whose change was dust
-        let mut psbt = build_spend(&mut w, to, None, 1.0, &[]).unwrap();
+        let mut psbt = build_spend(&mut w, to, None, 1.0, &[], &[]).unwrap();
         #[allow(deprecated)]
         let signed = w.sign(&mut psbt, SignOptions { trust_witness_utxo: true, ..Default::default() }).unwrap();
         assert!(signed);
         let tx = psbt.extract_tx().unwrap();
         let txid = tx.compute_txid();
         w.apply_unconfirmed_txs([(tx, 1)]);
-        assert!(build_bump(&mut w, &txid.to_string(), 5.0).unwrap_err().starts_with("Not enough bitcoin"));
+        assert!(build_bump(&mut w, &txid.to_string(), 5.0, &[]).unwrap_err().starts_with("Not enough bitcoin"));
     }
 
     #[test]
@@ -3111,7 +3396,7 @@ mod tests {
         let mut w = signing_wallet();
         fund_for_demo(&mut w, 500);
         let to = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl";
-        assert_eq!(build_spend(&mut w, to, None, 5.0, &[]).unwrap_err(), "That's too small to send once the fee is paid.");
+        assert_eq!(build_spend(&mut w, to, None, 5.0, &[], &[]).unwrap_err(), "That's too small to send once the fee is paid.");
     }
 
     #[test]
