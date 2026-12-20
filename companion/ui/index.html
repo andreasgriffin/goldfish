@@ -267,6 +267,27 @@
       </div>
     </section>
 
+    <!-- One transaction from Activity: amount, status, fee, where it came from and went -->
+    <section id="v-tx" hidden>
+      <header class="bar"><button class="back" aria-label="Back"><svg><use href="#i-back"/></svg></button><h2>Transaction</h2></header>
+      <div class="tx-hero">
+        <span class="ic" id="tx-ic"><svg><use href="#i-out"/></svg></span>
+        <p class="tx-amt" id="tx-amt"></p>
+        <p class="sub" id="tx-btc"></p>
+        <p class="tx-title"><span id="tx-label"></span></p>
+      </div>
+      <dl class="card kv" id="tx-kv"></dl>
+      <p class="label">From</p>
+      <ul class="card list tx-parts" id="tx-in"></ul>
+      <p class="label">To</p>
+      <ul class="card list tx-parts" id="tx-out"></ul>
+      <details class="tx-more" id="tx-more"><summary>Show diagram</summary><div class="card tx-flow" id="tx-flow"></div></details>
+      <div class="actions">
+        <button id="tx-bump" class="secondary wide" hidden><svg><use href="#i-zap"/></svg>Speed up</button>
+        <button class="primary wide back">Done</button>
+      </div>
+    </section>
+
     <!-- Speed up (RBF) -->
     <section id="v-bump" hidden>
       <header class="bar"><button class="back" aria-label="Back"><svg><use href="#i-back"/></svg></button><h2>Speed up</h2></header>

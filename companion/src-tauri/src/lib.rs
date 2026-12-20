@@ -888,6 +888,79 @@ pub fn overview(account: &Account, wallet: &Wallet, labels: &Labels) -> Overview
     }
 }
 
+/// One side of a transaction: where the bitcoin came from or went.
+#[derive(Serialize, Clone, Debug)]
+pub struct TxPart {
+    /// its address, or the script in hex when it has none
+    pub address: String,
+    /// unknown for an input whose previous transaction the wallet doesn't have
+    pub sat: Option<u64>,
+    /// this wallet's address
+    pub mine: bool,
+    /// this wallet's change address
+    pub change: bool,
+}
+
+/// What the Activity list leaves out of a transaction: its fee, size, block
+/// and where its bitcoin came from and went.
+#[derive(Serialize, Clone, Debug)]
+pub struct TxDetails {
+    /// when the wallet knows all its inputs
+    pub fee_sat: Option<u64>,
+    /// sat/vB, as the Activity row has it
+    pub fee_rate: Option<f64>,
+    pub vsize: u64,
+    /// a block reward: its input is newly mined coins, not another wallet's
+    pub coinbase: bool,
+    pub height: Option<u32>,
+    pub confirmations: u32,
+    pub inputs: Vec<TxPart>,
+    pub outputs: Vec<TxPart>,
+}
+
+pub fn tx_details(wallet: &Wallet, txid: &str) -> Res<TxDetails> {
+    let txid: Txid = txid.parse().map_err(|_| "not a transaction id")?;
+    let t = wallet.get_tx(txid).ok_or("not a transaction of this wallet")?;
+    let tx = &t.tx_node.tx;
+    let part = |txout: Option<&TxOut>, script: &ScriptBuf| {
+        let ours = wallet.derivation_of_spk(script.clone());
+        TxPart {
+            address: Address::from_script(script, wallet.network())
+                .map(|a| a.to_string())
+                .unwrap_or_else(|_| script.to_hex_string()),
+            sat: txout.map(|o| o.value.to_sat()),
+            mine: ours.is_some(),
+            change: matches!(ours, Some((KeychainKind::Internal, _))),
+        }
+    };
+    let inputs = tx
+        .input
+        .iter()
+        .map(|i| match wallet.tx_graph().get_txout(i.previous_output) {
+            Some(o) => part(Some(o), &o.script_pubkey),
+            // the previous transaction isn't ours: say where it came from, without an address
+            None => TxPart { address: i.previous_output.to_string(), sat: None, mine: false, change: false },
+        })
+        .collect();
+    let outputs = tx.output.iter().map(|o| part(Some(o), &o.script_pubkey)).collect();
+    let height = match &t.chain_position {
+        bdk_wallet::chain::ChainPosition::Confirmed { anchor, .. } => Some(anchor.block_id.height),
+        _ => None,
+    };
+    let tip = wallet.latest_checkpoint().height();
+    Ok(TxDetails {
+        // a block reward pays none (BDK says 0): no Fee row
+        fee_sat: wallet.calculate_fee(tx).ok().filter(|_| !tx.is_coinbase()).map(|f| f.to_sat()),
+        fee_rate: wallet.calculate_fee_rate(tx).ok().filter(|_| !tx.is_coinbase()).map(sat_per_vb),
+        vsize: tx.vsize() as u64,
+        coinbase: tx.is_coinbase(),
+        height,
+        confirmations: height.map_or(0, |h| tip.saturating_sub(h) + 1),
+        inputs,
+        outputs,
+    })
+}
+
 // ------------------------------------------------------------ receiving
 
 /// Unused receive addresses in a row that other wallets, and a restore from
@@ -2417,7 +2490,7 @@ mod tests {
     fn pending_send_can_be_bumped() {
         let mut w = signing_wallet();
         fund_for_demo(&mut w, 100_000);
-        let to = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl"; // someone else
+        let to = "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl"; // this seed's own first address: a send to yourself
         let mut psbt = build_psbt(&mut w, to, 30_000, 1.5).unwrap();
         #[allow(deprecated)]
         let signed = w.sign(&mut psbt, SignOptions { trust_witness_utxo: true, ..Default::default() }).unwrap();
@@ -2439,6 +2512,67 @@ mod tests {
         assert_eq!(bump.unsigned_tx.input[0].previous_output, old_input);
         assert!(bump.fee().unwrap() > old_fee);
         assert!(build_bump(&mut w, &txid.to_string(), 0.0, &[]).is_err());
+    }
+
+    #[test]
+    fn a_send_shows_where_it_went_and_its_fee() {
+        let mut w = signing_wallet();
+        fund_for_demo(&mut w, 100_000);
+        let to = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"; // BIP173's, not this seed's
+        let mut psbt = build_psbt(&mut w, to, 30_000, 2.0).unwrap();
+        #[allow(deprecated)]
+        w.sign(&mut psbt, SignOptions { trust_witness_utxo: true, ..Default::default() }).unwrap();
+        let fee = psbt.fee().unwrap().to_sat();
+        let tx = psbt.extract_tx().unwrap();
+        let txid = tx.compute_txid().to_string();
+        w.apply_unconfirmed_txs([(tx, 2)]);
+
+        let d = tx_details(&w, &txid).unwrap();
+        assert_eq!((d.fee_sat, d.height, d.confirmations), (Some(fee), None, 0));
+        assert!((d.fee_rate.unwrap() - 2.0).abs() < 0.2, "{:?}", d.fee_rate);
+        assert!(d.inputs.iter().all(|i| i.mine && i.sat.is_some()));
+        let paid = d.outputs.iter().find(|o| o.address == to).unwrap();
+        assert!(!paid.mine && paid.sat == Some(30_000));
+        let change = d.outputs.iter().find(|o| o.mine).unwrap();
+        assert!(change.change);
+        let ins: u64 = d.inputs.iter().filter_map(|i| i.sat).sum();
+        let outs: u64 = d.outputs.iter().filter_map(|o| o.sat).sum();
+        assert_eq!(ins - outs, fee);
+        assert!(tx_details(&w, "00").is_err());
+
+        // the payment that funded it: in the tip's block, from outside the wallet
+        let funding = w.transactions().find(|t| t.chain_position.is_confirmed()).unwrap().tx_node.txid;
+        let d = tx_details(&w, &funding.to_string()).unwrap();
+        assert_eq!((d.height, d.confirmations, d.fee_sat), (Some(1000), 1, None));
+        assert!(!d.inputs[0].mine && d.inputs[0].sat.is_none() && !d.coinbase);
+        assert!(d.outputs[0].mine && !d.outputs[0].change);
+    }
+
+    #[test]
+    fn a_block_reward_is_newly_mined() {
+        let mut w = signing_wallet();
+        let tx = Transaction {
+            version: transaction::Version::TWO,
+            lock_time: absolute::LockTime::ZERO,
+            input: vec![TxIn { previous_output: OutPoint::null(), ..Default::default() }],
+            output: vec![TxOut {
+                value: Amount::from_sat(5_000_000_000),
+                script_pubkey: w.peek_address(KeychainKind::External, 0).address.script_pubkey(),
+            }],
+        };
+        let txid = tx.compute_txid();
+        // a coinbase is only ever in a block
+        let block = BlockId { height: 1000, hash: "0000000000000000000000000000000000000000000000000000000000000abc".parse().unwrap() };
+        let tip = w.latest_checkpoint().insert(block);
+        let mut tx_update = TxUpdate::default();
+        tx_update.anchors = [(ConfirmationBlockTime { block_id: block, confirmation_time: 1 }, txid)].into();
+        tx_update.txs = vec![Arc::new(tx)];
+        w.apply_update(Update { chain: Some(tip), tx_update, ..Default::default() }).unwrap();
+        let d = tx_details(&w, &txid.to_string()).unwrap();
+        assert!(d.coinbase);
+        assert_eq!(d.inputs.len(), 1);
+        assert!(d.inputs[0].sat.is_none() && !d.inputs[0].mine);
+        assert_eq!((d.fee_sat, d.fee_rate), (None, None));
     }
 
     #[test]

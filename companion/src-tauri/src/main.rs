@@ -746,6 +746,14 @@ fn list_coins(state: State<Shared>) -> Res<Vec<Coin>> {
     Ok(coins(w, &settings.labels))
 }
 
+/// A transaction's fee, size, block, inputs and outputs, for its details screen.
+#[tauri::command]
+fn tx_details(txid: String, state: State<Shared>) -> Res<TxDetails> {
+    let mut app = state.lock().unwrap();
+    let (_, w) = loaded(&mut app)?;
+    companion::tx_details(w, &txid)
+}
+
 /// Label a transaction, address or coin (`kind` `tx`, `addr` or `output`);
 /// an empty label takes it off.
 #[tauri::command(async)]
@@ -1314,6 +1322,7 @@ fn main() {
             receive_address,
             new_receive_address,
             list_coins,
+            tx_details,
             set_label,
             set_frozen,
             export_labels,

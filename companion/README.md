@@ -366,6 +366,12 @@ must match `ui/`.
   choose. All sends everything in them (or the whole wallet) less the fee,
   with no change. To merge coins into one, tick them, pick All and send to
   your own receive address; Goldfish shows it as a send to yourself.
+- Transaction details: click an Activity row for its status, date, block
+  and confirmations, fee, size, the coins it spent and where it paid (this
+  wallet's addresses and change marked; another wallet's coins with their
+  address and amount when the sync brought them, else only counted), and
+  its ID to copy.
+  A pending send offers Speed up there too.
 - Freezing: Freeze (shown when the pointer or the keyboard is on a coin
   in Send) keeps
   that coin out of every send, Dove's picks, All and Speed up alike, until

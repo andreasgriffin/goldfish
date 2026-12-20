@@ -4,7 +4,7 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
-const VIEWS = ["unlock", "link", "wallet", "receive", "send", "bump", "settings", "update", "show", "key", "sign", "ready", "sent"];
+const VIEWS = ["unlock", "link", "wallet", "receive", "send", "tx", "bump", "settings", "update", "show", "key", "sign", "ready", "sent"];
 let waiting = null; // txid of a signed transaction not broadcast yet
 let current = null; // the linked wallet's overview
 let showTimer = null;
@@ -288,7 +288,7 @@ listen("preview", ({ payload: p }) => {
 // An Activity row's title is its label, or Received / Sent; a click (or
 // Enter) edits the label in place (Enter or leaving keeps it, Escape
 // doesn't). A label that comes from the address it paid is cleared there.
-function noteable(title, t) {
+function noteable(title, t, changed) {
   const what = (t.net_sat >= 0 ? "Received" : "Sent") + (t.confirmed ? "" : " · pending");
   title.textContent = t.label ? t.label + (t.confirmed ? "" : " · pending") : what;
   title.className = "note-title";
@@ -318,14 +318,18 @@ function noteable(title, t) {
           if (!label && t.label_from) await call("set_label", { kind: "addr", reference: t.label_from, label });
           else await call("set_label", { kind: "tx", reference: t.txid, label });
           [t.label, t.label_from] = [label || null, null];
+          changed?.();
         } catch (_) {}
       }
       input.replaceWith(title);
-      noteable(title, t);
+      noteable(title, t, changed);
     };
     input.onkeydown = (e) => {
       if (e.key === "Enter") finish(true);
-      if (e.key === "Escape") finish(false);
+      if (e.key === "Escape") {
+        e.stopPropagation(); // the edit only, not the dialog it's in
+        finish(false);
+      }
     };
     input.onblur = () => finish(true);
     title.replaceWith(input);
@@ -375,10 +379,219 @@ function renderOverview(o) {
         !incoming && t.fee_rate ? `${t.fee_rate.toFixed(1)} ₿/vB` : "",
       ].filter(Boolean).join(" · ");
       li.querySelector(".amt").textContent = (incoming ? "+" : "−") + btc(t.net_sat);
+      // the row opens its details; its label and Speed up do their own thing
+      li.className = "tx-row";
+      li.tabIndex = 0;
+      li.onclick = (e) => !e.target.closest(".note-title, input, .bump") && openTx(t);
+      li.onkeydown = (e) => e.target === li && e.key === "Enter" && openTx(t);
       return li;
     }),
   );
   renderEmpty();
+}
+
+// ---- one transaction's details
+const TX_DATE = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" };
+// "bc1q w508 d6qe … f3t4", the whole address on hover
+const shortAddr = (a) => (a.length > 24 ? groups(a.slice(0, 12)) + " … " + a.slice(-4) : a);
+let openTxid = null;
+let txAsk = 0; // the newest openTx: an older answer is for a screen that's gone
+// again: the same transaction after a sync, kept where it was scrolled to
+async function openTx(t, again) {
+  const ask = ++txAsk;
+  const d = await call("tx_details", { txid: t.txid });
+  if (ask !== txAsk) return;
+  // moved on while it loaded: from the wallet to another screen, or off this one
+  if (again ? currentView !== "tx" || openTxid !== t.txid : currentView !== "wallet") return;
+  openTxid = t.txid;
+  const scroll = again && $("v-tx").scrollTop;
+  if (!again) show("tx");
+  const incoming = t.net_sat >= 0;
+  $("tx-ic").classList.toggle("in", incoming);
+  $("tx-ic").querySelector("use").setAttribute("href", incoming ? "#i-in" : "#i-out");
+  $("tx-amt").textContent = (incoming ? "+" : "−") + btc(t.net_sat);
+  $("tx-amt").classList.toggle("in", incoming);
+  $("tx-btc").textContent = inBtc(Math.abs(t.net_sat));
+  noteable($("tx-label"), t, () => {
+    // a sync since may have replaced the row Activity draws from
+    const row = current.txs.find((x) => x.txid === t.txid);
+    if (row) [row.label, row.label_from] = [t.label, t.label_from];
+    renderOverview(current);
+    // and a refresh skipped while the label was being edited happens now
+    if (row && currentView === "tx") openTx(row, true);
+  });
+  const rows = [
+    ["Status", t.confirmed ? "Confirmed" : "Pending", t.confirmed ? "ok" : "pending"],
+    [t.confirmed ? "Date" : "First seen", t.time ? new Date(t.time * 1000).toLocaleString("en-GB", TX_DATE) : "Unknown"],
+    d.height !== null && ["Block", `${d.height.toLocaleString("en-US")} · ${d.confirmations.toLocaleString("en-US")} confirmation${d.confirmations === 1 ? "" : "s"}`],
+    d.fee_sat !== null && ["Fee", `${btc(d.fee_sat)} · ${d.fee_rate.toFixed(1)} ₿/vB`],
+    ["Size", `${d.vsize.toLocaleString("en-US")} vB`],
+    ["Transaction ID", shortId(t.txid), "mono"],
+  ].filter(Boolean);
+  $("tx-kv").replaceChildren(
+    ...rows.flatMap(([k, v, tone]) => {
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = k;
+      dd.textContent = v;
+      if (tone === "mono") dd.className = "mono tx-id";
+      else if (tone) dd.className = "tx-status " + tone;
+      if (k === "Transaction ID") {
+        dd.title = t.txid;
+        const b = document.createElement("button");
+        b.className = "icon tx-copy";
+        b.title = b.ariaLabel = "Copy transaction ID";
+        b.innerHTML = `<svg><use href="#i-copy"/></svg>`;
+        b.onclick = async () => {
+          if (!(await copyText(t.txid))) return;
+          b.querySelector("use").setAttribute("href", "#i-check");
+          setTimeout(() => b.querySelector("use").setAttribute("href", "#i-copy"), 1600);
+        };
+        dd.append(b);
+      }
+      return [dt, dd];
+    }),
+  );
+  // inputs from coins that were never this wallet's: one line says so
+  const outside = d.inputs.filter((p) => p.sat === null).length;
+  const fromOutside = d.coinbase
+    ? [{ address: "Newly mined coins", sat: null }]
+    : outside ? [{ address: outside === 1 ? "Another wallet" : `${outside} coins from another wallet`, sat: null }] : [];
+  folded($("tx-in"), [...d.inputs.filter((p) => p.sat !== null), ...fromOutside]);
+  folded($("tx-out"), d.outputs);
+  // folded away; drawn when opened, at the width it then has
+  if (!again) $("tx-more").open = false;
+  $("tx-flow").replaceChildren();
+  $("tx-more").ontoggle = () => {
+    const open = $("tx-more").open;
+    $("tx-more").querySelector("summary").textContent = open ? "Hide diagram" : "Show diagram";
+    if (open) $("tx-flow").innerHTML = txFlow(d, incoming);
+  };
+  if ($("tx-more").open) $("tx-more").ontoggle();
+  $("tx-bump").hidden = !t.can_bump;
+  $("tx-bump").onclick = () => openBump(t);
+  if (again) $("v-tx").scrollTop = scroll;
+}
+// A big transaction (a batch payout) has hundreds of outputs: lists and the
+// diagram show this wallet's on top, up to FOLD in all, and the rest as one
+// "N more" that the list can open.
+const FOLD = 5;
+function fold(parts) {
+  const order = [...parts.filter((p) => p.mine), ...parts.filter((p) => !p.mine)];
+  if (order.length <= FOLD + 1) return [parts, []];
+  return [order.slice(0, FOLD), order.slice(FOLD)];
+}
+const sumSat = (ps) => ps.reduce((s, p) => s + (p.sat || 0), 0);
+function folded(ul, parts) {
+  const [shown, rest] = fold(parts);
+  const items = shown.map(part);
+  if (rest.length) {
+    const li = document.createElement("li");
+    li.className = "tx-fold";
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.innerHTML = `<span class="dot f-other"></span><span class="what"><span></span></span><span class="amt"></span>`;
+    li.querySelector(".what span").textContent = `${rest.length.toLocaleString("en-US")} more`;
+    li.querySelector(".amt").textContent = btc(sumSat(rest));
+    li.onclick = li.onkeydown = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter") return;
+      ul.replaceChildren(...parts.map(part));
+    };
+    items.push(li);
+  }
+  ul.replaceChildren(...items);
+}
+// Whose a coin is, for its colour in the flow and its dot in the lists
+const tone = (p) => (p.change ? "f-change" : p.mine ? "f-mine" : "f-other");
+// The transaction as a flow: coins in on the left, payments (and the fee)
+// out on the right, each band as thick as its amount, each bar saying whose
+// it is and how much. Coins from another wallet are one bar; when the wallet
+// doesn't know their amount, they're drawn as what the outputs leave over.
+function txFlow(d, incoming) {
+  const W = Math.max(240, $("tx-flow").clientWidth - 28), BAR = 6, GAP = 6, MIN = 30, PAD = 2;
+  const who = (p) => (p.change ? "Change" : p.mine ? "This wallet" : incoming ? "Someone else" : "Paid");
+  const more = (rest) => ({ v: sumSat(rest), c: "f-other", name: `${rest.length.toLocaleString("en-US")} more`, amt: btc(sumSat(rest)), t: `${rest.length} more` });
+  const [outShown, outRest] = fold(d.outputs);
+  const outs = outShown.map((p) => ({ v: p.sat, c: tone(p), name: who(p), amt: btc(p.sat), t: p.address }));
+  if (outRest.length) outs.push(more(outRest));
+  if (d.fee_sat) outs.push({ v: d.fee_sat, c: "f-fee", name: "Fee", amt: btc(d.fee_sat), t: "Fee" });
+  const total = outs.reduce((s, o) => s + o.v, 0);
+  const [inShown, inRest] = fold(d.inputs.filter((p) => p.sat !== null));
+  const ins = inShown.map((p) => ({ v: p.sat, c: tone(p), name: p.mine ? "This wallet" : "Another wallet", amt: btc(p.sat), t: p.address }));
+  if (inRest.length) ins.push(more(inRest));
+  const unknown = d.inputs.filter((p) => p.sat === null).length;
+  if (unknown) {
+    const v = Math.max(total - ins.reduce((s, x) => s + x.v, 0), 1);
+    ins.push(d.coinbase
+      ? { v, c: "f-other", name: "Newly mined", amt: "", t: "Newly mined coins" }
+      : { v, c: "f-other", name: "Another wallet", amt: unknown > 1 ? `${unknown} coins` : "", t: "Coins from another wallet" });
+  }
+  // room for every bar's label, and more for the amounts to show in
+  const n = Math.max(ins.length, outs.length);
+  const H = Math.max(150, n * (MIN + GAP) + 40);
+  const stack = (side) => {
+    const room = H - 2 * PAD - GAP * (side.length - 1);
+    const sum = side.reduce((s, x) => s + x.v, 0) || 1;
+    // the bars that get MIN take it from the rest, in proportion
+    let hs = side.map((x) => (x.v / sum) * room);
+    const small = hs.filter((h) => h < MIN).length;
+    const big = hs.filter((h) => h >= MIN).reduce((s, h) => s + h, 0);
+    const k = big ? (room - small * MIN) / big : 1;
+    hs = hs.map((h) => (h < MIN ? MIN : h * k));
+    let y = PAD;
+    return side.map((x, i) => ((x.y = y), (x.h = hs[i]), (y += hs[i] + GAP), x));
+  };
+  const L = stack(ins), R = stack(outs);
+  // the bands meet in the middle as one narrower stream, centred
+  const meet = (side) => {
+    const sum = side.reduce((s, x) => s + x.v, 0) || 1;
+    const hm = H * 0.35;
+    let y = (H - hm) / 2;
+    side.forEach((x) => ((x.my = y), (x.mh = (x.v / sum) * hm), (y += x.mh)));
+  };
+  meet(L);
+  meet(R);
+  const mid = W / 2;
+  const band = (x0, y0, h0, x1, y1, h1) => {
+    const c = (x0 + x1) / 2;
+    return `M${x0},${y0} C${c},${y0} ${c},${y1} ${x1},${y1} L${x1},${y1 + h1} C${c},${y1 + h1} ${c},${y0 + h0} ${x0},${y0 + h0} Z`;
+  };
+  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const label = (x, left) => {
+    const tx = left ? BAR + 8 : W - BAR - 8;
+    const cy = x.y + x.h / 2;
+    const one = !x.amt;
+    return `<text class="fl-name" x="${tx}" y="${one ? cy + 4 : cy - 2}" text-anchor="${left ? "start" : "end"}">${esc(x.name)}</text>` +
+      (one ? "" : `<text class="fl-amt" x="${tx}" y="${cy + 12}" text-anchor="${left ? "start" : "end"}">${esc(x.amt)}</text>`);
+  };
+  const side = (xs, left) =>
+    xs.map((x) => {
+      const b = left ? band(BAR, x.y, x.h, mid, x.my, x.mh) : band(mid, x.my, x.mh, W - BAR, x.y, x.h);
+      return `<g><title>${esc(x.t)}</title><path class="fl-band ${x.c}" d="${b}"/>` +
+        `<rect class="fl-bar ${x.c}" x="${left ? 0 : W - BAR}" y="${x.y}" width="${BAR}" height="${x.h}" rx="2"/>${label(x, left)}</g>`;
+    });
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Where this transaction's bitcoin came from and went">${[...side(L, true), ...side(R, false)].join("")}</svg>`;
+}
+function part(p) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="dot ${p.sat === null ? "f-other" : tone(p)}"></span><span class="what"><span></span></span><span class="amt"></span>`;
+  const what = li.querySelector(".what span");
+  if (p.sat === null) {
+    what.textContent = p.address;
+    what.className = "muted";
+  } else {
+    what.textContent = shortAddr(p.address);
+    what.title = p.address;
+    what.className = "mono";
+  }
+  if (p.mine) {
+    const tag = document.createElement("small");
+    tag.className = "yours";
+    tag.textContent = p.change ? "Change" : "This wallet";
+    li.querySelector(".what").append(tag);
+  }
+  li.querySelector(".amt").textContent = p.sat === null ? "" : btc(p.sat);
+  return li;
 }
 
 // What the Activity list says while it has nothing to list: still looking,
@@ -828,6 +1041,13 @@ async function sync() {
     $("w-synced").title = `Finished at ${new Date().toLocaleTimeString()}`;
     $("w-synced").hidden = false;
     renderOverview(o);
+    // an open transaction shows what the sync found (confirmed, or replaced
+    // by a Speed up), unless its label is being edited
+    if (currentView === "tx" && !$("v-tx").querySelector("input.note")) {
+      const row = o.txs.find((x) => x.txid === openTxid);
+      if (row) openTx(row, true);
+      else show("wallet");
+    }
     // payments just found may move Receive on, or allow more new addresses
     if (currentView === "receive") call("receive_address").then(showReceive, () => {});
     if (currentView === "send") loadCoins(true); // spent coins go, new ones come
