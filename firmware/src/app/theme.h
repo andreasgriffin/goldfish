@@ -12,7 +12,7 @@ LV_FONT_DECLARE(rethink_32);
 LV_FONT_DECLARE(mono_16);
 LV_FONT_DECLARE(mono_22);
 LV_FONT_DECLARE(mono_26);
-LV_FONT_DECLARE(icons_17);   // the full-screen QR button and the scan screens' rotate button
+LV_FONT_DECLARE(icons_17);   // the full-screen QR button, the rotate buttons, the passphrase's eye
 LV_FONT_DECLARE(icons_34);
 LV_FONT_DECLARE(icons_40);
 LV_IMAGE_DECLARE(goldfish_logo);     // home and wallet logo, from marketing/mascot/goldfish-mark.svg (images/svg2c.py)
@@ -54,7 +54,8 @@ LV_IMAGE_DECLARE(usb_off_13);        // Home: USB is power only, from images/usb
 #define ICON_HEADS        "\xEE\x91\xAD"   // user-round: a head
 #define ICON_TAILS        "\xEE\x87\xB2"   // binary: the number side
 #define ICON_MAXIMIZE     "\xEE\x84\x96"   // maximize, icons_17 only: full-screen QR
-#define ICON_ROTATE       "\xEE\x85\x8D"   // rotate-cw, icons_17 only: turn the camera around
+#define ICON_ROTATE       "\xEE\x85\x8D"   // rotate-cw, icons_17 only: turn the camera around, turn the typing screens
+#define ICON_EYE_OFF      "\xEE\x82\xBF"   // eye-off, icons_17 only: the passphrase is hidden (ICON_EYE: it is shown)
 #define ICON_ZOOM_IN      "\xEE\x86\xB6"   // zoom-in, icons_17 only: full-screen QR, larger squares
 #define ICON_ZOOM_OUT     "\xEE\x86\xB7"   // zoom-out, icons_17 only: full-screen QR, smaller squares
 

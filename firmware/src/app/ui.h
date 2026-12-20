@@ -26,6 +26,8 @@
 //        and no passphrase set: asks once whether there is one (-> Passphrase -> the scanner)
 //   Home -> Enter words (12, or 24 from the first word) -> one screen per word (Back shows the
 //        word entered there) -> Wallet
+//   Enter words and Passphrase, the two with a keyboard: the button at the right of the bar
+//        turns the screen on its side (wider keys) and back; every other screen is upright
 //   Scan seed -> held still on written words (a photo of the backup)
 //        -> (hold still: a second, sharper picture) -> Words found (the photo, each
 //        word boxed) -> Read (or Retake: back to Scan seed) -> Reading words -> Check words (12 or 24, from how many were found): the
@@ -93,6 +95,9 @@ void ui_build();               // shows the home screen
 void platform_reboot_to_bootloader();
 // Backlight in percent (100 = full). One per target.
 void platform_backlight(int percent);
+// The display was set to 320x240 (on) or back to 240x320: turn the panel and
+// the touches to match. On: the upright screen's right edge is the top. One per target.
+void platform_landscape(bool on);
 void ui_goto(UiScreen s);
 // Brightness panel (drag down from the top edge on any screen): open or close it.
 void ui_brightness_panel(bool open);
@@ -149,3 +154,5 @@ const char *ui_child_number();        // the child number as typed
 // "Del", "abc", "ABC", "123", "#+=", "OK" (asks to confirm, then derives the key); "Clear" for the control
 // in the field that empties it.
 void ui_passphrase_key(const char *key);
+// The turn button on Enter words and Passphrase: landscape, and back.
+void ui_turn();

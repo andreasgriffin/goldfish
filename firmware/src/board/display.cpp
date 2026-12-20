@@ -1,4 +1,5 @@
 #include "display.h"
+#include "touch.h"
 #include <Arduino.h>
 #include "hardware/spi.h"
 #include "hardware/pwm.h"
@@ -74,6 +75,17 @@ static void set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
     cmd(0x2A); data(xa, 4);
     cmd(0x2B); data(ya, 4);
     cmd(0x2C);
+}
+
+// The app turned its screen (320x240): the panel takes columns as rows (MV),
+// so the picture's top is the upright screen's right edge. MX off with it:
+// the turn alone already undoes this panel's mirrored columns. LVGL draws
+// the whole screen again after it.
+void platform_landscape(bool on) {
+    cmd(0x36);
+    uint8_t v = on ? 0x28 : 0x48;
+    data(&v, 1);
+    touch_landscape(on);
 }
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *a, uint8_t *px) {

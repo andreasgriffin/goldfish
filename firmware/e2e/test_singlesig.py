@@ -616,6 +616,71 @@ def test_passphrase_del_takes_one_and_clear_takes_all(dev):
     assert not any(t == "Clear" for t in dev.texts())
 
 
+def test_typing_screens_turn_on_their_side(dev):
+    """The button at the right of the bar on Enter words and Passphrase turns
+    the screen on its side (320 across, wider keys) and back, with what was
+    typed; the next typing screen comes up the same way, every other screen
+    upright; and what is typed turned loads the same wallet."""
+    key_width = lambda: next(w.x2 - w.x1 for w in dev.widgets() if w.kind == "key" and w.text == "q")
+    field = lambda: next(t for t in dev.texts() if t.endswith("_"))
+    dev.tap("Enter words")
+    upright = key_width()
+    assert dev.screenshot().size == (240, 320)
+    dev.tap_icon("ROTATE")
+    assert dev.screen == "ENTER_WORDS" and dev.screenshot().size == (320, 240)
+    assert key_width() > upright * 1.3
+    assert "1 of 12" in dev.texts() and "24 words" in dev.texts()
+    dev.cmd("tap 60 26")                         # the field's start, in the back arrow's reach: back
+    assert dev.screen == "HOME"
+    dev.tap("Enter words")                       # turned, as it was left
+    assert dev.screenshot().size == (320, 240)
+    type_words(dev, "crew")
+    assert "2 of 12" in dev.texts()              # the next word: still turned
+    for letter in "mar":
+        dev.key(letter)
+    dev.tap_icon("ROTATE")                       # back upright, the letters kept
+    assert dev.screenshot().size == (240, 320) and key_width() == upright
+    assert "Word 2 of 12" in dev.texts() and field() == "mar_"
+    dev.tap_icon("ROTATE")
+    assert field() == "mar_" and "marble" in dev.texts()
+    dev.tap("marble")
+    type_words(dev, " ".join(MNEMONIC.split()[2:11]))
+    assert "12 of 12" in dev.texts() and "fits the checksum" in dev.texts()
+    dev.back()                                   # asks over the turned screen
+    for _ in range(11):
+        dev.back()
+    assert "Discard these words?" in dev.text()
+    dev.tap("Cancel")
+    type_words(dev, MNEMONIC)
+    assert dev.screen == "WALLET" and dev.screenshot().size == (240, 320)
+    assert fingerprint_on_screen(dev) == Seed(MNEMONIC).fingerprint
+
+    dev.tap("Wallet options")
+    assert dev.screenshot().size == (240, 320)
+    dev.tap("Passphrase")                        # a typing screen again: turned, as it was left
+    assert dev.screenshot().size == (320, 240)
+    assert "Letters, digits and symbols" in dev.texts()
+    dev.cmd("tap 60 26")
+    assert dev.screen == "WALLET_OPTIONS"
+    dev.tap("Passphrase")
+    dev.key("ABC")
+    for letter in "TREZOR":
+        dev.key(letter)
+    assert field() == "TREZOR_"
+    dev.tap_icon("EYE")                          # shown: the open eye hides it
+    assert field() == "******_"
+    dev.tap_icon("EYE_OFF")                      # hidden: the crossed-out eye shows it again
+    dev.tap("Clear")
+    assert field() == "_"
+    for letter in "TREZOR":
+        dev.key(letter)
+    dev.key("OK")
+    assert "Use this passphrase?" in dev.text() and "TREZOR" in dev.texts()
+    dev.tap("Use")
+    assert dev.screen == "WALLET" and dev.screenshot().size == (240, 320)
+    assert fingerprint_on_screen(dev) == Seed(MNEMONIC, "TREZOR").fingerprint
+
+
 def test_back_shows_the_word_entered_there(dev):
     """Enter words: Back shows the previous word in the field, not an empty
     one, and going forward again shows the words already entered after it.

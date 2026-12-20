@@ -37,6 +37,9 @@ constexpr uint32_t UP_MS = 40;
 static bool down;
 static uint32_t seen;                // when a finger was last reported
 static int32_t last_x, last_y;
+static bool landscape;
+
+void touch_landscape(bool on) { landscape = on; }
 
 static void read_cb(lv_indev_t *, lv_indev_data_t *data) {
     uint8_t r[5];  // fingers, XH, XL, YH, YL
@@ -45,8 +48,10 @@ static void read_cb(lv_indev_t *, lv_indev_data_t *data) {
         int32_t y = ((r[3] & 0x0F) << 8) | r[4];
         // TODO: confirm orientation on hardware. The demo maps landscape as
         // (y, 240 - x), which implies the raw axes are native portrait.
-        last_x = LV_CLAMP(0, x, LCD_W - 1);
-        last_y = LV_CLAMP(0, y, LCD_H - 1);
+        x = LV_CLAMP(0, x, LCD_W - 1);
+        y = LV_CLAMP(0, y, LCD_H - 1);
+        last_x = landscape ? y : x;                // as display.cpp turns the picture
+        last_y = landscape ? LCD_W - 1 - x : y;
         down = true;
         seen = millis();
     } else if (down && millis() - seen >= UP_MS) {

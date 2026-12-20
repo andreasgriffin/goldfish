@@ -129,6 +129,17 @@ the word entered on the screen before, to accept again or change, and going
 forward again shows the words already entered after it; Back from the first
 word asks before they are forgotten.
 
+The two screens with a keyboard, Enter words and Passphrase, have a turn button
+at the right of the bar: it turns the screen on its side (320×240, the upright
+screen's right edge on top), where the keys are about a third wider, and back,
+keeping what was typed. Turned, the field sits in the bar beside the back arrow
+(Enter words shows "3 of 12" in it; a long passphrase shows its end), and the
+confirmations come up the same way. The choice is kept in RAM until the cable
+comes out, so the next word and the next typing screen open as the last one
+was left; every other screen is upright.
+
+![Enter words turned on its side](docs/screens/26b_restore_turned.png)
+
 Scan seed reads a handwritten backup, on any paper (plain, ruled, a printed card; one or more
 columns; numbered or not). A SeedQR is also read, as soon as it is in view. For written
 words, fit the page in view and hold still: after about 4 seconds with no QR
@@ -225,8 +236,8 @@ was. On the board this is untested: the band capture, its timing and the
 reading speed are unmeasured.
 
 Passphrase (in Wallet options) opens a keyboard for a BIP-39 passphrase (the "25th word"):
-letters, digits and all ASCII symbols, up to 64 characters, with a Show/Hide
-switch. Every key, the layer keys and OK included, acts when the finger
+letters, digits and all ASCII symbols, up to 64 characters, with an eye in the
+bar that hides the text (crossed out while it is hidden) and shows it again. Every key, the layer keys and OK included, acts when the finger
 lifts and doesn't repeat while held, so Del takes one character a tap; Clear
 in the field empties it. OK shows the passphrase once more, in full, to confirm: every passphrase
 gives a wallet, so a typo can't be told from the right one afterwards. Then the
@@ -634,7 +645,9 @@ before finalizing the transaction. Coins are made up; nothing is broadcast.
   a transaction whose key has fingerprint `00000000` or no key path; 9 outputs;
   SIGHASH_NONE; a payment to bare multisig;
   a passphrase typed on the keyboard giving the key and signatures embit
-  derives from the same words and passphrase, and removed again; a BIP-85
+  derives from the same words and passphrase, and removed again; Enter words
+  and Passphrase turned on their side and back, the letters kept, loading the
+  same wallet; a BIP-85
   child from the keypad signing with Use it, and its Export: the Standard and
   Compact SeedQRs read off the screen give embit's child, Cancel on the warning
   goes back to the list, and Words shows the same words; the largest
