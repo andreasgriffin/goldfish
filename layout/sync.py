@@ -55,7 +55,7 @@ GITHUB = "https://github.com/getAlby/goldfish"
 
 def nav_links(root, here):
     """The nav's links, then the same ones as the rows of the phone's menu (layout.css shows one or the other)."""
-    pages = [("How it works", f"{root}#how", None), ("Build one", f"{root}parts/", None),
+    pages = [("How it works", f"{root}#how", None), ("Get yours", f"{root}parts/", None),
              ("Wallet", "./" if here == "wallet" else f"{root}wallet/", "wallet"),
              ("Blog", f"{root}blog/", "blog")]
     lines, rows = [], []
