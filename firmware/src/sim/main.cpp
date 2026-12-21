@@ -439,6 +439,7 @@ static int run_shots(const char *dir) {
     wallet_wipe();
     cam_override = false;
     ui_seed_entry(UI_NEW_SEED, 12); pump(300); save(dir, "15_new_seed");
+    ui_words_menu(); pump(300); save(dir, "15c_new_seed_menu");   // the three dots: Seed words 12 | 24
     ui_seed_entry(UI_NEW_SEED, 24); pump(300); save(dir, "15b_new_seed_24");
     const char *rolls = "12345612345612345612345612345612345612345612345612";
     ui_seed_entry(UI_ENTROPY_DICE, 12);

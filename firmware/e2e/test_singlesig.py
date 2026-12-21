@@ -525,14 +525,16 @@ def test_24_words_by_hand(dev):
 
 
 def test_new_24_word_seed(dev):
-    """New seed's "Make it 24 words": 24 words take 99 rolls, Back keeps the
+    """New seed's menu, Seed words 12 | 24: 24 words take 99 rolls, Back keeps the
     length, Home starts at 12 again, and Seed ready's Enter words starts at 24
     and loads the words written down."""
     dev.tap("Create new seed")
     assert "50 rolls of one die" in dev.texts()
-    dev.tap("Make it 24 words")
+    assert not any("24 words" in t for t in dev.texts())   # only in the menu
+    words_menu(dev)
+    assert "Turn screen" not in dev.texts()      # New seed has no keyboard to turn
+    dev.tap("24")
     assert "99 rolls of one die" in dev.texts() and "256 coin flips" in dev.texts()
-    assert "12 words instead" in dev.texts()
     dev.tap("Dice rolls")
     dev.back()
     assert dev.screen == "NEW_SEED" and "99 rolls of one die" in dev.texts()
@@ -540,7 +542,8 @@ def test_new_24_word_seed(dev):
     dev.tap("Create new seed")
     assert "50 rolls of one die" in dev.texts()
 
-    dev.tap("Make it 24 words")
+    words_menu(dev)
+    dev.tap("24")
     dev.tap("Dice rolls")
     for roll in "645222226616263614466115246463416352633156361233613126524335632154262342652453525216233656242341433":
         dev.tap_icon("DICE_" + roll)
@@ -697,7 +700,7 @@ def test_passphrase_del_takes_one_and_clear_takes_all(dev):
 
 
 def test_typing_screens_turn_on_their_side(dev):
-    """The button at the right of the bar on Enter words and Passphrase turns
+    """Turn screen in the menu at the right of the bar on Enter words and Passphrase turns
     the screen on its side (320 across, wider keys) and back, with what was
     typed; the next typing screen comes up the same way, every other screen
     upright; and what is typed turned loads the same wallet."""
@@ -742,7 +745,15 @@ def test_typing_screens_turn_on_their_side(dev):
     assert dev.screenshot().size == (240, 320)
     dev.tap("Passphrase")                        # a typing screen again: turned, as it was left
     assert dev.screenshot().size == (320, 240)
-    assert "Letters, digits and symbols" in dev.texts()
+    assert "Letters, digits and symbols" not in dev.texts()   # the keys say it; it took two lines
+    words_menu(dev)
+    assert "Seed words" not in dev.texts()       # only Turn screen here
+    dev.tap("Turn screen")
+    assert dev.screen == "PASSPHRASE" and dev.screenshot().size == (240, 320)
+    assert "Letters, digits and symbols" in dev.texts()   # upright it fits
+    words_menu(dev)
+    dev.tap("Turn screen")
+    assert dev.screenshot().size == (320, 240)
     dev.cmd("tap 60 26")
     assert dev.screen == "WALLET_OPTIONS"
     dev.tap("Passphrase")

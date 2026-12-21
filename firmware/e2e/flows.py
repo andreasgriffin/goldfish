@@ -22,7 +22,7 @@ def type_words(dev, mnemonic):
 
 
 def words_menu(dev):
-    """Enter words: open the menu under the three dots at the right of the bar."""
+    """New seed or Enter words: open the menu under the three dots at the right of the bar."""
     dev.cmd("tap %d 26" % (dev.screenshot().size[0] - 22))
 
 

@@ -143,8 +143,7 @@ stays as it was left for the next word.
 ![Enter words, a word by its number](docs/screens/26c_restore_numbers.png)
 
 The two screens with a keyboard, Enter words and Passphrase, can be turned
-(Turn screen in Enter words' menu, a turn button at the right of Passphrase's
-bar): the screen goes on its side (320×240, the upright
+(Turn screen in the menu under the three dots at the right of the bar): the screen goes on its side (320×240, the upright
 screen's right edge on top), where the keys are about a third wider, and back,
 keeping what was typed. Turned, the field sits in the bar beside the back arrow
 (Enter words shows "3 of 12" right of it; a long passphrase shows its end), and the
@@ -265,7 +264,7 @@ then all use the passphrase wallet. Back up still writes the seed alone:
 the passphrase is never part of a backup. Characters outside ASCII and a
 passphrase QR aren't supported.
 
-New seed makes a 12-word seed ("Make it 24 words" under the rows for 24;
+New seed makes a 12-word seed (Seed words 12 | 24 in the menu under the three dots for 24;
 12 again when opened from Home) and its backup. Seed ready offers Use it, which
 loads it, or Enter words, which drops it and types it in again from what you
 wrote, which tests the backup. The device has no RNG of any kind, not even in tests: every bit
