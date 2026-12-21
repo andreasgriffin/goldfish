@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Goldfish backup cards</title>
-<meta name="description" content="Print blank backup cards for a 12-word seed: a SeedQR grid to fill in by hand, and word cards.">
+<meta name="description" content="Print blank backup cards for a 12- or 24-word seed: a SeedQR grid to fill in by hand, and word cards.">
 <link rel="canonical" href="https://goldfish.getalby.com/cards/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Goldfish">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Goldfish backup cards">
-<meta property="og:description" content="Print blank backup cards for a 12-word seed: a SeedQR grid to fill in by hand, and word cards.">
+<meta property="og:description" content="Print blank backup cards for a 12- or 24-word seed: a SeedQR grid to fill in by hand, and word cards.">
 <meta property="og:url" content="https://goldfish.getalby.com/cards/">
 <meta property="og:image" content="https://goldfish.getalby.com/img/social/cards.png">
 <meta property="og:image:width" content="1200">
@@ -23,8 +23,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!-- Blank backup cards to print and fill in by hand while the signer shows the
      seed. The QR grid matches the device's "Part n of m" screens: columns A..,
-     rows 1.., heavier lines on the part edges (5+5+5+6). 12-word seeds only
-     (a 21x21 Compact SeedQR).
+     rows 1.., heavier lines on the part edges (5+5+5+6 for 21x21, five 5s for
+     25x25). A 12-word seed is a 21x21 Compact SeedQR, a 24-word one 25x25.
      Self-contained on purpose: no fonts, scripts or requests from anywhere else,
      so it can be saved and printed offline. -->
 <style>
@@ -151,6 +151,7 @@
   .card.wc { flex-direction: column; padding: 4.5mm 5mm 4mm; gap: 2.5mm; }
   .wc .top { display: flex; align-items: center; justify-content: space-between; }
   .wc .list { flex: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 1fr); column-gap: 6mm; }
+  .wc .list.w24 { grid-template-rows: repeat(8, 1fr); column-gap: 4mm; }
   .wc .word { display: flex; align-items: flex-end; gap: 2mm; border-bottom: .2mm solid var(--line); }
   .wc .n { font-size: 2.4mm; font-weight: 600; color: var(--ink); width: 3.6mm; text-align: right; padding-bottom: .9mm;
            font-variant-numeric: tabular-nums; }
@@ -222,13 +223,19 @@
     <a href="../start/"><i>5</i><span>First use</span></a>
   </nav>
   <h1>Backup cards</h1>
-  <p class="lede">Blank cards for a 12-word seed, to print and fill in by hand while Goldfish shows it. Print them blank:
+  <p class="lede">Blank cards for a 12- or 24-word seed, to print and fill in by hand while Goldfish shows it. Print them blank:
      never type words or fill in a QR on a computer.</p>
 
+  <div class="row"><span>Seed</span>
+    <fieldset id="words">
+      <label class="opt"><input type="radio" name="words" value="12" checked> 12 words <small>21×21 QR</small></label>
+      <label class="opt"><input type="radio" name="words" value="24"> 24 words <small>25×25 QR</small></label>
+    </fieldset>
+  </div>
   <div class="row"><span>Format</span>
     <fieldset id="layout">
-      <label class="opt"><input type="radio" name="layout" value="page" checked> Full page <small>5 mm squares</small></label>
-      <label class="opt"><input type="radio" name="layout" value="card"> Wallet card <small>2 mm squares, fine pen</small></label>
+      <label class="opt"><input type="radio" name="layout" value="page" checked> Full page <small id="page-size">5 mm squares</small></label>
+      <label class="opt"><input type="radio" name="layout" value="card"> Wallet card <small id="card-size">2 mm squares, fine pen</small></label>
     </fieldset>
   </div>
   <div class="row"><span>Text</span>
@@ -265,7 +272,7 @@ function blockEdge(m, n) { const bs = Math.floor(n / 5); return m === 0 || m ===
 // The squares that are the same in every Compact SeedQR of this size, so they
 // come pre-printed: the three finder squares with the light border around them,
 // the timing row and column between them, the always-dark module next to the
-// bottom-left finder. Map from row * n + col to dark. The format bits depend on the mask the firmware picks
+// bottom-left finder, and on 25x25 the alignment square. Map from row * n + col to dark. The format bits depend on the mask the firmware picks
 // for each seed (qrcodegen_Mask_AUTO), so those are left to fill in.
 function fixedModules(n) {
   const fixed = new Map(), set = (r, c, dark) => fixed.set(r * n + c, dark);
@@ -278,6 +285,10 @@ function fixedModules(n) {
   square(0, 0, 7); square(0, n - 7, 7); square(n - 7, 0, 7);
   for (let i = 8; i < n - 8; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
   set(n - 8, 8, true);
+  if (n === 25) {                               // version 2's alignment square, centred on (18, 18)
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++)
+      set(16 + r, 16 + c, Math.min(r, c, 4 - r, 4 - c) !== 1);
+  }
   return fixed;
 }
 
@@ -332,7 +343,8 @@ function gridSvg(n, cell, { qz = 3, all = false, sparse = false, ticks = true } 
 const BOXES = `<span class="boxes">${'<b></b>'.repeat(8)}</span>`;
 const PAPER = [210, 279.4];   // --pw and --ph in the CSS
 const MARGIN = 14;
-const N = 21;   // a 12-word Compact SeedQR
+// Words on the seed: 12 (a 21x21 Compact SeedQR) or 24 (25x25).
+const words = () => +document.querySelector('[name=words]:checked').value;
 
 const strip = () => `<div class="strip">
     <div><span class="cap">Fingerprint</span>${BOXES}</div>
@@ -363,10 +375,13 @@ const store = `<div class="store">
     ${tip('check', 'Check yearly', 'Scan the word card with <b>Scan</b> and compare the fingerprint. If it struggles, make a new one.')}
   </div>`;
 
+// A full page's square: as big as the paper allows, with room for the header,
+// strip, steps and storage notes (~117 mm): big squares are easier to fill neatly.
+const pageCell = (n, [pw, ph]) => Math.min((pw - 2 * MARGIN) / (n + 6), (ph - 2 * MARGIN - 117) / (n + 6));
+const mm = (x) => x.toFixed(1).replace(/\.0$/, '');
+
 function qrPage(n, [pw, ph]) {
-  // As big as the paper allows, with room for the header, strip, steps and
-  // storage notes (~117 mm): big squares are easier to fill neatly.
-  const span = n + 6, cell = Math.min((pw - 2 * MARGIN) / span, (ph - 2 * MARGIN - 117) / span);
+  const cell = pageCell(n, [pw, ph]);
   const parts = Math.floor(n / 5) ** 2;
   return `${alert}
     <div class="body">
@@ -406,36 +421,39 @@ function qrCard(n) {
   ]);
 }
 
-function wordCard() {
-  let words = '';
-  for (let i = 1; i <= 12; i++) words += `<div class="word"><span class="n">${i}</span></div>`;
+function wordCard(w) {
+  let rows = '';
+  for (let i = 1; i <= w; i++) rows += `<div class="word"><span class="n">${i}</span></div>`;
   const card = `<div class="card wc">
       <div class="top"><span class="cap">Fingerprint</span>${BOXES}</div>
-      <div class="list">${words}</div>
+      <div class="list${w === 24 ? ' w24' : ''}">${rows}</div>
     </div>`;
   return section('Word card', card, [
-    ['Write in order', 'The signer shows all 12 on one list. Number by number, no gaps.'],
+    ['Write in order', `The signer shows all ${w} on one list. Number by number, no gaps.`],
     ['Write in capitals', 'Block capitals read best. The first four letters of each word are enough.'],
     ['Check each word', 'Compare it with the signer\'s screen before you go on. Then cut on the grey line.'],
   ]);
 }
 
-function walletPage(n) {
+function walletPage(w, n) {
   return `${alert}
-    <div class="body">${wordCard()}${qrCard(n)}</div>
+    <div class="body">${wordCard(w)}${qrCard(n)}</div>
     ${store}`;
 }
 
-function wordPage() {
+function wordPage(w) {
   return `${alert}
-    <div class="body">${wordCard()}</div>
+    <div class="body">${wordCard(w)}</div>
     ${store}`;
 }
 
 function render() {
   const layout = document.querySelector('[name=layout]:checked').value;
+  const w = words(), n = w === 24 ? 25 : 21;
+  document.getElementById('page-size').textContent = `${mm(pageCell(n, PAPER))} mm squares`;
+  document.getElementById('card-size').textContent = `${mm(54 / (n + 6))} mm squares, fine pen`;
   // The wallet card and the word card share one sheet; the full page gets its own.
-  const pages = layout === 'page' ? [wordPage(), qrPage(N, PAPER)] : [walletPage(N)];
+  const pages = layout === 'page' ? [wordPage(w), qrPage(n, PAPER)] : [walletPage(w, n)];
   document.getElementById('sheets').classList.toggle('plain', document.getElementById('plain').checked);
   document.getElementById('sheets').innerHTML =
     pages.map(p => `<section class="sheet">${p}</section>`).join('');

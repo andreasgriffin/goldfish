@@ -21,10 +21,16 @@ def type_words(dev, mnemonic):
         dev.tap(word)
 
 
+def words_menu(dev):
+    """Enter words: open the menu under the three dots at the right of the bar."""
+    dev.cmd("tap %d 26" % (dev.screenshot().size[0] - 22))
+
+
 def load_by_words(dev, mnemonic):
     dev.tap("Enter words")
     if len(mnemonic.split()) == 24:
-        dev.tap("24 words")
+        words_menu(dev)
+        dev.tap("24")              # Seed words 12 | 24
     type_words(dev, mnemonic)
     assert dev.screen == "WALLET", dev.text()
 

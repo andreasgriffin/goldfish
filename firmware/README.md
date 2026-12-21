@@ -122,22 +122,27 @@ about, blowing the odd bubble and now and then thinking out loud ("Where was
 I?"), with the backlight at 10% (or the setting, if lower), which also hides the fingerprint.
 A tap brings the screen back at the set brightness and presses nothing.
 
-Enter words restores from a words backup: type each word. It starts at 12
-words; a 24-word backup taps "24 words" on the first word. The keyboard only offers letters that lead to a word and, on the last
-word, only words with a valid checksum. The seed loads right away. Back shows
+Enter words restores from a words backup: type each word. It starts at 12;
+the three dots at the right of the bar open a menu, where Seed words 12 | 24 changes the length on any word and keeps
+the words entered (back to 12 past word 12 goes to word 12 and keeps the
+words after it, so switching back to 24 brings them back). The keyboard
+only offers letters that lead to a word and, on the last word, only words
+with a valid checksum. The seed loads right away. Back shows
 the word entered on the screen before, to accept again or change, and going
 forward again shows the words already entered after it; Back from the first
 word asks before they are forgotten.
 
-The two screens with a keyboard, Enter words and Passphrase, have a turn button
-at the right of the bar: it turns the screen on its side (320×240, the upright
+The two screens with a keyboard, Enter words and Passphrase, can be turned
+(Turn screen in Enter words' menu, a turn button at the right of Passphrase's
+bar): the screen goes on its side (320×240, the upright
 screen's right edge on top), where the keys are about a third wider, and back,
 keeping what was typed. Turned, the field sits in the bar beside the back arrow
-(Enter words shows "3 of 12" in it; a long passphrase shows its end), and the
+(Enter words shows "3 of 12" right of it; a long passphrase shows its end), and the
 confirmations come up the same way. The choice is kept in RAM until the cable
 comes out, so the next word and the next typing screen open as the last one
 was left; every other screen is upright.
 
+![Enter words' menu](docs/screens/26c_restore_menu.png)
 ![Enter words turned on its side](docs/screens/26b_restore_turned.png)
 
 Scan seed reads a handwritten backup, on any paper (plain, ruled, a printed card; one or more
@@ -250,7 +255,8 @@ then all use the passphrase wallet. Back up still writes the seed alone:
 the passphrase is never part of a backup. Characters outside ASCII and a
 passphrase QR aren't supported.
 
-New seed makes a 12-word seed and its backup. Seed ready offers Use it, which
+New seed makes a 12-word seed ("Make it 24 words" under the rows for 24;
+12 again when opened from Home) and its backup. Seed ready offers Use it, which
 loads it, or Enter words, which drops it and types it in again from what you
 wrote, which tests the backup. The device has no RNG of any kind, not even in tests: every bit
 comes from the user and can be re-checked offline.
@@ -258,11 +264,11 @@ comes from the user and can be re-checked offline.
 - A dice, coin or number key keeps its pressed colour for half a second after
   the finger lifts: the finger covers the key until then, and this shows which
   one registered.
-- Dice: 50 rolls; coins: 128 flips (heads = 1). The input
+- Dice: 50 rolls for 12 words, 99 for 24; coins: 128 or 256 flips (heads = 1). The input
   string is hashed with SHA256, same as SeedSigner and bitcoiner.guide/seed,
   so the result can be checked there.
-- Draw words: e.g. from a box. Type the first 11 words, then flip a
-  coin for each of the 7 free bits of the last word. The
+- Draw words: e.g. from a box. Type the first 11 words (23 for 24), then flip a
+  coin for each of the 7 free bits of the last word (3 for 24). The
   flips are the bits themselves, so the last word can be checked by hand.
 
 Once the last roll or flip is in (not before: stats shown while typing nudge
@@ -290,7 +296,7 @@ without repeated neighbours, every one with face counts 9, 9, 8, 8, 8, 8, and
 
 Then an offline warning, the words to write down on one scrolling list ("Written down" works once
 it has been scrolled to its end), and the fingerprint to write on the backup ("Seed ready" only shows with it). Use it loads the seed (-> Wallet); Enter words
-wipes it and opens Enter words, so the seed is loaded from what you wrote, which checks the backup.
+wipes it and opens Enter words at the seed's length (12 or 24), so the seed is loaded from what you wrote, which checks the backup.
 
 Back up lists the ways to copy a seed off the device: Words, SeedQR,
 Word numbers and Hole punch. It is in Wallet options, for whatever seed is loaded, and on Seed ready
@@ -328,7 +334,7 @@ and row numbers like the card's grid (21×21 splits 5+5+5+6, so no thin
 edge parts). Each part shows one ring of its neighbours greyed, to line up
 with what is already on the card; squares a card template pre-prints (the finder
 squares, the timing lines, the fixed dark module, and the alignment square on
-25×25) are hatched. The blank 12-word cards in [`cards/`](../cards) come with
+25×25) are hatched. The blank cards in [`cards/`](../cards) (12 or 24 words) come with
 them printed. Scanning the finished card checks it.
 
 Child seed derives a [BIP-85](https://github.com/bitcoin/bips/blob/master/bip-0085.mediawiki)

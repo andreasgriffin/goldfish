@@ -438,7 +438,8 @@ static int run_shots(const char *dir) {
     // words, copy a QR card and check it. New seed never loads the seed.
     wallet_wipe();
     cam_override = false;
-    ui_goto(UI_NEW_SEED); pump(300); save(dir, "15_new_seed");
+    ui_seed_entry(UI_NEW_SEED, 12); pump(300); save(dir, "15_new_seed");
+    ui_seed_entry(UI_NEW_SEED, 24); pump(300); save(dir, "15b_new_seed_24");
     const char *rolls = "12345612345612345612345612345612345612345612345612";
     ui_seed_entry(UI_ENTROPY_DICE, 12);
     for (int i = 0; i < 23; i++) ui_entropy_input(rolls[i]);
@@ -485,7 +486,10 @@ static int run_shots(const char *dir) {
     // Restore from words: loads straight away, then Back up: word numbers, and the SeedQR with an
     // optional card check.
     ui_goto(UI_HOME);
+    ui_seed_entry(UI_ENTER_WORDS, 24); pump(300); save(dir, "26b_restore_24");
     ui_seed_entry(UI_ENTER_WORDS, 12); pump(300); save(dir, "26_restore");
+    ui_words_menu(); pump(300); save(dir, "26c_restore_menu");   // the three dots: Turn screen, Seed words 12 | 24
+    ui_seed_entry(UI_ENTER_WORDS, 12);
     ui_turn(); pump(300); save(dir, "26b_restore_turned");   // on its side: 320x240
     ui_turn();
     const char *words[] = {"crew", "marble", "private", "differ", "race", "truly", "blush", "basket", "crater", "affair", "prepare"};

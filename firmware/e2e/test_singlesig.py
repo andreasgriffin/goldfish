@@ -10,7 +10,7 @@ from embit.psbt import PSBT
 from embit.script import Script
 
 from flows import (address_on_screen, connect_wallet, fingerprint_on_screen, load_by_qr, load_by_words,
-                   review_and_sign, type_words, verify_address)
+                   review_and_sign, type_words, verify_address, words_menu)
 from hostwallet import NET, Seed, Wallet, psbt_parts, read_psbt, seedqr
 
 MNEMONIC = "crew marble private differ race truly blush basket crater affair prepare unique"
@@ -495,11 +495,72 @@ def test_signed_qr_size_too_coarse_says_so(dev):
 
 
 def test_24_words_by_hand(dev):
-    """Enter words starts at 12; "24 words" on the first word switches for a
-    24-word backup, and the seed loads like any other."""
-    words = "zoo " * 23 + "vote"
-    load_by_words(dev, words)
-    assert fingerprint_on_screen(dev) == Seed(words).fingerprint
+    """Enter words starts at 12; Seed words 12 | 24 in its menu changes the
+    length at any word and keeps the words entered. Back to 12 past word 12
+    goes to word 12 and keeps the words after it, so 24 again brings them
+    back. A 24-word seed loads like any other."""
+    words = ("zoo " * 23 + "vote").split()
+    field = lambda: next(t for t in dev.texts() if t.endswith("_"))
+    dev.tap("Enter words")
+    type_words(dev, " ".join(words[:5]))
+    assert "Word 6 of 12" in dev.text()
+    dev.key("z")
+    words_menu(dev)
+    dev.tap("24")
+    assert "Word 6 of 24" in dev.text() and field() == "z_"   # letters typed stay too
+    dev.key("Del")
+    type_words(dev, " ".join(words[5:14]))
+    assert "Word 15 of 24" in dev.text()
+    words_menu(dev)
+    dev.tap("12")
+    assert "Word 12 of 12" in dev.text()
+    words_menu(dev)
+    dev.tap("24")
+    assert "Word 12 of 24" in dev.text() and field() == "zoo_"
+    dev.tap("zoo")
+    assert "Word 13 of 24" in dev.text() and field() == "zoo_"   # words 13-14 survived the tap on 12
+    type_words(dev, " ".join(words[12:]))
+    assert dev.screen == "WALLET"
+    assert fingerprint_on_screen(dev) == Seed(" ".join(words)).fingerprint
+
+
+def test_new_24_word_seed(dev):
+    """New seed's "Make it 24 words": 24 words take 99 rolls, Back keeps the
+    length, Home starts at 12 again, and Seed ready's Enter words starts at 24
+    and loads the words written down."""
+    dev.tap("Create new seed")
+    assert "50 rolls of one die" in dev.texts()
+    dev.tap("Make it 24 words")
+    assert "99 rolls of one die" in dev.texts() and "256 coin flips" in dev.texts()
+    assert "12 words instead" in dev.texts()
+    dev.tap("Dice rolls")
+    dev.back()
+    assert dev.screen == "NEW_SEED" and "99 rolls of one die" in dev.texts()
+    dev.back()
+    dev.tap("Create new seed")
+    assert "50 rolls of one die" in dev.texts()
+
+    dev.tap("Make it 24 words")
+    dev.tap("Dice rolls")
+    for roll in "645222226616263614466115246463416352633156361233613126524335632154262342652453525216233656242341433":
+        dev.tap_icon("DICE_" + roll)
+    assert "Keep it offline" in dev.text()
+    dev.tap("I understand")
+    texts = dev.texts()
+    words = [texts[i + 1] for i, t in enumerate(texts) if t.isdigit()]
+    for _ in range(6):
+        dev.scroll_down()
+        dev.wait(500)
+    dev.tap("Written down")
+    mnemonic = " ".join(words)
+    assert len(words) == 24 and bip39.mnemonic_is_valid(mnemonic)
+    assert fingerprint_on_screen(dev) == Seed(mnemonic).fingerprint
+
+    dev.tap("Enter words")         # Seed ready's: it starts at the new seed's 24
+    assert "Word 1 of 24" in dev.text()
+    type_words(dev, mnemonic)
+    assert dev.screen == "WALLET", dev.text()
+    assert fingerprint_on_screen(dev) == Seed(mnemonic).fingerprint
 
 
 def test_keyboard_types_on_release(dev):
@@ -601,10 +662,11 @@ def test_typing_screens_turn_on_their_side(dev):
     dev.tap("Enter words")
     upright = key_width()
     assert dev.screenshot().size == (240, 320)
-    dev.tap_icon("ROTATE")
+    words_menu(dev)
+    dev.tap("Turn screen")
     assert dev.screen == "ENTER_WORDS" and dev.screenshot().size == (320, 240)
     assert key_width() > upright * 1.3
-    assert "1 of 12" in dev.texts() and "24 words" in dev.texts()
+    assert "1 of 12" in dev.texts()              # the count, right of the field
     dev.cmd("tap 60 26")                         # the field's start, in the back arrow's reach: back
     assert dev.screen == "HOME"
     dev.tap("Enter words")                       # turned, as it was left
@@ -613,10 +675,12 @@ def test_typing_screens_turn_on_their_side(dev):
     assert "2 of 12" in dev.texts()              # the next word: still turned
     for letter in "mar":
         dev.key(letter)
-    dev.tap_icon("ROTATE")                       # back upright, the letters kept
+    words_menu(dev)
+    dev.tap("Turn screen")                     # back upright, the letters kept
     assert dev.screenshot().size == (240, 320) and key_width() == upright
     assert "Word 2 of 12" in dev.texts() and field() == "mar_"
-    dev.tap_icon("ROTATE")
+    words_menu(dev)
+    dev.tap("Turn screen")
     assert field() == "mar_" and "marble" in dev.texts()
     dev.tap("marble")
     type_words(dev, " ".join(MNEMONIC.split()[2:11]))
@@ -684,7 +748,6 @@ def test_back_shows_the_word_entered_there(dev):
     for _ in range(3):
         dev.back()
     assert "Word 1 of 12" in dev.text() and field() == "crew_"
-    assert "24 words" not in dev.texts()         # switching length would drop them unasked
     dev.back()
     assert "Discard these words?" in dev.text() and dev.screen == "ENTER_WORDS"
     dev.tap("Cancel")
