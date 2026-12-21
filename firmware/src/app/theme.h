@@ -40,6 +40,8 @@ LV_IMAGE_DECLARE(usb_off_13);        // Home: USB is power only, from images/usb
 #define ICON_COINS        "\xEE\x82\x9B"   // coins
 #define ICON_FINGERPRINT  "\xEE\x8B\x8B"   // fingerprint
 #define ICON_USERS        "\xEE\x86\xA4"   // users
+#define ICON_HASH         "\xEE\x83\xB2"   // hash, inter_17_semi only: Back up, Word numbers
+#define ICON_WASHER       "\xEE\x82\xB3"   // disc, inter_17_semi only: Back up, Hole punch
 #define ICON_SIGNER       "\xEE\x87\xBF"   // shield-check, icons_34 only: the home badge
 #define ICON_WIFI_OFF     "\xEE\x86\xAF"   // wifi-off, inter_13 only: Home, no radio
 #define ICON_BT_OFF       "\xEE\x86\xB9"   // bluetooth-off, inter_13 only: Home, no radio

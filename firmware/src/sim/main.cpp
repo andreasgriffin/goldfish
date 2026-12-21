@@ -500,6 +500,24 @@ static int run_shots(const char *dir) {
     if (ui_current() != UI_BACKUP_WARNING) { fprintf(stderr, "word numbers did not start\n"); return 1; }
     ui_goto(UI_BACKUP_NUMBERS); pump(300); save(dir, "28c_backup_numbers");
     ui_goto(UI_BACKUP_OPTIONS);
+    // Hole punch: the pages before the washers, then the first washer's two sides, a fuller front and the last back.
+    ui_backup_punch();
+    if (ui_current() != UI_BACKUP_WARNING) { fprintf(stderr, "hole punch did not start\n"); return 1; }
+    pump(300); save(dir, "28d_punch_warning");
+    ui_goto(UI_BACKUP_PUNCH_INTRO); pump(300); save(dir, "28e_punch_need");
+    ui_punch_next(); pump(300); save(dir, "28eb_punch_numbers");
+    ui_punch_next(); pump(300); save(dir, "28f_punch_how");
+    ui_punch_next(); pump(300); save(dir, "28g_punch_top");
+    ui_punch_next(); pump(300); save(dir, "28h_punch_back");
+    ui_punch_next(); pump(300); save(dir, "28i_punch_front_1");
+    ui_punch_next(); pump(300); save(dir, "28j_punch_back_1");
+    for (int i = 0; i < 9; i++) ui_punch_next();
+    pump(300); save(dir, "28k_punch_front_6");
+    for (int i = 0; i < 13; i++) ui_punch_next();
+    pump(300); save(dir, "28l_punch_back_12");
+    ui_punch_next();
+    if (ui_current() != UI_WALLET_OPTIONS) { fprintf(stderr, "hole punch did not end in Options\n"); return 1; }
+    ui_backup_options();
     ui_backup_loaded();
     if (ui_current() != UI_BACKUP_WARNING) { fprintf(stderr, "backup did not start\n"); return 1; }
     ui_goto(UI_BACKUP_QR);      pump(300); save(dir, "20_backup_qr");

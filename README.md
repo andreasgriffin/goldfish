@@ -55,7 +55,8 @@ the website has [a prompt to hand your own coding agent](https://goldfish.getalb
    (advice only) and shows the words to write down. Blank word cards for
    12-word seeds to print are in [`cards/`](cards). Any loaded seed can
    also be shown as its words again, copied onto a paper QR card, square by square, or shown as word
-   numbers (1 to 2048) for a metal backup (Back up, in Wallet options and
+   numbers (1 to 2048) for a metal backup, or drawn washer by washer as
+   center punch dots for steel washers (Back up, in Wallet options and
    after a new seed).
 2. Connect wallet (in Wallet options): show the public key as a QR, so
    Sparrow (or another wallet app) can set up a watch-only wallet that tracks

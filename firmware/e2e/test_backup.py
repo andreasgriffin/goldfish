@@ -96,7 +96,7 @@ def test_backup_as_words(dev):
 
 
 def test_backup_as_word_numbers(dev):
-    """Back up, Word numbers: each word's place in the BIP-39 list counted
+    """Back up, Word numbers: each word's place in the BIP-39 word list counted
     from 1, four digits, in the seed's order, after the offline warning.
     Cancel on the warning and Back go to the Back up menu."""
     load_by_words(dev, MNEMONIC)
@@ -173,3 +173,62 @@ def test_new_seed_card_check_returns_to_seed_ready(dev):
     dev.scan(card)
     assert "Seed ready" in dev.text()
     assert fingerprint_on_screen(dev) == Seed(" ".join(words)).fingerprint
+
+
+def test_backup_as_hole_punch(dev):
+    """Back up, Hole punch: after the offline warning, what it takes and how it
+    works, then every washer's front (the word, its number digit by digit, and
+    each digit again in its quarter) and back (the word's place). The dots
+    themselves are test_washer's."""
+    load_by_words(dev, MNEMONIC)
+    dev.tap("Wallet options")
+    dev.scroll_down()
+    dev.tap("Back up")
+    dev.tap("Hole punch")
+    assert dev.screen == "BACKUP_WARNING" and "these dots" in dev.text()
+    dev.tap("Cancel")
+    assert dev.screen == "BACKUP_OPTIONS"
+    dev.tap("Hole punch")
+    dev.tap("I understand")
+    assert dev.screen == "BACKUP_PUNCH_INTRO"
+    for title, button in [("You need", "Next"), ("Word numbers", "Next"), ("How it works", "Next"), ("Start at the top", "Next"), ("The back", "Start")]:
+        assert title in dev.texts(), dev.text()
+        if title == "You need":
+            assert "12 steel washers" in dev.texts()
+        if title == "Word numbers":
+            assert "BIP-39 word list" in dev.text()
+        if title == "Start at the top":
+            assert "No other dot near the edge" in dev.text()
+        for word in MNEMONIC.split():
+            assert word not in dev.texts()            # the example is never the seed
+        dev.tap(button)
+    words = MNEMONIC.split()
+    for i, (word, number) in enumerate(zip(words, numbers(words)), 1):
+        assert dev.screen == "BACKUP_PUNCH" and f"Washer {i} of 12" in dev.texts(), dev.text()
+        assert f"{i}. {word}" in dev.texts()
+        digits = [t for t in dev.texts() if len(t) == 1 and t.isdigit()]
+        assert sorted(digits) == sorted(number * 2), dev.text()   # beside the word, and one in each quarter
+        assert "first" in dev.texts()
+        dev.tap("Back side")
+        assert f"Back: word {i}, {i} dot{'s' if i > 1 else ''}" in dev.texts(), dev.text()
+        assert word not in dev.text()
+        dev.tap("Done" if i == 12 else "Next washer")
+    assert dev.screen == "WALLET_OPTIONS"
+
+
+def test_hole_punch_back_leaves_to_the_menu(dev):
+    """Back on a washer goes to the Back up menu; starting again starts at the first page."""
+    load_by_words(dev, MNEMONIC)
+    dev.tap("Wallet options")
+    dev.scroll_down()
+    dev.tap("Back up")
+    dev.tap("Hole punch")
+    dev.tap("I understand")
+    for button in ["Next", "Next", "Next", "Next", "Start", "Back side", "Next washer"]:
+        dev.tap(button)
+    assert "Washer 2 of 12" in dev.texts()
+    dev.back()
+    assert dev.screen == "BACKUP_OPTIONS"
+    dev.tap("Hole punch")
+    dev.tap("I understand")
+    assert "You need" in dev.texts()
