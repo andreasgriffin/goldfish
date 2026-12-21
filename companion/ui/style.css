@@ -263,7 +263,8 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .coins .list .dust svg { width: 13px; height: 13px; }
 /* rarely needed: shown on the row under the pointer or keyboard */
 .coins .list li { position: relative; }
-.coins .list .freeze { position: absolute; top: 9px; right: 0; margin: 0; padding: 2px 0 2px 12px; background: var(--surface); opacity: 0; pointer-events: none; }
+/* the row's full height, the word in its middle, covering what it's over */
+.coins .list .freeze { position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center; margin: 0; padding: 0 0 0 12px; background: var(--surface); opacity: 0; pointer-events: none; }
 /* opacity, not visibility: Tab still reaches it */
 .coins .list li:hover .freeze, .coins .list li:focus-within .freeze { opacity: 1; pointer-events: auto; }
 .field-hint { color: var(--text-3); font-size: 13px; margin: -8px 0 16px; }
@@ -411,6 +412,7 @@ main > #v-wallet { min-height: 0; }
   .wallet-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 48px; align-items: start; }
   .wallet-main .list-head { margin-top: 24px; }
   .list li { padding: 14px 4px; }
+  .coins .list .freeze { right: 4px; }
   .empty { padding: 56px 24px 48px; }
 
   /* no wallet yet (Link): a centred page */
@@ -426,9 +428,12 @@ main > #v-wallet { min-height: 0; }
   main > section:not(#v-wallet) > .bar .bar-action { margin-right: -11px; }
   main > section:not(#v-wallet) > .bar:has(.bar-action) h2 { padding-right: 0; }
   main > section:not(#v-wallet) .actions { background: linear-gradient(to bottom, transparent, var(--surface) 18px); }
-  /* white on white: the inner cards and fields take the page grey instead */
-  main > section:not(#v-wallet) :is(.card, .steps, .panel, .sig-status, input:not(.switch), textarea, .unit, .chips button) { background: var(--bg); }
+  /* white on white: the inner cards and fields take the page grey instead
+     (not the coin checkboxes: ticked, they fill dark) */
+  main > section:not(#v-wallet) :is(.card, .steps, .panel, .sig-status, input:not(.switch, [type=checkbox]), textarea, .unit, .chips button) { background: var(--bg); }
   main > section:not(#v-wallet) .unit input { background: none; }
+  /* Freeze covers the coin's line with the card's colour, grey here */
+  main > section:not(#v-wallet) .coins .list .freeze { background: var(--bg); }
 }
 
 /* small monospaced text (BTC line, IDs, times, fee rates) in the regular
