@@ -24,9 +24,11 @@
 //        -> back to where the scanner came from; Scan QR now takes its transactions / addresses
 //        One at a time: while one is in use the scanner refuses another. Not one of its keys
 //        and no passphrase set: asks once whether there is one (-> Passphrase -> the scanner)
-//   Home -> Enter words (12) -> one screen per word (Back shows the word entered there) -> Wallet
+//   Home -> Enter words (12) -> one screen per word (Back shows the word entered
+//        there), by its letters or its number, 0001 to 2048 -> Wallet
 //        The three dots at the right of its bar open a menu: Turn screen (on its side, wider
-//        keys, and back) and Seed words 12 | 24 (at any word, words kept)
+//        keys, and back), Seed words 12 | 24 (at any word, words kept) and Type by abc | 123
+//        (letters or word numbers)
 //   Passphrase, the other screen with a keyboard: the button at the right of the bar turns
 //        the screen; every other screen is upright
 //   Scan seed -> held still on written words (a photo of the backup)
@@ -138,6 +140,8 @@ void ui_entropy_input(char c); // a dice key ('1'..'6') or coin key ('1' heads, 
 void ui_entropy_accept();      // "I really rolled these" on the made-up warning
 void ui_entropy_restart();     // "Start over" there
 bool ui_enter_word(const char *word);           // tap the suggestion for this word
+void ui_word_key(const char *key);              // a key there by its label: a letter, a digit or "Del"
+void ui_words_numbers(bool on);                 // Type by abc | 123 in that menu
 void ui_words_menu();                           // the three dots on Enter words: the menu
 void ui_backup_next();         // "Next part"
 // The backup QR as drawn on screen (qrcodegen buffer), nullptr if none. For

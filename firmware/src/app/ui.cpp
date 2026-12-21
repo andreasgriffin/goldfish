@@ -2167,6 +2167,11 @@ static int sugg_idx[2];
 static const char *kb_map[] = {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
                                "a", "s", "d", "f", "g", "h", "j", "k", "l", "\n",
                                "z", "x", "c", "v", "b", "n", "m", "Del", ""};
+// A word by its number, its place in the BIP-39 word list counted from 1 (0001
+// to 2048): read back from a metal backup of word numbers or punched washers.
+// Type by abc | 123 in Enter words' menu switches to it.
+static const char *num_map[] = {"1", "2", "3", "4", "\n", "5", "6", "7", "8", "\n", "9", "0", "Del", ""};
+static bool word_numbers;   // the keyboard has digits: the field holds a word's number
 
 static bool word_is_last() { return !drawing && word_n == new_words - 1; }
 static bool word_allowed(int i) { return !word_is_last() || ((last_ok[i >> 3] >> (i & 7)) & 1); }
@@ -2182,10 +2187,25 @@ static int word_matches(const char *prefix, int *out, int max) {
     return n;
 }
 
+// Whether a word may be picked whose number starts with these digits (up to four).
+static bool number_leads(const char *digits) {
+    int l = strlen(digits), lo = atoi(digits), span = 1;
+    for (int k = l; k < 4; k++) { lo *= 10; span *= 10; }
+    for (int v = lo < 1 ? 1 : lo; v < lo + span && v <= 2048; v++)
+        if (word_allowed(v - 1)) return true;
+    return false;
+}
+
 static void words_refresh() {
     snprintf(txt_field, sizeof(txt_field), "%s_", word_prefix);
     lv_label_set_text_static(word_field, txt_field);
-    int n = word_prefix[0] ? word_matches(word_prefix, sugg_idx, 2) : 0;
+    int n = 0;
+    if (word_numbers) {   // four digits: the one word with that number
+        int v = atoi(word_prefix);
+        if (strlen(word_prefix) == 4 && v >= 1 && v <= 2048 && word_allowed(v - 1)) sugg_idx[n++] = v - 1;
+    } else if (word_prefix[0]) {
+        n = word_matches(word_prefix, sugg_idx, 2);
+    }
     for (int i = 0; i < 2; i++) {
         if (i < n) {
             lv_obj_remove_flag(word_sugg[i], LV_OBJ_FLAG_HIDDEN);
@@ -2195,14 +2215,17 @@ static void words_refresh() {
             lv_obj_add_flag(word_sugg[i], LV_OBJ_FLAG_HIDDEN);
         }
     }
-    // Only letters that still lead to a word (on the last word: one with a valid checksum).
+    // Only letters (or digits) that still lead to a word (on the last word: one with a valid checksum).
     size_t l = strlen(word_prefix);
-    for (int b = 0; b < 26; b++) {
+    for (uint32_t b = 0, keys = word_numbers ? 11 : 27; b < keys; b++) {
+        const char *k = lv_buttonmatrix_get_button_text(word_kb, b);
+        if (k[1]) continue;   // Del
         char p[10];
         memcpy(p, word_prefix, l);
-        p[l] = lv_buttonmatrix_get_button_text(word_kb, b)[0];
+        p[l] = k[0];
         p[l + 1] = 0;
-        bool ok = l + 1 < sizeof(word_prefix) && word_matches(p, nullptr, 0) > 0;
+        bool ok = word_numbers ? l < 4 && number_leads(p)
+                               : l + 1 < sizeof(word_prefix) && word_matches(p, nullptr, 0) > 0;
         if (ok) lv_buttonmatrix_clear_button_ctrl(word_kb, b, LV_BUTTONMATRIX_CTRL_DISABLED);
         else lv_buttonmatrix_set_button_ctrl(word_kb, b, LV_BUTTONMATRIX_CTRL_DISABLED);
     }
@@ -2216,8 +2239,10 @@ static bool page_set_word(int idx);
 // or change. Without it Back showed an empty field, and one lost one's place.
 static void word_recall() {
     word_prefix[0] = 0;
-    if (word_n < word_have && word_allowed(word_idx[word_n]))
-        snprintf(word_prefix, sizeof(word_prefix), "%s", seed_word(word_idx[word_n]));
+    if (word_n < word_have && word_allowed(word_idx[word_n])) {
+        if (word_numbers) snprintf(word_prefix, sizeof(word_prefix), "%04d", word_idx[word_n] + 1);
+        else snprintf(word_prefix, sizeof(word_prefix), "%s", seed_word(word_idx[word_n]));
+    }
 }
 
 static void last_ok_fill() {
@@ -2284,13 +2309,26 @@ bool ui_enter_word(const char *w) {
 
 static void sugg_cb(lv_event_t *e) { word_accept(sugg_idx[(intptr_t)lv_event_get_user_data(e)]); }
 
+void ui_word_key(const char *k) {
+    if (ui_current() != UI_ENTER_WORDS) return;
+    size_t l = strlen(word_prefix);
+    if (!strcmp(k, "Del")) { if (l) word_prefix[l - 1] = 0; }
+    else if (l + 1 < sizeof(word_prefix)) { word_prefix[l] = k[0]; word_prefix[l + 1] = 0; }
+    words_refresh();
+}
+
+// Type by abc | 123: the other keyboard, with this word (if entered before) in its terms.
+void ui_words_numbers(bool on) {
+    if (ui_current() != UI_ENTER_WORDS || word_numbers == on) return;
+    word_numbers = on;
+    if (edit_slot >= 0) word_prefix[0] = 0;
+    else word_recall();
+    ui_goto(UI_ENTER_WORDS);
+}
+
 static void kb_cb(lv_event_t *e) {
     uint32_t b = lv_buttonmatrix_get_selected_button(word_kb);
-    if (b == LV_BUTTONMATRIX_BUTTON_NONE || kb_sliding) return;
-    size_t l = strlen(word_prefix);
-    if (b == 26) { if (l) word_prefix[l - 1] = 0; }
-    else if (l + 1 < sizeof(word_prefix)) { word_prefix[l] = lv_buttonmatrix_get_button_text(word_kb, b)[0]; word_prefix[l + 1] = 0; }
-    words_refresh();
+    if (b != LV_BUTTONMATRIX_BUTTON_NONE && !kb_sliding) ui_word_key(lv_buttonmatrix_get_button_text(word_kb, b));
 }
 
 static void words_leave() {
@@ -2310,11 +2348,12 @@ static void words_back_cb(lv_event_t *) {
 }
 
 // Enter words' menu, under the three dots at the right of its bar: turn the
-// screen, 12 or 24 words. A pair shows which is in use.
+// screen, 12 or 24 words, letters or word numbers. A pair shows which is in use.
 static void words_menu_cb(lv_event_t *e) {
     const intptr_t what = (intptr_t)lv_event_get_user_data(e);
     ask_close();
     if (what == 0) ui_turn();
+    else if (what == 1 || what == 2) ui_words_numbers(what == 2);
     else if (new_words != what) words_length_cb(nullptr);
 }
 void ui_words_menu() {
@@ -2373,6 +2412,7 @@ void ui_words_menu() {
         }
     };
     if (!drawing && edit_slot < 0) pair("Seed words", "12", "24", 12, 24, new_words == 24);   // not for a drawn seed, nor while fixing one word of a page
+    pair("Type by", "abc", "123", 1, 2, word_numbers);
 }
 
 static void build_enter_words() {
@@ -2386,7 +2426,7 @@ static void build_enter_words() {
     constexpr int FIELD_X = 50, ROW_Y = BAR + 2, ROW_H = 38, COUNT_W = 58;
     lv_obj_t *bar = topbar(scr, landscape ? "" : title, words_back_cb);
     lv_obj_set_width(bar, scr_w());
-    // The menu: three small dots in a row at the right end of the bar, no heavier than the back arrow.
+    // The menu: three small dots stacked at the right end of the bar, no heavier than the back arrow.
     lv_obj_t *menu = lv_button_create(bar);
     lv_obj_remove_style_all(menu);
     lv_obj_set_size(menu, TURN_W, 44);
@@ -2401,7 +2441,7 @@ static void build_enter_words() {
         lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(dot, TEXT_2, 0);
         lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-        lv_obj_align(dot, LV_ALIGN_CENTER, i * 6, 0);
+        lv_obj_align(dot, LV_ALIGN_CENTER, 0, i * 6);
     }
     if (landscape) lv_obj_align(text(bar, title + 5, &inter_13, TEXT_3), LV_ALIGN_RIGHT_MID, -2 - TURN_W - 4, 2);   // past "Word "
     lv_obj_t *f = landscape ? card(bar, scr_w() - FIELD_X - TURN_W - 4 - COUNT_W, 40) : card(scr, CW, 40);
@@ -2437,14 +2477,15 @@ static void build_enter_words() {
     }
 
     word_kb = lv_buttonmatrix_create(scr);
-    lv_buttonmatrix_set_map(word_kb, kb_map);
+    lv_buttonmatrix_set_map(word_kb, word_numbers ? num_map : kb_map);
     lv_obj_set_size(word_kb, scr_w(), landscape ? scr_h() - ROW_Y - ROW_H - 2 : 3 * 44 + 8);
     lv_obj_align(word_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     kb_style(word_kb);
     lv_obj_set_style_bg_opa(word_kb, LV_OPA_30, LV_PART_ITEMS | LV_STATE_DISABLED);
     lv_obj_set_style_text_color(word_kb, TEXT_3, LV_PART_ITEMS | LV_STATE_DISABLED);
-    lv_buttonmatrix_set_button_width(word_kb, 26, 2);   // "Del" spans two keys
-    for (int b = 0; b <= 26; b++) lv_buttonmatrix_set_button_ctrl(word_kb, b, lv_buttonmatrix_ctrl_t(KB_CHAR));   // Del too
+    const int keys = word_numbers ? 11 : 27;
+    lv_buttonmatrix_set_button_width(word_kb, keys - 1, 2);   // "Del" spans two keys
+    for (int b = 0; b < keys; b++) lv_buttonmatrix_set_button_ctrl(word_kb, b, lv_buttonmatrix_ctrl_t(KB_CHAR));   // Del too
     lv_obj_add_event_cb(word_kb, kb_cb, LV_EVENT_VALUE_CHANGED, nullptr);
     words_refresh();
     show(scr);

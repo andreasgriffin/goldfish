@@ -563,6 +563,50 @@ def test_new_24_word_seed(dev):
     assert fingerprint_on_screen(dev) == Seed(mnemonic).fingerprint
 
 
+def test_words_by_number(dev):
+    """Enter words: Type by 123 in its menu turns the keyboard to digits, for a backup of word
+    numbers (stamped, or punched washers). Four digits, 0001 to 2048, offer the
+    one word with that number in the BIP-39 word list; only digits that lead
+    to a word are on, and on the last word only numbers that fit the checksum.
+    Back shows the number entered there; Type by abc turns back to letters, and
+    the seed loads like any other. The letter keyboard has no 123 key."""
+    words = MNEMONIC.split()
+    number = lambda w: "%04d" % (bip39.WORDLIST.index(w) + 1)
+    field = lambda: next(t for t in dev.texts() if t.endswith("_"))
+    dev.tap("Enter words")
+    assert dev.has_key("q") and not dev.has_key("123")
+    words_menu(dev)
+    dev.tap("123")                               # Type by abc | 123
+    assert not dev.has_key("q") and dev.has_key("0")
+    dev.key("2")
+    assert not dev.has_key("1")                  # 21xx is past 2048
+    dev.key("0")
+    assert field() == "20_" and dev.has_key("4") and not dev.has_key("5")
+    dev.key("Del")
+    dev.key("Del")
+    for i, w in enumerate(words[:-1]):
+        for d in number(w)[:3]:
+            dev.key(d)
+        assert w not in dev.texts()              # a word only at four digits
+        dev.key(number(w)[3])
+        dev.tap(w)
+        if i == 2:
+            dev.back()
+            assert field() == number(words[2]) + "_"
+            dev.tap(words[2])
+    last = number(words[-1])
+    for d in last[:3]:
+        dev.key(d)
+    wrong = next(d for d in "0123456789" if d != last[3] and int(last[:3] + d) <= 2048)
+    assert not dev.has_key(wrong)                # 1 in 16 fits the checksum, not that one
+    words_menu(dev)
+    dev.tap("abc")                               # letters again: the word in letters
+    assert dev.has_key("q")
+    type_words(dev, words[-1])
+    assert dev.screen == "WALLET", dev.text()
+    assert fingerprint_on_screen(dev) == Seed(MNEMONIC).fingerprint
+
+
 def test_keyboard_types_on_release(dev):
     """A letter key is typed when the finger lifts, not when it lands. While
     held, the letter is shown in a balloon above the key. Sliding to the next

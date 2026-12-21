@@ -20,7 +20,7 @@ transactions have been signed with Sparrow, on mainnet too. No paid audit; see
 ## How it works
 
 Seeds come in as a photo of the written words (below), as
-typed BIP39 words, as a SeedQR (Standard or Compact, 12 or 24 words, the
+typed BIP39 words (or their numbers, 0001 to 2048), as a SeedQR (Standard or Compact, 12 or 24 words, the
 format SeedSigner uses; like SeedSigner, Compact is taken only from a byte-mode
 QR, so a numeric or alphanumeric QR of 16 or 32 characters is no seed), or are made on the device. A BIP-39 passphrase can be added after loading.
 The seed lives in RAM only: Forget seed or unplugging removes it.
@@ -131,6 +131,16 @@ with a valid checksum. The seed loads right away. Back shows
 the word entered on the screen before, to accept again or change, and going
 forward again shows the words already entered after it; Back from the first
 word asks before they are forgotten.
+
+For a metal backup of word numbers (stamped, or punched as dots in washers),
+Type by 123 in Enter words' menu turns the keyboard to digits: a word's number is its place in the BIP-39
+word list, counted from 1 (`abandon` is 0001, `zoo` is 2048). Four digits offer
+the one word with that number, to check and tap; only digits that lead to a
+word are on, and on the last word only numbers that fit the checksum. Back
+shows the number entered there, Type by abc turns back to letters, and the keyboard
+stays as it was left for the next word.
+
+![Enter words, a word by its number](docs/screens/26c_restore_numbers.png)
 
 The two screens with a keyboard, Enter words and Passphrase, can be turned
 (Turn screen in Enter words' menu, a turn button at the right of Passphrase's
@@ -676,7 +686,7 @@ before finalizing the transaction. Coins are made up; nothing is broadcast.
   menu from Seed ready for a seed just made, coming back to Seed ready
 - Single-sig: a new seed from dice rolls, its words typed back in, the wallet
   linked from the xpub QR, a receive address verified, a transaction with
-  change reviewed and signed; the same transaction signed twice giving the same bytes, embit's, all low R; a 24-word seed typed in; SeedQR Standard and Compact;
+  change reviewed and signed; the same transaction signed twice giving the same bytes, embit's, all low R; a 24-word seed typed in; a seed typed by word numbers; SeedQR Standard and Compact;
   an animated PSBT joined mid-cycle (fountain parts only) both ways and a base64 frame; the signed QR read in full screen; its zoom buttons (from 6 px down to 2 px and back, greyed at each end, each size the whole transaction; a long PSBT opening at 3 px, its 2 px frames of 690 bytes, and the card's own frames after);
   Scan QR's zoom chip, 1x to 2x and back, an address read at 2x, and the next scanner at 1x again;
   another seed's transaction, another wallet's address, and fake change;

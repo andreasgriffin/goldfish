@@ -21,7 +21,7 @@ transactions go in and out through the camera and the screen.
 Status: the firmware runs on the Waveshare board
 (screen, touch and camera), in a desktop simulator, and in the browser
 (WebAssembly: plug in the device at the top of the website). It loads seeds from a
-photo of a handwritten backup, typed words or a SeedQR, makes new
+photo of a handwritten backup, typed words (or word numbers) or a SeedQR, makes new
 seeds from dice, coins or drawn words, and reviews and signs
 single-sig and multisig transactions. On a real board,
 one 2-of-3 multisig wallet has been set up with Sparrow 2.5.2 on signet and a
