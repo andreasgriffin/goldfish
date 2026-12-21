@@ -44,11 +44,11 @@ The seed lives in RAM only: Forget seed or unplugging removes it.
    as Scan seed's (up to 40 ms), which paper in room light needs, until the
    next read
 4. Connect wallet (titled Your public key): shows the native segwit xpub as
-   `[fingerprint/84h/0h/0h]zpub…`, the same static format SeedSigner exports,
-   readable by Sparrow, with the start and end of the key under the QR and the
+   `[fingerprint/84h/0h/0h]xpub…`, readable by Sparrow (always spelled `xpub`,
+   not `zpub`: the path says it is native segwit, and Nunchuk reads no `zpub`), with the start and end of the key under the QR and the
    line "Tap for extra details". A tap anywhere under the top bar shows
    everything in the QR: fingerprint, path and the whole key in groups of four. Network in Wallet options switches it to testnet
-   (`[fingerprint/84h/1h/0h]vpub…`), which also serves signet.
+   (`[fingerprint/84h/1h/0h]tpub…`), which also serves signet.
    The choice is kept in RAM, so every boot starts on mainnet. Signing and
    Verify address don't use it: they read the network from the PSBT or the address.
    Switching the network asks first: to a wallet app it is another wallet.
@@ -442,8 +442,8 @@ can name any cosigner keys next to ours:
   - Passphrase: the same setting as in Wallet options, first because the key
     shown and the wallet loaded both depend on it
   - Show public key: this seed's key to add to a new wallet in the wallet app,
-    `[fingerprint/48h/0h/0h/2h]Zpub…` (BIP-48, native segwit; `48h/1h/0h/2h`
-    and `Vpub…` on testnet, from the Network setting). Only the standard path
+    `[fingerprint/48h/0h/0h/2h]xpub…` (BIP-48, native segwit; `48h/1h/0h/2h`
+    and `tpub…` on testnet, from the Network setting). Only the standard path
   - Load multisig: the scanner, for the finished wallet's descriptor. Scan QR on
     the Wallet screen takes it too
   With a wallet in use it shows that wallet: M of N, every key's fingerprint
@@ -566,12 +566,12 @@ pio test -e test
   the cross, the hole, the rim and each other
 - QR scanning: the pictures in `sim/samples`, in a frame the size of the board camera's (240x180), each
   with its QR mode; every sample SeedQR loads
-- Key derivation: the BIP84 test vector (fingerprint `73c5da0a`, zpub, testnet vpub),
-  the same seed's BIP-48 multisig keys (Zpub, testnet Vpub) worked out by embit,
+- Key derivation: the BIP84 test vector (fingerprint `73c5da0a`, xpub, testnet tpub),
+  the same seed's BIP-48 multisig keys (xpub, testnet tpub) worked out by embit,
   and the BIP39 vector with passphrase `TREZOR` (root key, fingerprint `b4e3f5ed`),
-  removed again and wiped with the seed; with the passphrase, the zpub and vpub
+  removed again and wiped with the seed; with the passphrase, the xpub and tpub
   worked out by embit; a 24-word seed (`abandon` x23 `art`): fingerprint and
-  zpub by embit
+  xpub by embit
 - BIP39: every 12- and 24-word vector in Trezor's `vectors.json` (16): the
   entropy shows the vector's words, typing the words gives the entropy back,
   and with passphrase `TREZOR` it loads the vector's root key

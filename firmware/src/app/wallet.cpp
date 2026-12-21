@@ -114,8 +114,9 @@ size_t wallet_export_xpub(char *out, size_t cap, bool multisig) {
     secure_zero(&acct, sizeof(acct));     // drop the account private key
     if (!ok) return 0;
 
-    // SLIP-132 version bytes for native segwit: zpub / vpub, multisig Zpub / Vpub.
-    const uint32_t ver = ms ? (testnet ? 0x02575483 : 0x02aa7ed3) : (testnet ? 0x045f1cf6 : 0x04b24746);
+    // Plain xpub / tpub: the path says what the key is for, and Nunchuk reads
+    // no SLIP-132 spelling (zpub, Zpub).
+    const uint32_t ver = testnet ? BIP32_VER_TEST_PUBLIC : BIP32_VER_MAIN_PUBLIC;
     ser[0] = ver >> 24; ser[1] = ver >> 16; ser[2] = ver >> 8; ser[3] = ver;
     char *key = nullptr;
     if (wally_base58_from_bytes(ser, sizeof(ser), BASE58_FLAG_CHECKSUM, &key) != WALLY_OK) return 0;

@@ -130,14 +130,14 @@
         <div id="link-paste" class="paste panel" hidden>
           <h2 class="left">Paste your signer's key</h2>
           <p class="gf-hint"><img class="gf" src="goldfish.svg" alt="On Goldfish"><span>On Goldfish, tap the QR under <b>Connect wallet</b> to see the key as text.</span></p>
-          <textarea id="link-text" rows="3" spellcheck="false" placeholder="[fingerprint/84h/1h/0h]vpub…"></textarea>
+          <textarea id="link-text" rows="3" spellcheck="false" placeholder="[fingerprint/84h/1h/0h]tpub…"></textarea>
           <button id="link-import" class="primary">Link</button>
         </div>
         <div id="link-ms" class="paste panel" hidden>
           <h2 class="left">Multisig wallet</h2>
           <p class="hint left">Paste the wallet's descriptor, or each cosigner's key on its own line.</p>
           <p class="gf-hint"><img class="gf" src="goldfish.svg" alt="On Goldfish"><span>You'll find Goldfish's key in <b>Wallet options</b>, under <b>Multisig</b>, <b>Show public key</b>.</span></p>
-          <textarea id="ms-keys" rows="6" spellcheck="false" placeholder="wsh(sortedmulti(2,[…]…))&#10;or&#10;[fingerprint/48h/1h/0h/2h]Vpub…&#10;[fingerprint/48h/1h/0h/2h]tpub…"></textarea>
+          <textarea id="ms-keys" rows="6" spellcheck="false" placeholder="wsh(sortedmulti(2,[…]…))&#10;or&#10;[fingerprint/48h/1h/0h/2h]tpub…&#10;[fingerprint/48h/1h/0h/2h]tpub…"></textarea>
           <button id="ms-scan" class="secondary"><svg><use href="#i-camera"/></svg><span>Scan a key or descriptor</span></button>
           <label class="field" id="ms-threshold-field"><span>Signatures needed</span><input id="ms-threshold" type="number" min="1" max="15" value="2"></label>
           <button id="ms-link" class="primary">Link multisig wallet</button>

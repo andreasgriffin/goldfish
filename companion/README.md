@@ -53,7 +53,7 @@ must match `ui/`.
   wallet removes the key and the history.
 - The fingerprint pill in the top bar opens Wallet details: for single-sig
   the fingerprint, path (`m/84h/0h/0h`), first address and the public key
-  as Goldfish's Connect wallet shows it (zpub/vpub), with a Copy button, to check
+  as Goldfish's Connect wallet shows it (xpub/tpub), with a Copy button, to check
   against the signer; for multisig, "Connect your signers".
 - Optional password (offered in the first-use wizard after the server, or
   Settings → Password): the settings then go to
@@ -337,7 +337,7 @@ must match `ui/`.
   children, checksum checked when present, kept in its order) or from the
   cosigners' keys plus the signatures needed (listed in the descriptor in
   Sparrow's order, by each one's first receive key, so both apps show the
-  same text and checksum whatever order the keys were added in); Goldfish's key from Multisig -> Show public key (`Vpub`) is
+  same text and checksum whatever order the keys were added in); Goldfish's key from Multisig -> Show public key (`tpub`; `Vpub` up to v0.5.2) is
   one of them, and Scan a key or descriptor also reads a key the ways
   SeedSigner shows it for Export Xpub: a `crypto-account` UR, in parts or
   as one QR, the key's text (`[fingerprint/48'/0'/0'/2']Zpub…`) in one QR, or that text in `p1of3 …` pieces (Specter legacy); each lands in the list spelled the same,

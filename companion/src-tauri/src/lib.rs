@@ -65,7 +65,7 @@ struct Key {
 impl Key {
     fn parse(text: &str) -> Res<Key> {
         let text = text.trim();
-        let bad = || format!("not a key with its origin, like [fingerprint/48h/1h/0h/2h]Vpub…: {:?}", short(text));
+        let bad = || format!("not a key with its origin, like [fingerprint/48h/1h/0h/2h]tpub…: {:?}", short(text));
         let rest = text.strip_prefix('[').ok_or_else(|| {
             format!("every key needs its [fingerprint/path] in front, so the signers can find their own: {:?}", short(text))
         })?;
@@ -124,8 +124,8 @@ fn with_checksum(desc: &str) -> Res<String> {
     Ok(format!("{desc}#{}", miniscript::descriptor::checksum::desc_checksum(desc).map_err(err)?))
 }
 
-/// Goldfish's single-sig Connect wallet key: `[fingerprint/84h/1h/0h]vpub…`
-/// (or zpub/xpub/tpub, `'` for `h`).
+/// Goldfish's single-sig Connect wallet key: `[fingerprint/84h/1h/0h]tpub…`
+/// (or xpub/zpub/vpub, `'` for `h`).
 pub fn parse_key_export(text: &str) -> Res<Account> {
     let key = Key::parse(text)?;
     let parts: Vec<&str> = key.path.split('/').collect();
@@ -282,13 +282,11 @@ impl Account {
     }
 
     /// Single-sig: its key's derivation path ("m/84h/0h/0h") and the key
-    /// the way Goldfish's Connect wallet shows it (`[fingerprint/84h/0h/0h]zpub…`,
-    /// vpub on testnet), whatever spelling it was linked with.
+    /// the way Goldfish's Connect wallet shows it (`[fingerprint/84h/0h/0h]xpub…`,
+    /// tpub on testnet), whatever spelling it was linked with.
     pub fn single_key(&self) -> Option<(String, String)> {
         let key = Key::parse(self.descriptor.strip_prefix("wpkh(")?.split(')').next()?).ok()?;
-        let mut raw = key.xpub.encode();
-        raw[..4].copy_from_slice(if key.mainnet { &ZPUB } else { &VPUB });
-        Some((format!("m/{}", key.path), format!("[{}/{}]{}", key.fingerprint, key.path, base58::encode_check(&raw))))
+        Some((format!("m/{}", key.path), key.plain()))
     }
 
     /// "2 of 3 multisig", the way Goldfish says it.
@@ -2344,7 +2342,7 @@ mod tests {
     use bdk_wallet::bitcoin::NetworkKind;
 
     /// The BIP-84 test vector's account key ("abandon … about"), spelled as a zpub,
-    /// the way Goldfish's Connect wallet shows a mainnet key.
+    /// the way Goldfish's Connect wallet showed a mainnet key up to v0.5.2.
     fn abandon_export() -> String {
         let seed = bdk_wallet::bip39::Mnemonic::parse(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -2802,7 +2800,7 @@ mod tests {
             assert_eq!(parse_wallet(&spelling).unwrap().descriptor, a.descriptor, "{spelling}");
         }
 
-        // Goldfish's own multisig key comes as a Vpub (SLIP-132)
+        // Goldfish's own multisig key came as a Vpub (SLIP-132) up to v0.5.2
         let mut raw = base58::decode_check(c[0].1.split(']').nth(1).unwrap()).unwrap();
         raw[..4].copy_from_slice(&VPUB_MS);
         let vpub = format!("{}]{}", c[0].1.split(']').next().unwrap(), base58::encode_check(&raw));
@@ -3054,9 +3052,9 @@ mod tests {
         let account = parse_wallet(vectors[2].1).unwrap();
         assert!(account.descriptor.starts_with("wpkh([73c5da0a/84h/0h/0h]xpub6CatW"));
         assert_eq!(account.network, Network::Bitcoin);
-        // its details show the key as Goldfish does, though it was linked as an xpub
-        assert_eq!(account.single_key(), Some(("m/84h/0h/0h".into(), abandon_export())));
-        assert_eq!(parse_wallet(&abandon_export()).unwrap().single_key().unwrap().1, abandon_export());
+        // its details show the key as Goldfish does, even when linked as a zpub
+        assert_eq!(account.single_key(), Some(("m/84h/0h/0h".into(), vectors[2].1.to_string())));
+        assert_eq!(parse_wallet(&abandon_export()).unwrap().single_key().unwrap().1, vectors[2].1);
         assert_eq!(multisig_from_keys(2, &[vectors[1].1, &three_cosigners()[0].1]).unwrap().single_key(), None);
         // and says what it is among multisig keys
         assert!(multisig_from_keys(2, &[vectors[2].1, vectors[0].1]).unwrap_err().contains("isn't a multisig key"));

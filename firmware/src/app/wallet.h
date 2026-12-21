@@ -38,11 +38,12 @@ bool wallet_entropy(SeedEntropy *out);
 bool wallet_testnet();
 void wallet_set_testnet(bool testnet);
 
-// The account key for a wallet app, as SeedSigner's static export (SLIP-132).
+// The account key for a wallet app, with its origin; always spelled xpub or
+// tpub, not SLIP-132's zpub or Zpub, which Nunchuk doesn't read.
 // Native segwit single-sig (BIP-84):
-//   mainnet "[fingerprint/84h/0h/0h]zpub...", testnet "[fingerprint/84h/1h/0h]vpub...".
+//   mainnet "[fingerprint/84h/0h/0h]xpub...", testnet "[fingerprint/84h/1h/0h]tpub...".
 // Native segwit multisig (BIP-48, script type 2), the key a wallet app puts
 // into a wsh(sortedmulti) wallet:
-//   mainnet "[fingerprint/48h/0h/0h/2h]Zpub...", testnet "[fingerprint/48h/1h/0h/2h]Vpub...".
+//   mainnet "[fingerprint/48h/0h/0h/2h]xpub...", testnet "[fingerprint/48h/1h/0h/2h]tpub...".
 // Returns length written.
 size_t wallet_export_xpub(char *out, size_t cap, bool multisig = false);

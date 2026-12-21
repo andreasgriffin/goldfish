@@ -186,19 +186,24 @@ fn link(app: &mut App, text: &str) -> Res<Overview> {
 
 fn link_account(app: &mut App, account: Account) -> Res<Overview> {
     unlocked(app)?;
-    let wallet = account.wallet()?;
+    let mut wallet = account.wallet()?;
     let saved = account.saved.clone();
-    if app.settings.key.as_ref() != Some(&account.saved) {
+    // The same key may have been saved in another spelling: Goldfish showed a
+    // zpub up to v0.5.2, an xpub since.
+    let same = app.settings.key.as_deref().and_then(|k| parse_wallet(k).ok())
+        .is_some_and(|a| a.descriptor == account.descriptor);
+    if !same {
         app.settings.labels = Labels::default();
+        (app.settings.receive_index, app.settings.birthday) = (None, None);
+    }
+    if let Some(i) = app.settings.receive_index {
+        let _ = wallet.reveal_addresses_to(KeychainKind::External, i);
     }
     let overview = overview(&account, &wallet, &app.settings.labels);
     (app.account, app.wallet) = (Some(account), Some(wallet));
     (app.unsigned, app.encoder, app.signed) = (None, None, None);
     app.scanner = PsbtScanner::default();
     stop_sync(app);
-    if app.settings.key.as_ref() != Some(&saved) {
-        (app.settings.receive_index, app.settings.birthday) = (None, None);
-    }
     app.settings.key = Some(saved);
     (app.settings.chain, app.settings.node_scan) = (None, None);
     app.settings.new_wallet = false;
@@ -1575,6 +1580,29 @@ mod tests {
         let linked = next["parts"].as_array().unwrap().iter().find_map(|p| scan_key(&mut app, &mut texts, p.as_str().unwrap()));
         assert!(linked.unwrap().is_ok());
         assert!(app.account.as_ref().unwrap().descriptor.starts_with("wpkh([73c5da0a/84h/"));
+    }
+
+    #[test]
+    fn the_same_key_in_another_spelling_keeps_labels_and_birthday() {
+        const ZPUB: &str = "[73c5da0a/84h/0h/0h]zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
+        const XPUB: &str = "[73c5da0a/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
+        const TESTNET: &str = "[73c5da0a/84h/1h/0h]vpub5Y6cjg78GGuNLsaPhmYsiw4gYX3HoQiRBiSwDaBXKUafCt9bNwWQiitDk5VZ5BVxYnQdwoTyXSs2JHRPAgjAvtbBrf8ZhDYe2jWAqvZVnsc";
+        let txid = "ab".repeat(32);
+        let mut app = App::default();
+        link(&mut app, ZPUB).unwrap();
+        app.settings.labels.set("tx", &txid, "rent").unwrap();
+        (app.settings.receive_index, app.settings.birthday) = (Some(7), Some("2024-02-29".into()));
+        link(&mut app, XPUB).unwrap();
+        assert_eq!(app.settings.key.as_deref(), Some(XPUB));
+        assert_eq!(app.settings.labels.get("tx", &txid), Some("rent"));
+        assert_eq!((app.settings.receive_index, app.settings.birthday.as_deref()), (Some(7), Some("2024-02-29")));
+        // and Receive goes on from there, not from the first address again
+        assert_eq!(companion::receive_address(app.wallet.as_mut().unwrap()).index, 7);
+        // another wallet starts without them
+        link(&mut app, TESTNET).unwrap();
+        assert_eq!(app.settings.labels.get("tx", &txid), None);
+        assert_eq!((app.settings.receive_index, app.settings.birthday.as_deref()), (None, None));
+        assert_eq!(app.wallet.as_ref().unwrap().derivation_index(KeychainKind::External), None);
     }
 
     #[test]

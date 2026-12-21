@@ -49,7 +49,7 @@ const MsInfo *multisig_info();        // nullptr unless multisig_loaded()
 bool multisig_other_key();
 void multisig_clear();
 // The loaded seed's key in this wallet, at the path the descriptor gives for
-// it, as "[fingerprint/path]Zpub..." (Vpub on testnet). Returns its length, 0 if none.
+// it, as "[fingerprint/path]xpub..." (tpub on testnet). Returns its length, 0 if none.
 size_t multisig_export_key(char *out, size_t cap);
 
 // True if `path` is our key's origin path followed by chain (0 receive,

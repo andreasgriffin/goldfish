@@ -414,7 +414,7 @@ void test_export_key() {
     wallet_export_xpub(want, sizeof(want), true);
     wallet_set_testnet(false);
     TEST_ASSERT_EQUAL_STRING(want, out);
-    TEST_ASSERT_EQUAL_STRING_LEN("[0fb882ff/48h/1h/0h/2h]Vpub", out, 27);
+    TEST_ASSERT_EQUAL_STRING_LEN("[0fb882ff/48h/1h/0h/2h]tpub", out, 27);
     TEST_ASSERT_EQUAL(0, multisig_export_key(out, 40));            // doesn't fit: nothing
 }
 

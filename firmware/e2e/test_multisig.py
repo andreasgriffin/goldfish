@@ -144,10 +144,10 @@ def test_connect_wallet_shows_either_key(dev):
     for (kind, network), shown in seen.items():
         net = NETWORKS["main" if network == "Mainnet" else "test"]
         path = ("84h/%s/0h" if kind == "Single-sig" else "48h/%s/0h/2h") % ("0h" if network == "Mainnet" else "1h")
-        xpub = SIGNER.root.derive("m/" + path).to_public().to_base58(net["zpub" if kind == "Single-sig" else "Zpub"])
+        xpub = SIGNER.root.derive("m/" + path).to_public().to_base58(net["xpub"])
         assert shown == "[%s/%s]%s" % (SIGNER.fingerprint, path, xpub)
-    assert seen["Multisig", "Mainnet"].split("]")[1].startswith("Zpub")
-    assert seen["Multisig", "Testnet"].split("]")[1].startswith("Vpub")
+    assert seen["Multisig", "Mainnet"].split("]")[1].startswith("xpub")
+    assert seen["Multisig", "Testnet"].split("]")[1].startswith("tpub")
 
 
 SPELLINGS = {

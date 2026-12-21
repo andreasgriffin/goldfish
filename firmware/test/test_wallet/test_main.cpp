@@ -25,17 +25,17 @@ void test_fingerprint() {
     TEST_ASSERT_EQUAL_STRING("73c5da0a", fp2);
 }
 
-void test_zpub() {
+void test_xpub() {
     TEST_ASSERT_TRUE(wallet_load(zero_entropy_12()));
     char out[200];
     TEST_ASSERT_GREATER_THAN(0, wallet_export_xpub(out, sizeof(out)));
-    // BIP84 account 0 zpub
+    // BIP84 account 0 key, as an xpub
     TEST_ASSERT_EQUAL_STRING(
-        "[73c5da0a/84h/0h/0h]zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs",
+        "[73c5da0a/84h/0h/0h]xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V",
         out);
 }
 
-void test_vpub() {
+void test_tpub() {
     TEST_ASSERT_TRUE(wallet_load(zero_entropy_12()));
     wallet_set_testnet(true);
     char out[200];
@@ -44,29 +44,29 @@ void test_vpub() {
     TEST_ASSERT_GREATER_THAN(0, n);
     // m/84'/1'/0' of the same seed, the account Sparrow derives on testnet/signet
     TEST_ASSERT_EQUAL_STRING(
-        "[73c5da0a/84h/1h/0h]vpub5Y6cjg78GGuNLsaPhmYsiw4gYX3HoQiRBiSwDaBXKUafCt9bNwWQiitDk5VZ5BVxYnQdwoTyXSs2JHRPAgjAvtbBrf8ZhDYe2jWAqvZVnsc",
+        "[73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M",
         out);
 }
 
 // The key for a multisig wallet: BIP-48 account 0, script type 2 (P2WSH),
-// with SLIP-132's Zpub / Vpub. Expected values worked out by embit.
+// as a plain xpub / tpub. Expected values worked out by embit.
 void test_multisig_keys() {
     TEST_ASSERT_TRUE(wallet_load(zero_entropy_12()));
     char out[200];
     TEST_ASSERT_GREATER_THAN(0, wallet_export_xpub(out, sizeof(out), true));
     TEST_ASSERT_EQUAL_STRING(
-        "[73c5da0a/48h/0h/0h/2h]Zpub74Jru6aftwwHxCUCWEvP6DgrfFsdA4U6ZRtQ5i8qJpMcC39yZGv3egBhQfV3MS9pZtH5z8iV5qWkJsK6ESs6mSzt4qvGhzJxPeeVS2e1zUG",
+        "[73c5da0a/48h/0h/0h/2h]xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf",
         out);
     wallet_set_testnet(true);
     size_t n = wallet_export_xpub(out, sizeof(out), true);
     wallet_set_testnet(false);
     TEST_ASSERT_GREATER_THAN(0, n);
     TEST_ASSERT_EQUAL_STRING(
-        "[73c5da0a/48h/1h/0h/2h]Vpub5n95dMZrDHj6SeBgJ1oz4Fae2N2eJNuWK3VTKDb2dzGpMFLUHLmtyDfen7AaQxwQ5mZnMyXdVrkEaoMLVTH8FmVBRVWPGFYWhmtDUGehGmq",
+        "[73c5da0a/48h/1h/0h/2h]tpubDFH9dgzveyD8zTbPUFuLrGmCydNvxehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwTL3RWZEheQ",
         out);
     // and back to the single-sig account
     TEST_ASSERT_GREATER_THAN(0, wallet_export_xpub(out, sizeof(out)));
-    TEST_ASSERT_EQUAL_STRING_LEN("[73c5da0a/84h/0h/0h]zpub", out, 24);
+    TEST_ASSERT_EQUAL_STRING_LEN("[73c5da0a/84h/0h/0h]xpub", out, 24);
 }
 
 void test_wipe() {
@@ -128,7 +128,7 @@ void test_passphrase() {
 }
 
 // 24 words: all-zero 32-byte entropy = "abandon x23 art". BIP-84's vectors
-// are 12 words only, so the fingerprint and zpub were worked out by embit.
+// are 12 words only, so the fingerprint and key were worked out by embit.
 void test_24_words() {
     SeedEntropy e;
     memset(&e, 0, sizeof(e));
@@ -141,7 +141,7 @@ void test_24_words() {
     char out[200];
     TEST_ASSERT_GREATER_THAN(0, wallet_export_xpub(out, sizeof(out)));
     TEST_ASSERT_EQUAL_STRING(
-        "[5436d724/84h/0h/0h]zpub6qTBTNftBzVTjgVcSUw7vW5N1KQbV93Jnrw314RHGkCkSx4vk6nEWH1MJfReXi2WThvuDRiRpyT7cDoakEcZMQ1iZPgfJgQrcVMR4aJWh6S",
+        "[5436d724/84h/0h/0h]xpub6Bner3L3tdQW367NmmMsWKtMfP7hbu4JxdtbSGdWWjSzLkSUEnT7G9h5GFWUXtifeRhHiUXJuek1qeaTJqnXkveWpiHp8rmt53E8HTMshg9",
         out);
     wallet_wipe();
 }
@@ -173,14 +173,14 @@ void test_passphrase_export() {
     char out[200];
     TEST_ASSERT_GREATER_THAN(0, wallet_export_xpub(out, sizeof(out)));
     TEST_ASSERT_EQUAL_STRING(
-        "[b4e3f5ed/84h/0h/0h]zpub6rXDN3yuixCtvAyzKn3uWLDr8qXKEQ2orduEL5AAysdHZmuPVUL2vbMQDEhp8L9hRsgM8J8idDNPdZjrob8R5e7x7UoYXVdfjDG96TLa7La",
+        "[b4e3f5ed/84h/0h/0h]xpub6Crgkie5Rb7wDabkf4Uf6A2qnuERMA3p2QrnmHNQDrsXTaGvz9zugU38Apne8WqrcbSjdLwbhtfHrzWjNCJPVAkkNoQhMfzhBm8rKMA8KxH",
         out);
     wallet_set_testnet(true);
     size_t n = wallet_export_xpub(out, sizeof(out));
     wallet_set_testnet(false);
     TEST_ASSERT_GREATER_THAN(0, n);
     TEST_ASSERT_EQUAL_STRING(
-        "[b4e3f5ed/84h/1h/0h]vpub5Y1FMRorHhCpQ7SksCWpqf8HLtMibo6yE4kyGHGys7aHxvrdtTJne1Jdi4FtdLJ9B9Jm2z8cNgKa7Xtvjoa9ap6XEd7C4KLuDE69ca86npL",
+        "[b4e3f5ed/84h/1h/0h]tpubDC3QUzyNJLFENW1qz75ATkef1wkGURb2bvPiBd7ty35wpR9oTzV12aHjzWFr9eZDnL5H9Wqbq6riaHcfa4FR4iv22uFLufe7Ldor9jr2MJF",
         out);
     wallet_wipe();
 }
@@ -188,8 +188,8 @@ void test_passphrase_export() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_fingerprint);
-    RUN_TEST(test_zpub);
-    RUN_TEST(test_vpub);
+    RUN_TEST(test_xpub);
+    RUN_TEST(test_tpub);
     RUN_TEST(test_multisig_keys);
     RUN_TEST(test_wipe);
     RUN_TEST(test_passphrase);

@@ -51,8 +51,8 @@ size_t multisig_export_key(char *out, size_t cap) {
               bip32_key_serialize(&k, BIP32_FLAG_KEY_PUBLIC, ser, sizeof(ser)) == WALLY_OK;
     secure_zero(&k, sizeof(k));           // drop the private key
     if (!ok) return 0;
-    // SLIP-132 for P2WSH multisig, as Connect wallet's standard key: Zpub / Vpub.
-    const uint32_t ver = info.testnet ? 0x02575483 : 0x02aa7ed3;
+    // Plain xpub / tpub, as wallet_export_xpub.
+    const uint32_t ver = info.testnet ? BIP32_VER_TEST_PUBLIC : BIP32_VER_MAIN_PUBLIC;
     ser[0] = ver >> 24; ser[1] = ver >> 16; ser[2] = ver >> 8; ser[3] = ver;
     char *key = nullptr;
     if (wally_base58_from_bytes(ser, sizeof(ser), BASE58_FLAG_CHECKSUM, &key) != WALLY_OK) return 0;
