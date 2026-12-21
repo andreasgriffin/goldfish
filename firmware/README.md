@@ -33,7 +33,7 @@ The seed lives in RAM only: Forget seed or unplugging removes it.
    a chip for a passphrase or a multisig wallet). A fingerprint icon marks the
    fingerprint on every screen that shows one. Scan QR for everyday use, and
    Wallet options for the rest:
-   Connect wallet, Passphrase and Multisig, then Back up as QR and Child seed,
+   Connect wallet, Passphrase and Multisig, then Back up and Child seed,
    then Network and Forget seed; the list scrolls
 3. Scan QR: one scanner for a transaction to sign, an address to verify, or a
    multisig descriptor; the device tells them apart by their format. A tap on
@@ -246,7 +246,7 @@ fingerprint of seed plus passphrase, to check against the wallet app.
 An empty passphrase removes it, also once confirmed. The
 device keeps only the derived key, not the passphrase; both go with Forget seed
 or unplugging. Signing, Verify address, Connect wallet and Child seed
-then all use the passphrase wallet. Back up as QR still writes the seed alone:
+then all use the passphrase wallet. Back up still writes the seed alone:
 the passphrase is never part of a backup. Characters outside ASCII and a
 passphrase QR aren't supported.
 
@@ -292,7 +292,23 @@ Then an offline warning, the words to write down on one scrolling list ("Written
 it has been scrolled to its end), and the fingerprint to write on the backup ("Seed ready" only shows with it). Use it loads the seed (-> Wallet); Enter words
 wipes it and opens Enter words, so the seed is loaded from what you wrote, which checks the backup.
 
-Back up as QR (Wallet options) copies whatever seed is loaded onto a paper
+Back up lists the ways to copy a seed off the device: Words, SeedQR and Word
+numbers. It is in Wallet options, for whatever seed is loaded, and on Seed ready
+for a seed just made ("More ways to back up"; the seed still isn't loaded, and
+leaving the menu comes back to Seed ready). Each way starts with the offline
+warning.
+
+Words is the same list of words a new seed shows, for paper or for letter
+stamps on metal (the first four letters of a word are enough to type it back
+in); "Written down" goes back to Wallet options, or to Seed ready for a seed
+just made.
+
+Word numbers shows every word as its place in the BIP-39 list, counted from 1
+(`abandon` is 0001, `zoo` is 2048) and always four digits, with the word beside
+it to check against: for stamping numbers into metal. They are not the numbers
+inside a SeedQR, which count from 0.
+
+SeedQR copies the seed onto a paper
 QR card: a Compact SeedQR (21×21 for 12 words, 25×25 for 24)
 shown whole, then copied one part (5×5 squares) at a time, labelled with column letters
 and row numbers like the card's grid (21×21 splits 5+5+5+6, so no thin
@@ -632,9 +648,12 @@ descriptors and PSBTs from the key it scans off Connect wallet, shows them as
 single or animated UR QR codes, and checks every signature that comes back
 before finalizing the transaction. Coins are made up; nothing is broadcast.
 
+- Back up (`test_backup.py`): the SeedQR card copied and checked, with a
+  wrong card refused; the words, in order; word numbers against embit's word list; and the same
+  menu from Seed ready for a seed just made, coming back to Seed ready
 - Single-sig: a new seed from dice rolls, its words typed back in, the wallet
   linked from the xpub QR, a receive address verified, a transaction with
-  change reviewed and signed; the same transaction signed twice giving the same bytes, embit's, all low R; a 24-word seed typed in; SeedQR Standard and Compact; the QR card check;
+  change reviewed and signed; the same transaction signed twice giving the same bytes, embit's, all low R; a 24-word seed typed in; SeedQR Standard and Compact;
   an animated PSBT joined mid-cycle (fountain parts only) both ways and a base64 frame; the signed QR read in full screen; its zoom buttons (from 6 px down to 2 px and back, greyed at each end, each size the whole transaction; a long PSBT opening at 3 px, its 2 px frames of 690 bytes, and the card's own frames after);
   Scan QR's zoom chip, 1x to 2x and back, an address read at 2x, and the next scanner at 1x again;
   another seed's transaction, another wallet's address, and fake change;

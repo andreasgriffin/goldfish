@@ -1386,7 +1386,7 @@ static void build_passphrase() {
     show(scr);
 }
 
-static void backup_existing_cb(lv_event_t *);
+static void backup_options_cb(lv_event_t *);
 
 // Groups by what a row works on and how often: the wallet (Connect wallet once
 // per wallet, Passphrase every time one is used, as nothing is saved), then
@@ -1422,7 +1422,7 @@ static void build_wallet_options() {
         {ICON_SHIELD, "Passphrase", wallet_has_passphrase() ? "On, tap to change" : "Optional extra word", go_cb,
          GO(UI_PASSPHRASE)},
         {ICON_USERS, "Multisig", ms_sub, go_cb, GO(UI_MULTISIG_OPTIONS)},
-        {ICON_QR, "Back up as QR", "Draw it on paper", backup_existing_cb, nullptr},
+        {ICON_QR, "Back up", "QR card or numbers", backup_options_cb, nullptr},
         {ICON_KEY, "Child seed", "Derived from this one", child_start_cb, nullptr},
         {ICON_COINS, "Network", wallet_testnet() ? "Testnet" : "Mainnet", go_cb, GO(UI_NETWORK)},
         {ICON_TRASH, "Forget seed", "Unplugging does it too", go_cb, GO(UI_WIPE_CONFIRM)},
@@ -1742,7 +1742,7 @@ static void build_update() {
 // words drawn by hand with coin flips for the last word, see seed_create.h),
 // then the user writes down the words. Seed
 // ready's Use it loads the new seed; its Enter words drops it, to be typed in
-// from the backup, which tests it. Enter words loads straight away. "Back up as QR" runs the card
+// from the backup, which tests it. Enter words loads straight away. Back up, SeedQR runs the card
 // flow for the loaded seed.
 static int new_words = 12;               // 12; Enter words can switch to 24
 static char entropy_in[257];             // dice '1'..'6' or coins '1'/'0' so far
@@ -1758,6 +1758,9 @@ static uint8_t qr_buf[qrcodegen_BUFFER_LEN_FOR_VERSION(2)];   // the pending see
 static int qr_n;                         // modules per side, 0: none
 static int block_i;
 static bool backup_existing;             // backing up the loaded seed, not a new one
+static int backup_kind;                  // what the warning leads to: 0 the words, 1 the QR card, 2 word numbers
+static bool backup_menu;                 // started from the Back up menu: Cancel and the last step go back there
+static char ready_fp[12];                // Seed ready's fingerprint, kept while that seed is backed up; empty: not worked out
 static bool drawing;                     // Draw words: n-1 words by hand, then coins for the last
 static bool final_flips;                 // the coin screen is collecting the last word's bits
 static bool child_seed;                  // pending is a BIP-85 child of the loaded seed
@@ -1872,7 +1875,9 @@ static void new_seed_wipe() {
     secure_zero(txt_sugg, sizeof(txt_sugg));
     secure_zero(txt_tail, sizeof(txt_tail));
     entropy_n = word_n = word_have = qr_n = block_i = 0;
-    backup_existing = drawing = final_flips = child_seed = child_out = child_compact = false;
+    backup_existing = backup_menu = drawing = final_flips = child_seed = child_out = child_compact = false;
+    backup_kind = 0;
+    ready_fp[0] = 0;
     backup_cancel = UI_NEW_SEED;
 }
 
@@ -1891,17 +1896,38 @@ static void restore_cb(lv_event_t *) { ui_seed_entry(UI_ENTER_WORDS, 12); }
 // "24 words" / "12 words" on the first word screen of Enter words.
 static void restore_length_cb(lv_event_t *) { ui_seed_entry(UI_ENTER_WORDS, new_words == 12 ? 24 : 12); }
 
-void ui_backup_loaded() {
+// The Back up menu is reached two ways: from Wallet options for the loaded
+// seed (a copy of it goes into `pending` for as long as the menu and what it
+// leads to are open), and from Seed ready for a seed just made, which is in
+// `pending` already and stays there.
+static bool backup_take_loaded() {
     new_seed_wipe();
-    if (!wallet_entropy(&pending)) return;
+    if (!wallet_entropy(&pending)) return false;
     new_words = wallet_word_count();
     backup_existing = true;
-    backup_cancel = UI_WALLET_OPTIONS;
+    return true;
+}
+void ui_backup_options() {
+    if (backup_take_loaded()) ui_goto(UI_BACKUP_OPTIONS);
+}
+static void backup_options_cb(lv_event_t *) { ui_backup_options(); }
+static void backup_start(int kind) {
+    if (!pending.len) return;
+    backup_kind = kind;
+    backup_menu = true;
     ui_goto(UI_BACKUP_WARNING);
 }
-static void backup_existing_cb(lv_event_t *) { ui_backup_loaded(); }
-// Leaving the card flow: back to the wallet's options.
-static void backup_exit_cb(lv_event_t *) { ui_goto(UI_WALLET_OPTIONS); }
+void ui_backup_loaded() {
+    if (backup_take_loaded()) backup_start(1);
+}
+void ui_backup_numbers() {
+    if (backup_take_loaded()) backup_start(2);
+}
+static void backup_words_cb(lv_event_t *) { backup_start(0); }
+static void backup_existing_cb(lv_event_t *) { backup_start(1); }
+static void backup_numbers_cb(lv_event_t *) { backup_start(2); }
+// Leaving a backup: back to where the Back up menu was opened from.
+static void backup_exit_cb(lv_event_t *) { ui_goto(backup_existing ? UI_WALLET_OPTIONS : UI_SEED_READY); }
 
 static void build_new_seed() {
     lv_obj_t *scr = screen();
@@ -3106,14 +3132,18 @@ static void build_backup_warning() {
     lv_obj_align(icon_badge(scr, ICON_WARNING, AMBER, AMBER_DIM, 64), LV_ALIGN_TOP_MID, 0, 36);
     lv_obj_align(text(scr, child_out ? "Keep it private" : "Keep it offline", &rethink_24, TEXT), LV_ALIGN_TOP_MID, 0, 118);
     lv_obj_align(para(scr, child_out ? "Anyone with this QR can take the child's bitcoin.\nScan it only with the wallet you'll use."
-                           : backup_existing ? "Anyone with this QR can take your bitcoin.\nNever photograph it or scan it anywhere else."
-                                             : "Anyone with these words can take your bitcoin.\nNever photograph them or type them anywhere else."),
+                           : backup_kind == 2 ? "Anyone with these numbers can take your bitcoin.\nNever photograph them or type them anywhere else."
+                           : backup_kind == 1 ? "Anyone with this QR can take your bitcoin.\nNever photograph it or scan it anywhere else."
+                                              : "Anyone with these words can take your bitcoin.\nNever photograph them or type them anywhere else."),
                  LV_ALIGN_TOP_MID, 0, 154);
     // A child goes back to the Export list, still there: Child #n makes it again anyway.
+    // From the Back up menu: Cancel goes back to it, and the seed stays as it is.
+    // A new seed's first warning: Discard wipes it.
     bottom_pair(child_seed ? btn_ghost(scr, "Cancel", go_cb, GO(UI_CHILD_EXPORT), TEXT)
-                           : btn_ghost(scr, backup_existing ? "Cancel" : "Discard", backup_cancel_cb, nullptr, TEXT),
+                : backup_menu ? btn_ghost(scr, "Cancel", go_cb, GO(UI_BACKUP_OPTIONS), TEXT)
+                              : btn_ghost(scr, "Discard", backup_cancel_cb, nullptr, TEXT),
                 btn_primary(scr, "I understand", go_cb,
-                            GO(child_out ? UI_CHILD_QR : backup_existing ? UI_BACKUP_QR : UI_BACKUP_WORDS)));
+                            GO(child_out ? UI_CHILD_QR : backup_kind == 2 ? UI_BACKUP_NUMBERS : backup_kind == 1 ? UI_BACKUP_QR : UI_BACKUP_WORDS)));
     show(scr);
 }
 
@@ -3341,6 +3371,7 @@ static void build_backup_block() {
 static lv_obj_t *words_done_btn;
 
 static void words_done_cb(lv_event_t *) {
+    if (backup_existing) { ui_goto(UI_WALLET_OPTIONS); return; }   // the loaded seed's, from the Back up menu
     loading_show();                          // Seed ready works out the fingerprint first
     ui_goto(UI_SEED_READY);
 }
@@ -3386,6 +3417,68 @@ static void build_backup_words() {
     show(scr);
 }
 
+// ---------------------------------------------------------------- backup options
+// Wallet options -> Back up, and Seed ready -> More ways to back up: the ways
+// to copy the seed off the device. Nothing secret is shown here; each way
+// starts with the offline warning.
+static void build_backup_options() {
+    lv_obj_t *scr = screen();
+    backup_kind = 0;
+    topbar(scr, "Back up", backup_exit_cb);
+    const int RH = 58;
+    struct Row { const char *icon, *title, *sub; lv_event_cb_t cb; };
+    const Row rows[] = {
+        {ICON_SIGN, "Words", "On paper or in metal", backup_words_cb},
+        {ICON_QR, "SeedQR", "Copy it onto a card", backup_existing_cb},
+        {ICON_KEY, "Word numbers", "For a metal backup", backup_numbers_cb},
+    };
+    const int n = 3;
+    lv_obj_t *c = card(scr, CW, n * RH + n - 1);
+    lv_obj_set_style_pad_all(c, 0, 0);
+    lv_obj_set_style_clip_corner(c, true, 0);
+    lv_obj_align(c, LV_ALIGN_TOP_MID, 0, BAR + 8);
+    for (int i = 0; i < n; i++) {
+        if (i) divider(c, i * (RH + 1) - 1);
+        lv_obj_t *r = list_row(c, rows[i].icon, rows[i].title, rows[i].sub, rows[i].cb, nullptr);
+        lv_obj_set_height(r, RH);
+        lv_obj_align(r, LV_ALIGN_TOP_MID, 0, i * (RH + 1));
+    }
+    show(scr);
+}
+
+// Each word as its place in the BIP-39 list, counted from 1 (abandon is 0001,
+// zoo is 2048) and always four digits, for number punches on metal. The word
+// is beside it to check against. Not the SeedQR's numbers: those count from 0.
+static void to_backup_options_cb(lv_event_t *) { ui_goto(UI_BACKUP_OPTIONS); }
+static void build_backup_numbers() {
+    lv_obj_t *scr = screen();
+    topbar(scr, "Word numbers", to_backup_options_cb);
+    uint16_t idx[24];
+    seed_word_indexes(pending, idx);
+    lv_obj_t *list = scroll_area(scr, BAR + 4);
+    lv_obj_set_style_pad_bottom(list, M - 4, 0);
+    lv_obj_align(para(list, "Each word's place in the BIP-39 list, 1 to 2048.", &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_t *c = card(list, CW, new_words * 44 + 16);
+    lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 44);
+    for (int w = 0; w < new_words; w++) {
+        char num[12];
+        snprintf(num, sizeof(num), "%d", w + 1);
+        lv_obj_t *n = text(c, num, &inter_15, TEXT_3, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_set_width(n, 26);
+        lv_obj_align(n, LV_ALIGN_TOP_LEFT, 0, w * 44 + 6);
+        snprintf(txt_words[w], sizeof(txt_words[w]), "%04d", idx[w] + 1);
+        lv_obj_t *t = text(c, "", &mono_22, TEXT, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_text_static(t, txt_words[w]);
+        lv_obj_align(t, LV_ALIGN_TOP_LEFT, 40, w * 44 + 2);
+        lv_obj_align(text(c, seed_word(idx[w]), &inter_13, TEXT_3, LV_TEXT_ALIGN_RIGHT), LV_ALIGN_TOP_RIGHT, 0, w * 44 + 8);
+        if (w) divider(c, w * 44 - 6);
+    }
+    secure_zero(idx, sizeof(idx));
+    place_bottom(btn_primary(scr, "Done", backup_exit_cb));
+    show(scr);
+}
+
 // "Use it" on Child (or on its Seed ready after Words): the child replaces the
 // loaded seed, like Forget seed and then loading the child by hand. The seed,
 // its passphrase and its multisig wallet are gone until the seed is loaded again.
@@ -3416,24 +3509,31 @@ static void go_cb_child_index(lv_event_t *) { ui_goto(UI_CHILD_INDEX); }
 // The end of New seed. Use it loads the seed; Enter words wipes it and types
 // it in again from the backup, which tests what was written down.
 // The fingerprint (PBKDF2) is worked out before the screen is built, so
-// "Seed ready" never shows without it.
+// "Seed ready" never shows without it; coming back from the Back up menu it
+// is the one already worked out. A new seed's screen sits a little higher,
+// for the link to that menu: the same one as in Wallet options, for this seed.
 static void build_seed_ready() {
-    char fp[9], spaced[12];
-    seed_fingerprint_hex(pending, fp);
-    snprintf(spaced, sizeof(spaced), "%.4s %.4s", fp, fp + 4);
+    if (!ready_fp[0]) {
+        char fp[9];
+        seed_fingerprint_hex(pending, fp);
+        snprintf(ready_fp, sizeof(ready_fp), "%.4s %.4s", fp, fp + 4);
+    }
+    const char *spaced = ready_fp;
+    const int up = child_seed ? 0 : 16;
     lv_obj_t *scr = screen();
-    lv_obj_align(icon_badge(scr, ICON_CHECK, GREEN, GREEN_DIM, 52), LV_ALIGN_TOP_MID, 0, 28);
+    lv_obj_align(icon_badge(scr, ICON_CHECK, GREEN, GREEN_DIM, 52), LV_ALIGN_TOP_MID, 0, 28 - up);
     char title[32];
     if (child_seed) snprintf(title, sizeof(title), "Child #%s ready", child_num);
     else snprintf(title, sizeof(title), "Seed ready");
-    lv_obj_align(text(scr, title, &rethink_24, TEXT), LV_ALIGN_TOP_MID, 0, 92);
-    lv_obj_align(fingerprint_pill(scr, spaced), LV_ALIGN_TOP_MID, 0, 136);
+    lv_obj_align(text(scr, title, &rethink_24, TEXT), LV_ALIGN_TOP_MID, 0, 92 - up);
+    lv_obj_align(fingerprint_pill(scr, spaced), LV_ALIGN_TOP_MID, 0, 136 - up);
     char note[128];
     if (child_seed) snprintf(note, sizeof(note), "Note #%s and this fingerprint with your main seed's backup.", child_num);
     else snprintf(note, sizeof(note), "Write this fingerprint on your backup. Use it now, or enter your words to test your backup.");
-    lv_obj_align(para(scr, note, &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, 180);
+    lv_obj_align(para(scr, note, &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, 180 - up);
     if (child_seed) bottom_pair(btn_ghost(scr, "Done", to_home_cb, nullptr, TEXT), btn_primary(scr, "Use it", seed_use_cb));
     else {
+        lv_obj_align(quiet_link(scr, "More ways to back up", go_cb, GO(UI_BACKUP_OPTIONS)), LV_ALIGN_TOP_MID, 0, 222);
         // "Enter words" needs more than the usual narrow left button; "Use it" needs little.
         lv_obj_t *words = btn_ghost(scr, "Enter words", restore_cb, nullptr, TEXT), *use = btn_primary(scr, "Use it", seed_use_cb);
         bottom_pair(words, use);
@@ -3528,6 +3628,11 @@ static void handle_confirm_payload(QrPayload &p) {
     memset(&p, 0, sizeof(p));
     bool same = r == SEEDQR_OK && e.len == pending.len && memcmp(e.bytes, pending.bytes, e.len) == 0;
     seedqr_wipe(&e);
+    if (same && !backup_existing) {          // a seed just made: it isn't loaded, so back to Seed ready
+        scan_stop();
+        ui_goto(UI_SEED_READY);
+        return;
+    }
     if (same) {
         scan_stop();
         new_seed_wipe();
@@ -4263,7 +4368,8 @@ static bool seed_entry_screen(UiScreen s) {
 }
 // New seed's warning, words and Seed ready, and the QR card for the loaded seed.
 static bool backup_screen(UiScreen s) {
-    return s == UI_BACKUP_WARNING || s == UI_BACKUP_WORDS || s == UI_BACKUP_QR ||
+    return s == UI_BACKUP_WARNING || s == UI_BACKUP_WORDS || s == UI_BACKUP_QR || s == UI_BACKUP_NUMBERS ||
+           s == UI_BACKUP_OPTIONS ||
            s == UI_BACKUP_BLOCK || s == UI_BACKUP_SCAN || s == UI_SEED_READY || s == UI_CHILD_READY ||
            s == UI_CHILD_EXPORT || s == UI_CHILD_QR;
 }
@@ -4677,6 +4783,8 @@ void ui_goto(UiScreen s) {
         case UI_ENTER_WORDS: build_enter_words(); break;
         case UI_BACKUP_WARNING: build_backup_warning(); break;
         case UI_BACKUP_WORDS: build_backup_words(); break;
+        case UI_BACKUP_OPTIONS: build_backup_options(); break;
+        case UI_BACKUP_NUMBERS: build_backup_numbers(); break;
         case UI_SEED_READY: build_seed_ready(); break;
         case UI_BACKUP_QR: build_backup_qr(); break;
         case UI_BACKUP_BLOCK: build_backup_block(); break;
