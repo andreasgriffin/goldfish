@@ -446,6 +446,7 @@ button.conn.private { background: var(--green-dim); color: var(--green); }
 button.conn.own { background: var(--accent-dim); color: var(--accent); }
 button.conn.public { background: var(--amber-dim); color: var(--amber); border-color: var(--amber); }
 button.conn svg { color: inherit; }
+#conn-label { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button#fp-pill { height: auto; padding: 6px 12px; border: 1px solid transparent; font-weight: 400; }
 button#fp-pill:not(.mono) { font-weight: 600; }
 button#fp-pill:hover { background: #DAE3E7; }

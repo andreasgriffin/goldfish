@@ -78,12 +78,23 @@ must match `ui/`.
   (`.lan`, a bare name) go the way Use Tor says. Settings lists each kind of
   server with its usual address on the wallet's network (RPC 8332, peer
   8333, Electrum 50002/50001, Esplora `…/api`); picking one fills it in
-  with the host selected, to type over. Under My own node, `p2p://` needs
+  with the host selected, to type over. Under A node or server I pick, `p2p://` needs
   your node's `host:port`: with none it's Private's setting. TLS isn't checked against a domain on
   .onion, .local and private addresses, where self-signed certificates are
   normal. Public server (saved as `public`) is a public Electrum server
   (Blockstream on mainnet, mempool.space on signet): Esplora on
   mempool.space hangs on `/blocks` in the client's HTTP library.
+- An Electrum server stays connected while the app runs (`electrum.rs`):
+  the first sync subscribes to every address handed out plus 20 past the
+  last one used on each side, and later ones ask only about the addresses
+  the server says changed, and the new blocks. A ping every 15 s keeps the
+  connection open and reads the server's change notices; on one, the page
+  refreshes by itself, so a payment shows once it reaches the server's
+  mempool. Transactions the wallet has already are never downloaded again.
+  A dropped connection, or a first sync that didn't finish (stopped too),
+  is opened again on the next sync; after a server was too slow for a
+  first sync, that one subscribes one address per request. Esplora still
+  scans every address on each sync.
 - Receive shows the newest address handed out until coins reach it, then
   the next one; New address hands out a fresh one for each payer, so two
   payments can't be linked by their address. The newest one handed out is
@@ -129,7 +140,7 @@ must match `ui/`.
   link: opening one from this computer right after the broadcast would tie
   its IP to the transaction. Activity shows it confirm.
 - Finding payments, in Settings: Private (the peer-to-peer network below,
-  `p2p://`), My own node (the fields above) or Public server, and a Use Tor
+  `p2p://`), A node or server I pick (the fields above) or Public server, and a Use Tor
   switch, on by default ("Hides your IP address from peers and servers, but
   syncing is slower"), for how all three reach peers and servers: the
   built-in Tor (proxy `tor` in the settings file), or with it off directly
@@ -430,6 +441,7 @@ must match `ui/`.
 | Part | Where |
 |---|---|
 | core: wallet logic, no UI (BDK, Electrum and Esplora, descriptors, PSBTs, UR codec, QR rendering) | `src-tauri/src/lib.rs` |
+| Electrum server kept open across syncs: subscriptions, change notices | `src-tauri/src/electrum.rs` |
 | firmware update: GitHub release download, SHA256SUMS and UF2 checks, the RP2350 drive (tests inside) | `src-tauri/src/firmware.rs` |
 | app: Tauri commands, webcam QR reader (a picker under the preview when there is more than one camera, remembered; V4L2 on Linux, nokhwa on macOS and Windows; MJPEG at 1280x720 or YUYV at 640x480, read with rxing, a port of ZXing, the reader Sparrow uses; in Rust because WebKitGTK's `getUserMedia` is unreliable; scanning Goldfish's screen on Linux it turns autofocus off, sets a short exposure, steps the focus to where most frames read and starts there next time, and puts the camera's settings back after), the page (plain HTML/JS, no build step) | `src-tauri/src/main.rs`, `src-tauri/src/camera.rs`, `ui/` |
 | tests for core | `#[cfg(test)]` in `lib.rs` |
