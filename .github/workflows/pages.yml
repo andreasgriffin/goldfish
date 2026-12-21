@@ -2,7 +2,7 @@ name: Website
 
 # Publishes the project website on GitHub Pages:
 #   /          landing/ (the Goldfish landing page, with its screens and renders, plus
-#              robots.txt, the favicons and 404.html; sitemap.xml is made last;
+#              robots.txt, llms.txt, the favicons and 404.html; sitemap.xml is made last;
 #              the screens retaken from the latest release, so they show its tag)
 #   /flasher/  flasher/index.html plus firmware.uf2 and firmware.json
 #   /cards/    cards/index.html (blank backup cards to print)

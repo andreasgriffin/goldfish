@@ -1,0 +1,44 @@
+# Goldfish
+
+> Less to trust. A bitcoin signer you build from an off-the-shelf board (Waveshare RP2350-Touch-LCD-2) and a printed case. Load your seed from a QR code, review and sign transactions, unplug and it forgets. Nothing is ever saved on the device, the board has no Wi-Fi or Bluetooth hardware, and the firmware has no USB stack, so the USB cable only powers it: transactions go in and out through the camera and the screen.
+
+No paid audit, and there won't be one: don't trust, verify. SECURITY.md lists the security claims and the known limits; the prompt at https://goldfish.getalby.com/#verify has your own coding agent check them against the code. The code is open source at https://github.com/getAlby/goldfish.
+
+## Security and verification
+
+- [SECURITY.md](https://raw.githubusercontent.com/getAlby/goldfish/master/SECURITY.md): the security claims, known limits, and how to report a vulnerability privately
+- [REPRODUCIBLE.md](https://raw.githubusercontent.com/getAlby/goldfish/master/REPRODUCIBLE.md): rebuild a release yourself and compare its hash with the release's SHA256SUMS
+- [Latest release](https://github.com/getAlby/goldfish/releases/latest): firmware.uf2, SHA256SUMS and a build provenance attestation
+
+## Docs
+
+- [README.md](https://raw.githubusercontent.com/getAlby/goldfish/master/README.md): what Goldfish is and what has been tested on a real board
+- [firmware/README.md](https://raw.githubusercontent.com/getAlby/goldfish/master/firmware/README.md): flows, supported formats, PSBT review rules, tests
+- [firmware/CHANGELOG.md](https://raw.githubusercontent.com/getAlby/goldfish/master/firmware/CHANGELOG.md): what changed in each release
+
+## Build one
+
+- [Parts](https://goldfish.getalby.com/parts/): what to buy and the case to print
+- [Assemble](https://goldfish.getalby.com/assemble/): connect the camera and close the case
+- [First use](https://goldfish.getalby.com/start/): a seed, then a wallet app (Dove or Sparrow), single-sig or multisig
+- [Flasher](https://goldfish.getalby.com/flasher/): copy the latest release's firmware onto the board
+- [hardware/README.md](https://raw.githubusercontent.com/getAlby/goldfish/master/hardware/README.md): parts list and board notes
+- [case/README.md](https://raw.githubusercontent.com/getAlby/goldfish/master/case/README.md): printing the case
+
+## Wallet app (Dove)
+
+- [Dove](https://goldfish.getalby.com/wallet/): the watch-only wallet app made for Goldfish
+- [companion/README.md](https://raw.githubusercontent.com/getAlby/goldfish/master/companion/README.md): what Dove does and its status
+
+## Compare
+
+- [Goldfish next to other signers](https://goldfish.getalby.com/compare/): what each signer asks you to trust
+- [Goldfish vs SeedSigner](https://goldfish.getalby.com/compare/seedsigner/): a first-hand build of both
+
+## Optional
+
+- [Try it in the browser](https://goldfish.getalby.com/): the landing page runs the firmware, built for WebAssembly, on its screen
+- [Backup cards](https://goldfish.getalby.com/cards/): blank SeedQR and word cards to print
+- [Steel backup](https://goldfish.getalby.com/metal/): stamping a 12-word seed into washers
+- [Changelog](https://goldfish.getalby.com/changelog/): recent changes, week by week
+- [Blog](https://goldfish.getalby.com/blog/)
