@@ -491,6 +491,12 @@ html, body { overflow-x: clip; }
 .pill .net { font: 600 13px/1 var(--sans); color: var(--amber); display: inline-flex; align-items: center; gap: 6px; }
 .pill .net::before { content: "·"; color: var(--text-3); font-weight: 400; }
 .pill .net[hidden] { display: none; }
+.quantum .q-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px; margin: 12px 0; }
+.quantum .q-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--green-dim); color: var(--green); }
+.quantum .q-ic svg { width: 18px; height: 18px; }
+.quantum .exposed .q-ic { background: var(--amber-dim); color: var(--amber); }
+.quantum .q-text { display: flex; flex-direction: column; gap: 4px; }
+.quantum .q-text small { color: var(--text-2); font-size: 13px; line-height: 1.45; }
 
 /* Receive: the address under the QR, no box; groups of four, alternate ones lighter */
 .addr-block { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; }

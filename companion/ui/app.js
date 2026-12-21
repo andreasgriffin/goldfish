@@ -946,15 +946,50 @@ $("fp-pill").onclick = async () => {
       return [dt, dd];
     }),
   );
+  quantumCheck("k-quantum");
   $("k-key").textContent = k.key;
   $("k-copy").dataset.text = k.key;
 };
+
+// Quantum check: an address shows only a hash of its key until a payment
+// spends from it, which puts the key on the chain. Coins paid to it after
+// that sit under a public key; moving them to a fresh address hides it again.
+function quantumCheck(box) {
+  const exposed = current.exposed_sat;
+  const card = document.createElement("div");
+  card.className = "card q-card" + (exposed ? " exposed" : "");
+  card.innerHTML = `<span class="q-ic"><svg><use href="#${exposed ? "i-eye" : "i-shield"}"/></svg></span>
+    <span class="q-text"><b></b><small></small></span>`;
+  const many = current.exposed_addresses > 1;
+  card.querySelector("b").textContent = !exposed
+    ? "No keys on the chain"
+    : many
+      ? `${btc(exposed)} is on ${current.exposed_addresses} used addresses`
+      : `${btc(exposed)} is on a used address`;
+  card.querySelector("small").textContent = !exposed
+    ? "Your coins are on addresses you haven't spent from, so a quantum computer has nothing to work with."
+    : many
+      ? "You spent from these addresses before, so their keys are on the chain. Move these coins to a fresh address to be safe."
+      : "You spent from this address before, so its key is on the chain. Move these coins to a fresh address to be safe.";
+  const head = document.createElement("p");
+  head.className = "label";
+  head.textContent = "Quantum check";
+  $(box).replaceChildren(head, card);
+  if (exposed) {
+    const move = document.createElement("button");
+    move.className = "secondary wide";
+    move.innerHTML = '<svg><use href="#i-out"/></svg><span>Move to a fresh address</span>';
+    move.onclick = () => openSend(true);
+    $(box).append(move);
+  }
+}
 
 // ---- show the multisig wallet to Goldfish
 $("w-show").onclick = async () => {
   const w = await call("wallet_descriptor");
   show("show");
   showDescriptor(w, "sh-qr", "sh-kv");
+  quantumCheck("sh-quantum");
 };
 function showDescriptor(w, qr, kv) {
   const rows = [
@@ -1151,12 +1186,14 @@ $("r-note").onchange = async () => {
     note.value = note.dataset.saved;
   }
 };
-$("w-send").onclick = () => {
+$("w-send").onclick = () => openSend(false);
+// exposed: tick the coins whose key is public, to move them to a fresh address
+function openSend(exposed) {
   show("send");
   sendAll(false);
   loadRates("s-rates", "s-fee");
-  loadCoins(false);
-};
+  loadCoins(false, exposed);
+}
 // Settings is a list of rows; each opens its own page, filled afresh from
 // what is saved, so a page left without saving shows what holds.
 let setPage = "list";
@@ -1596,7 +1633,7 @@ let coinList = [];
 let coinsLoading = false;
 let coinsAsked = 0; // the newest request; an older answer is stale
 // keepTicks: after a sync, ticks stay on the coins that are still there
-async function loadCoins(keepTicks) {
+async function loadCoins(keepTicks, tickExposed = false) {
   const ask = ++coinsAsked;
   const keep = new Set(keepTicks ? pickedCoins().map((c) => c.outpoint) : []);
   // Review waits for the list: submitted meanwhile, old or missing ticks
@@ -1627,7 +1664,7 @@ async function loadCoins(keepTicks) {
       const box = document.createElement("input");
       box.type = "checkbox";
       // a frozen coin is never spent, picked or not
-      box.checked = keep.has(c.outpoint) && !c.frozen;
+      box.checked = (keep.has(c.outpoint) || (tickExposed && c.exposed)) && !c.frozen;
       box.disabled = c.frozen;
       box.onchange = coinsChanged;
       const what = document.createElement("span");
@@ -1636,7 +1673,7 @@ async function loadCoins(keepTicks) {
       amt.className = "amt";
       amt.textContent = btc(c.sat);
       const sub = document.createElement("small");
-      sub.textContent = [c.label, shortId(c.address), c.change ? "change" : "", c.confirmed ? "" : "pending", c.frozen ? "frozen" : ""]
+      sub.textContent = [c.label, shortId(c.address), c.change ? "change" : "", c.exposed ? "used address" : "", c.confirmed ? "" : "pending", c.frozen ? "frozen" : ""]
         .filter(Boolean)
         .join(" · ");
       const top = document.createElement("span");
@@ -1666,6 +1703,7 @@ async function loadCoins(keepTicks) {
   );
   // even one coin can be frozen
   $("s-coins").hidden = coinList.length === 0;
+  if (tickExposed) $("s-coins").open = !$("s-coins").hidden;
   coinsChanged();
 }
 function pickedCoins() {
