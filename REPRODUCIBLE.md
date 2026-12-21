@@ -78,7 +78,7 @@ hashes, the tag, your computer and system, and the build's output.
 
 | Input | Pinned by | Where |
 |---|---|---|
-| Base image (Debian, Python 3.12) | digest | [`firmware/Dockerfile`](firmware/Dockerfile) |
+| Base image (Debian, Python 3.15) | digest | [`firmware/Dockerfile`](firmware/Dockerfile) |
 | PlatformIO and its Python packages | version and hash | [`.github/requirements/platformio.txt`](.github/requirements/platformio.txt) |
 | Toolchain (GCC, pioasm, picotool), LVGL | SHA-256 of the archive | [`firmware/toolchain.sha256`](firmware/toolchain.sha256) |
 | Raspberry Pi platform, which pins the Arduino core | commit | [`firmware/platformio.ini`](firmware/platformio.ini) |
