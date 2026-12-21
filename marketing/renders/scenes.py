@@ -42,35 +42,6 @@ def node_mat(name):
 
 
 # ---------------------------------------------------------------- surfaces
-def wood_mat():
-    m, nt, p = node_mat("wood")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (0.35, 0.05, 0.35)   # grain runs along Y
-    wave = nt.nodes.new("ShaderNodeTexWave")
-    wave.wave_type = 'BANDS'; wave.bands_direction = 'X'
-    wave.inputs["Scale"].default_value = 1.6
-    wave.inputs["Distortion"].default_value = 3.0
-    wave.inputs["Detail"].default_value = 3.0
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 8.0
-    mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = 'FLOAT'
-    mix.inputs["Factor"].default_value = 0.25
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.28, 0.16, 0.08, 1)
-    ramp.color_ramp.elements[1].color = (0.52, 0.34, 0.19, 1)
-    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-    nt.links.new(mp.outputs["Vector"], wave.inputs["Vector"])
-    nt.links.new(mp.outputs["Vector"], noise.inputs["Vector"])
-    nt.links.new(wave.outputs["Fac"], mix.inputs["A"])
-    nt.links.new(noise.outputs["Fac"], mix.inputs["B"])
-    nt.links.new(mix.outputs["Result"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], p.inputs["Base Color"])
-    p.inputs["Roughness"].default_value = 0.45
-    p.inputs["Coat Weight"].default_value = 0.25
-    return m
-
-
 def linen_mat():
     m, nt, p = node_mat("linen")
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -446,17 +417,39 @@ def coiled_cable(centre, head, tail, turns=3.67, r=3.2):
     return loose_cable(pts)
 
 
-def die(loc, rz, size=1.6):
-    """A white six-sided die, five up."""
+PIPS = {1: ((0, 0),), 2: ((1, 1), (-1, -1)), 3: ((1, 1), (0, 0), (-1, -1)),
+        4: ((1, 1), (-1, 1), (1, -1), (-1, -1)), 5: ((0, 0), (1, 1), (-1, 1), (1, -1), (-1, -1)),
+        6: ((1, 1), (-1, 1), (1, 0), (-1, 0), (1, -1), (-1, -1))}
+
+
+# a real die's faces, opposite faces adding up to 7: (normal, first tangent, second tangent)
+DIE_FACES = {1: ((0, 0, 1), (1, 0, 0), (0, 1, 0)), 6: ((0, 0, -1), (1, 0, 0), (0, -1, 0)),
+             2: ((0, -1, 0), (1, 0, 0), (0, 0, 1)), 5: ((0, 1, 0), (-1, 0, 0), (0, 0, 1)),
+             3: ((1, 0, 0), (0, 1, 0), (0, 0, 1)), 4: ((-1, 0, 0), (0, -1, 0), (0, 0, 1))}
+# the turn that brings each face to the top (Euler XYZ, radians)
+DIE_UP = {1: (0, 0, 0), 6: (math.pi, 0, 0), 2: (-math.pi / 2, 0, 0), 5: (math.pi / 2, 0, 0),
+          3: (0, -math.pi / 2, 0), 4: (0, math.pi / 2, 0)}
+
+
+def die(loc, rz, size=1.6, face=5):
+    """A white six-sided die with pips on every face, `face` up."""
     root = bpy.data.objects.new("kit_die", None); link(root)
+    body = bpy.data.objects.new("kit_die_body", None); link(body, root)
+    body.location = (0, 0, size / 2)
     rounded_box("die_body", size, size, size, size * 0.14, size * 0.1, mat("die", (0.82, 0.80, 0.76, 1), rough=0.3, coat=0.5),
-                root, (0, 0, size / 2))
+                body, (0, 0, 0))
     pip = mat("pip", (0.02, 0.02, 0.025, 1), rough=0.4)
     q = size * 0.27
-    for x, y in ((0, 0), (q, q), (-q, q), (q, -q), (-q, -q)):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=size * 0.09, segments=24, ring_count=12, location=(x, y, size + 0.005))
-        o = bpy.context.object; o.scale = (1, 1, 0.35); o.parent = root
-        o.data.materials.append(pip); bpy.ops.object.shade_smooth()
+    for value, (n, u, v) in DIE_FACES.items():
+        n, u, v = Vector(n), Vector(u), Vector(v)
+        for a, b in PIPS[value]:
+            co = n * (size / 2 + 0.005) + u * (q * a) + v * (q * b)
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=size * 0.09, segments=24, ring_count=12, location=co)
+            o = bpy.context.object; o.scale = (1, 1, 0.35)
+            o.rotation_euler = n.to_track_quat('Z', 'Y').to_euler()
+            o.parent = body
+            o.data.materials.append(pip); bpy.ops.object.shade_smooth()
+    body.rotation_euler = DIE_UP[face]
     root.location = (loc[0], loc[1], 0); root.rotation_euler = (0, 0, rz)
     return root
 

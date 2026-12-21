@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 CASE_STL = os.path.join(ROOT, "case", "exports", "case.stl")
 SCREENS = os.path.join(ROOT, "firmware", "docs", "screens")
-OUT = os.path.join(HERE, "out")
+OUT = os.environ.get("OUT") or os.path.join(HERE, "out")
 os.makedirs(OUT, exist_ok=True)
 
 ZB, ZT = -1.80, 0.0                # case bottom / top of the glass (cm)
@@ -83,7 +83,7 @@ def screen_mat(name):
     """Emissive material showing a simulator screenshot, pixel for pixel."""
     if name in _screen_mats:
         return _screen_mats[name]
-    img = bpy.data.images.load(os.path.join(SCREENS, name + ".png"))
+    img = bpy.data.images.load(name if name.endswith(".png") else os.path.join(SCREENS, name + ".png"))
     m = bpy.data.materials.new("screen_" + name)
     m.use_nodes = True
     nt = m.node_tree

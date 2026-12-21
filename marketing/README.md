@@ -86,6 +86,17 @@ ONLY=a SAMPLES=64 PCT=50 blender -b -P marketing/renders/scenes.py
 | `out/16_kit.png` | The complete kit, flat lay for `/parts/` (`parts/img/16_kit.jpg`): board, case from the back, camera, coiled 1 m cable, die, blank word cards, sticker |
 | `out/parts_board.png`, `out/parts_cable.png`, `out/parts_case.png` | The three parts on `/parts/` (`parts/img/part_*.jpg`), in the kit's light |
 
+`renders/shot.py` composes one new picture from the command line, for a post or a page that
+needs its own: any case colour, any firmware screen (a name in `firmware/docs/screens`, or the
+path of a fresh simulator screenshot), props (dice showing random faces, word cards, the cable,
+the laptop, a second Goldfish), a ground and an angle. A few seconds on a GPU. Options are in
+the script's docstring.
+
+```bash
+blender -b -P marketing/renders/shot.py -- --screen 16_dice --color blue --ground linen \
+  --props dice=3 --angle three-quarter --out /tmp/dice.png
+```
+
 `renders/metal.py` renders the steel backup for the `/metal/` page
 (`out/15_metal_stack.png`): the device showing the words, nine stamped M8
 washers on a bolt and three loose ones (twelve in all), and the printed box with its lid off. Real
