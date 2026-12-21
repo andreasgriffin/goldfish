@@ -63,6 +63,47 @@
   .total { margin: 14px 0 0; }
   h3.opt { margin: 28px 0 0; font-size: 15px; color: var(--faint); font-weight: 500; }
   .small { font-size: 15px; margin-top: 24px; }
+  /* Letters or dots: one page, the choice hides the other way's parts (as on start/). */
+  .seg { border: 0; padding: 0; margin: 28px 0 0; min-width: 0; }
+  .seg legend { padding: 0; margin: 0 0 8px; color: var(--faint); font-size: 14px; font-weight: 500; }
+  .seg div { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--raised); }
+  .seg label { display: flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+               color: var(--muted); font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .seg label:hover { color: var(--text); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(:checked) { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(20, 34, 43, .12); }
+  .seg label svg { width: 20px; height: 20px; margin-right: 8px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .seg label svg .fill { fill: currentColor; stroke: none; }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main:has(#m-letters:checked) .dots, main:has(#m-dots:checked) .letters { display: none; }
+  main:has(#s-front:checked) .twelve .back, main:has(#s-back:checked) .twelve .front { display: none; }
+  .seg.side { margin-top: 12px; }
+
+  /* The washer drawings (drawn by the script at the end, in millimetres). */
+  .washer .steel { fill: #CFD8DC; stroke: #8A979E; stroke-width: .25; }
+  .washer .hole { fill: var(--bg); stroke: #8A979E; stroke-width: .25; }
+  .washer .dot { fill: var(--text); }
+  .washer .mark { fill: var(--accent); }
+  .washer .cross { stroke: var(--faint); stroke-width: .2; stroke-dasharray: .9 .7; }
+  .washer text { font: 600 2.6px var(--sans); fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+  .washer text.note { font-weight: 500; font-size: 2px; fill: var(--accent); text-anchor: start; }
+  ol.list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 4px 0 20px; padding: 0; }
+  ol.list li { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--raised); color: var(--text); font-size: 15px; }
+  ol.list code { color: var(--muted); }
+  ol.list li.gap { background: none; padding: 0 2px; color: var(--faint); }
+  ol.list li.hit { background: var(--text); color: var(--bg); }
+  ol.list li.hit code { color: var(--bg); }
+  .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 640px; margin: 16px 0 8px; }
+  .sides figure, .twelve figure { margin: 0; padding: 16px; border-radius: 16px; background: var(--raised); text-align: center; }
+  .sides .washer, .twelve .washer { display: block; width: 100%; height: auto; }
+  .sides .hole, .twelve .hole { fill: var(--raised); }
+  figcaption { color: var(--muted); font-size: 15px; margin-top: 8px; }
+  figcaption b { display: block; }
+  .twelve { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; }
+  .twelve figure { padding: 10px 8px; border-radius: 12px; }
+  .twelve figcaption { font-size: 13px; line-height: 1.35; margin-top: 4px; }
+  @media (max-width: 520px) { .sides { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) { .twelve { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .foot { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
           margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--rule); }
   .foot .back { color: var(--muted); font-weight: 500; text-decoration: none; }
@@ -77,24 +118,40 @@
 
 <main class="wrap">
   <h1>Back up in steel</h1>
-  <p class="lede">Twelve steel washers, one word hammered into each, on a bolt.
+  <p class="lede letters">Twelve steel washers, one word hammered into each, on a bolt.
+     Stainless steel melts at about 1,400&nbsp;°C; paper burns.</p>
+  <p class="lede dots">Twelve steel washers, one word punched into each, on a bolt.
      Stainless steel melts at about 1,400&nbsp;°C; paper burns.</p>
 
-  <figure class="hero">
+  <fieldset class="seg">
+    <legend>Mark the washers with</legend>
+    <div>
+      <label><input type="radio" name="mark" id="m-letters" value="letters" checked><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.2 16.4 12 7.2l3.8 9.2M9.7 13h4.6"/></svg>Letters</label>
+      <label><input type="radio" name="mark" id="m-dots" value="dots"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><g class="fill"><circle cx="12" cy="4.6" r="1"/><circle cx="15.6" cy="9.4" r="1.3"/><circle cx="16" cy="14.4" r="1.3"/><circle cx="12" cy="17" r="1.3"/><circle cx="8" cy="14.4" r="1.3"/><circle cx="8.4" cy="9.4" r="1.3"/></g></svg>Dots</label>
+    </div>
+  </fieldset>
+
+  <figure class="hero dots">
+    <img src="../img/renders/15_metal_dots.png" alt="Render: a Goldfish showing the 12 words, nine stainless washers on a bolt, three more punched with dots, one of them on a paper cross, and an automatic center punch">
+  </figure>
+  <figure class="hero letters">
     <img src="../img/renders/15_metal_stack.png" alt="Render: a Goldfish showing the 12 words, nine stainless washers on a bolt, three more stamped with a word each, and the printed box">
   </figure>
 
   <h2>You need</h2>
   <ul class="need">
     <li><b>12 stainless washers</b> M8 × 24&nbsp;mm (DIN 9021), an <b>M8 × 35 bolt</b> and a <b>nut</b><span>about $5, any hardware store</span></li>
-    <li><b>6&nbsp;mm letter and number punches</b><span>about $35, once</span></li>
-    <li><b>A hammer</b></li>
+    <li class="letters"><b>6&nbsp;mm letter and number punches</b><span>about $35, once</span></li>
+    <li class="letters"><b>A hammer</b></li>
+    <li class="dots"><b>An automatic center punch</b><span>about $10, once. Spring-loaded: press it down until it clicks</span></li>
+    <li class="dots"><b>A sheet of paper and a pen</b></li>
   </ul>
-  <p class="total">About <b>$40</b> in all. Each further backup: about $5.</p>
+  <p class="total letters">About <b>$40</b> in all. Each further backup: about $5.</p>
+  <p class="total dots">About <b>$15</b> in all. Each further backup: about $5.</p>
 
-  <h3 class="opt">Optional, printed</h3>
-  <ul class="need">
-    <li><b>A stamping jig</b> holds the washer and lines up the letters.
+  <h3 class="opt letters">Optional, printed</h3>
+  <ul class="need letters">
+    <li class="letters"><b>A stamping jig</b> holds the washer and lines up the letters.
       <a href="https://www.printables.com/model/855641-parametric-washer-stamping-jig">Parametric Washer Stamping Jig</a>
       (made for M8 × 24 washers and 6&nbsp;mm punches)<span>Print it solid: it takes hammer blows</span></li>
     <li><b>A screw-top box</b> that fits the 12-washer bolt:
@@ -102,12 +159,82 @@
       Shortened from Printer_Gobrrr's <a href="https://makerworld.com/en/models/196485-knurled-blockmit-stackbox">Knurled Blockmit Stackbox</a> (CC BY-NC-SA)<span>Fine layers (0.15&nbsp;mm or less), 4 walls. Plastic hides it; the steel is what survives a fire</span></li>
   </ul>
 
-  <h2>Do</h2>
-  <ol class="do">
+  <h2>Instructions</h2>
+  <ol class="do letters">
     <li>Stamp each word's number and first four letters: <code>01 UNVE</code> for <i>unveil</i>.</li>
     <li>Put the washers on the bolt in order. Nut on, tight.</li>
     <li>Check: on Goldfish tap <b>Enter words</b> and type the letters from each washer.</li>
   </ol>
+
+  <div class="dots">
+    <p>Every seed word has a number: its place in the BIP-39 word list, from 1 to 2048, written with four digits.</p>
+    <ol class="list" aria-label="The BIP-39 word list, shortened">
+      <li><code>0001</code>abandon</li>
+      <li><code>0002</code>ability</li>
+      <li><code>0003</code>able</li>
+      <li class="gap" aria-hidden="true">…</li>
+      <li class="hit"><code>1908</code>unveil</li>
+      <li class="gap" aria-hidden="true">…</li>
+      <li><code>2048</code>zoo</li>
+    </ol>
+  </div>
+  <div class="sides dots">
+    <figure>
+      <svg class="washer" data-front="1908" data-guide></svg>
+      <figcaption><b>Front: the word</b><i>unveil</i> is number 1908</figcaption>
+    </figure>
+    <figure>
+      <svg class="washer" data-back="3" data-guide></svg>
+      <figcaption><b>Back: its place</b>three dots, the third word of the seed</figcaption>
+    </figure>
+  </div>
+
+  <ol class="do dots">
+    <li>On Goldfish, open <b>Wallet options → Back up → Hole punch</b>: it shows every washer, front and back, with the word's number.
+        Every number has four digits, <code>0001</code> to <code>2048</code>: <i>unveil</i> is <code>1908</code>.
+        <b>Important:</b> never look up your words on the BIP-39 word list on a device connected to the internet.</li>
+    <li>Draw a cross on the paper, like a <b>+</b>, and put a washer on its middle.</li>
+    <li>Punch one dot at the very top, close to the edge. This is 12 o'clock, and it marks the front.</li>
+    <li>The cross cuts the washer into four quarters, one for each digit, clockwise from 12 o'clock.
+        Punch each digit as that many dots: <code>1908</code> is one dot, nine dots, none, eight dots.
+        A <code>0</code> stays empty. Up to five dots in a row, the rest in a second row nearer the hole.</li>
+    <li>Keep these dots away from the edge, so the 12 o'clock dot stands out.</li>
+    <li>Turn the washer over and punch the word's place in the seed: one dot for the first word, twelve for the last.</li>
+    <li>Put the washers on the bolt in order. Nut on, tight.</li>
+    <li>Check: on Goldfish tap <b>Enter words</b>, then <b>123</b>, and type the four digits from each washer.</li>
+  </ol>
+
+  <div class="dots">
+    <h2>Read it back</h2>
+    <p>The side with a dot at the edge is the front. Hold that dot at the top and count the dots in each quarter,
+       clockwise: four digits. The back says which word of the seed it is.</p>
+    <p>On Goldfish, tap <b>Enter words</b>, then <b>123</b>, and type each washer's four digits, in the order of the backs.
+       Goldfish shows the word for each number. Never look them up on a word list on a phone or computer.</p>
+
+    <h2>A whole seed</h2>
+    <p>Twelve washers for Goldfish's demo seed. It is public: never send bitcoin to it.</p>
+    <fieldset class="seg side">
+      <legend>Side</legend>
+      <div>
+        <label><input type="radio" name="side" id="s-front" value="front" checked>Front</label>
+        <label><input type="radio" name="side" id="s-back" value="back">Back</label>
+      </div>
+    </fieldset>
+    <div class="twelve">
+      <figure><svg class="washer front" data-front="0840"></svg><svg class="washer back" data-back="1"></svg><figcaption>1 happy<br><code>0840</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="0803"></svg><svg class="washer back" data-back="2"></svg><figcaption>2 gold<br><code>0803</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="0702"></svg><svg class="washer back" data-back="3"></svg><figcaption>3 fish<br><code>0702</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="1760"></svg><svg class="washer back" data-back="4"></svg><figcaption>4 swim<br><code>1760</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="1508"></svg><svg class="washer back" data-back="5"></svg><figcaption>5 round<br><code>1508</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="0792"></svg><svg class="washer back" data-back="6"></svg><figcaption>6 glass<br><code>0792</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="1774"></svg><svg class="washer back" data-back="7"></svg><figcaption>7 tank<br><code>1774</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="1603"></svg><svg class="washer back" data-back="8"></svg><figcaption>8 sign<br><code>1603</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="0731"></svg><svg class="washer back" data-back="9"></svg><figcaption>9 forget<br><code>0731</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="0855"></svg><svg class="washer back" data-back="10"></svg><figcaption>10 hello<br><code>0855</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="0038"></svg><svg class="washer back" data-back="11"></svg><figcaption>11 again<br><code>0038</code></figcaption></figure>
+      <figure><svg class="washer front" data-front="1532"></svg><svg class="washer back" data-back="12"></svg><figcaption>12 satoshi<br><code>1532</code></figcaption></figure>
+    </div>
+  </div>
 
   <p class="small">Ask for stainless A4 or A2, not zinc-plated. Practise on a spare washer first.</p>
 
@@ -117,6 +244,53 @@
   </div>
 </main>
 
+<script>
+  // Letters or dots, kept in the address (?mark=dots) so a link or a reload opens the same guide.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    document.querySelectorAll('.seg input').forEach(function (r) {
+      if (q.get(r.name) === r.value) r.checked = true;
+      r.addEventListener('change', function () {
+        var u = new URLSearchParams(location.search);
+        if (r.defaultChecked) u.delete(r.name); else u.set(r.name, r.value);
+        var s = u.toString();
+        try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) {}
+      });
+    });
+  })();
+
+  // The washer drawings, in millimetres: an M8 x 24 washer (DIN 9021) is 24 across with an 8.4 hole.
+  // Angles run clockwise from 12 o'clock. data-front="1908" is a word number, data-back="3" its place in the seed;
+  // data-guide adds the paper cross and the digits.
+  (function () {
+    var R = 12, HOLE = 4.2, MARK = 11.1, MID = 6.95, ROW1 = 7.95, ROW2 = 5.95, DOT = 0.55;
+    function at(r, deg) { var a = deg * Math.PI / 180; return [r * Math.sin(a), -r * Math.cos(a)]; }
+    function circle(r, deg, cls) { var p = at(r, deg); return '<circle class="' + cls + '" cx="' + p[0].toFixed(2) + '" cy="' + p[1].toFixed(2) + '" r="' + DOT + '"/>'; }
+    function row(n, r, mid, step) { var s = ''; for (var i = 0; i < n; i++) s += circle(r, mid + (i - (n - 1) / 2) * step, 'dot'); return s; }
+    function text(r, deg, t, cls) { var p = at(r, deg); return '<text' + (cls ? ' class="' + cls + '"' : '') + ' x="' + p[0].toFixed(2) + '" y="' + p[1].toFixed(2) + '">' + t + '</text>'; }
+    document.querySelectorAll('svg.washer').forEach(function (svg) {
+      var guide = svg.hasAttribute('data-guide'), front = svg.dataset.front, v = guide ? 18 : 12.5, s = '';
+      if (guide) s += '<path class="cross" d="M0 ' + -v + 'V' + v + 'M' + -v + ' 0H' + v + '"/>';
+      s += '<circle class="steel" r="' + R + '"/><circle class="hole" r="' + HOLE + '"/>';
+      if (guide) s += '<path class="cross" d="M0 ' + -HOLE + 'V' + HOLE + 'M' + -HOLE + ' 0H' + HOLE + '"/>';
+      if (front) {
+        s += circle(MARK, 0, 'mark');
+        if (guide) s += '<text class="note" x="1.4" y="-14.6">12 o\u2019clock</text>';
+        front.split('').forEach(function (d, q) {
+          var mid = q * 90 + 45, first = Math.min(+d, 5);
+          s += row(first, +d > 5 ? ROW1 : MID, mid, 15) + row(+d - first, ROW2, mid, 18);
+          if (guide) s += text(15.6, mid, d);
+        });
+      } else {
+        s += row(+svg.dataset.back, MID, (+svg.dataset.back - 1) * 15, 30);
+      }
+      svg.setAttribute('viewBox', [-v, -v, 2 * v, 2 * v].join(' '));
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', front ? 'A washer\u2019s front with ' + front + ' as dots' : 'A washer\u2019s back with ' + svg.dataset.back + ' dots');
+      svg.innerHTML = s;
+    });
+  })();
+</script>
 <!-- layout:footer -->
 
 </body>
