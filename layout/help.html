@@ -12,6 +12,8 @@
       </div>
       <form id="help-form" hidden>
         <p>Paid support is <b>$149 an hour</b>.</p>
+        <label class="help-field wide"><span>What do you need help with?</span>
+          <textarea name="topic" rows="3" maxlength="1000"></textarea></label>
         <label class="help-field"><span>Your email</span>
           <input type="email" name="email" autocomplete="email" spellcheck="false" placeholder="you@example.com" required></label>
         <button class="help-btn paid" type="submit">Send request</button>
@@ -31,7 +33,7 @@
   open.addEventListener('click', () => {
     form.hidden = false;
     open.hidden = true;
-    form.elements.email.focus();
+    form.elements.topic.focus();
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -40,6 +42,7 @@
     const data = new FormData(form);
     window.posthog.capture('support_interest', {
       price_usd: Number(help.dataset.price),
+      help_with: String(data.get('topic') || '').trim(),
       email: String(data.get('email') || '').trim(),
       alby_updates: data.get('updates') === 'on',
     });

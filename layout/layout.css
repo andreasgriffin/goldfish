@@ -65,8 +65,10 @@
   footer .help [hidden] { display: none; }
   footer .help-field { display: block; margin: 0; }
   footer .help-field span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #14222B; }
-  footer .help-field input { box-sizing: border-box; width: 100%; height: 48px; margin: 0; padding: 0 12px; border: 1px solid #D9E2E6;
-                             border-radius: 12px; background: #FFFFFF; color: #14222B; font: inherit; font-size: 16px; }
+  footer .help-field.wide { grid-column: 1 / -1; }
+  footer .help-field input, footer .help-field textarea { box-sizing: border-box; display: block; width: 100%; height: 48px; margin: 0; padding: 0 12px;
+                             border: 1px solid #D9E2E6; border-radius: 12px; background: #FFFFFF; color: #14222B; font: inherit; font-size: 16px; }
+  footer .help-field textarea { height: 96px; min-height: 48px; padding: 11px 12px; line-height: 1.5; resize: vertical; }
   footer .help-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5A6B75; cursor: pointer; }
   footer .help-check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #C2501A; }
   footer .help .help-sent, footer .help .help-fail { grid-column: 1 / -1; max-width: none; }
