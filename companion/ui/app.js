@@ -28,7 +28,7 @@ const onNetwork = () => !server.url || server.url.startsWith("p2p") || server.ur
 const CONN = {
   private: ["i-shield", "Private · Tor", "Payments are found over Tor. No server sees your addresses."],
   direct: ["i-shield", "Private", "Payments are found on the Bitcoin network, without Tor. No server sees your addresses, but peers see your IP address."],
-  own: ["i-server", "Your node", "Payments are found through your own node or server. Whoever runs it sees your addresses."],
+  own: ["i-server", "Server", "Payments are found through the server you entered."],
   public: ["i-eye", "Public server", "This public server sees your addresses. Pick Private in Settings to stop that."],
   // p2p:// through a proxy of your own (an older setting): Private, not a server
   proxied: ["i-shield", "Private · proxy", "Payments are found on the Bitcoin network through your proxy. No server sees your addresses."],
@@ -48,7 +48,7 @@ function renderConn() {
   if (host) {
     // a long .onion name by its start
     label = host.endsWith(".onion") && host.length > 20 ? `${host.slice(0, 8)}….onion` : host;
-    tip = `Payments are found through ${host}. Whoever runs it sees your addresses.`;
+    tip = `Payments are found through ${host}.`;
   }
   $("conn").className = `pill conn ${proxied ? "private" : mode}`;
   $("conn").title = tip;
@@ -655,9 +655,9 @@ function viaNote(p) {
     return `Your node doesn't share block filters, so other peers send them ${how}. Headers and blocks come from your node, or from those peers where it has pruned them.`;
   if (p.via === "pruned_node") return `Your node is pruned: other peers send the blocks it no longer has ${how}.`;
   if (p.via === "no_index")
-    return `Your node has no block filter index, so other peers send the filters ${how}. Blocks, unconfirmed payments and fees come from your node, and payments are sent through it.`;
+    return `Your node has no block filter index, so other peers send the filters ${how}. Blocks, unconfirmed payments and fees come from your node${server.peers ? "" : ", and payments are sent through it"}.`;
   if (p.via === "no_index_pruned")
-    return `Your node is pruned and has no block filter index, so other peers send the filters ${how}, and any old blocks it no longer has. Recent blocks, unconfirmed payments and fees come from your node, and payments are sent through it.`;
+    return `Your node is pruned and has no block filter index, so other peers send the filters ${how}, and any old blocks it no longer has. Recent blocks, unconfirmed payments and fees come from your node${server.peers ? "" : ", and payments are sent through it"}.`;
   if (p.via === "pruned")
     return `Your node has pruned these blocks, so other peers send them ${how}${server.decoys ? ", each mixed with random other blocks" : ""}.`;
   return "";
@@ -1185,6 +1185,9 @@ function settingsPage(page) {
     $("set-decoys").checked = !!server.decoys;
     $("set-waits").checked = !!server.waits;
     $("set-advanced").open = !!server.decoys || !!server.waits;
+    $("set-peers").checked = !!server.peers;
+    showExamples(false);
+    invoke("public_host").then((host) => ($("set-public").textContent = `Quickest, but ${host} sees your addresses.`));
     pickSetServer(modeOf(server));
     $("set-ok").hidden = true;
   }
@@ -1382,8 +1385,15 @@ function serverExample(kind) {
     electrum: `ssl://${HOST}:50002`,
   }[kind];
 }
+function showExamples(open) {
+  $("set-examples").hidden = !open;
+  $("set-examples-show").textContent = open ? "Hide examples" : "Examples";
+  $("set-examples-show").setAttribute("aria-expanded", open);
+}
+$("set-examples-show").onclick = () => showExamples($("set-examples").hidden);
 for (const b of $("set-examples").querySelectorAll("button")) {
   b.onclick = () => {
+    showExamples(false);
     const url = serverExample(b.dataset.kind);
     const input = $("set-url");
     input.value = url;
@@ -1399,7 +1409,7 @@ function pickSetServer(kind) {
   $("set-own").hidden = kind !== "own";
   for (const b of $("set-examples").querySelectorAll("button")) b.querySelector(":scope > code").textContent = serverExample(b.dataset.kind);
   // a proxy of your own only stands in for Tor
-  $("set-proxy-row").hidden = $("set-tor").checked;
+  $("set-proxy-row").hidden = kind !== "own" || $("set-tor").checked;
   // a public server sends no blocks; waits need Tor or a proxy
   $("set-advanced").hidden = kind === "public";
   $("set-waits").disabled = !viaProxy();
@@ -1418,12 +1428,12 @@ $("set-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const tor = $("set-tor").checked;
   const proxy = tor ? "tor" : setServer === "own" ? $("set-proxy").value.trim() : "";
-  const blocks = { decoys: $("set-decoys").checked, waits: $("set-waits").checked };
+  const blocks = { decoys: $("set-decoys").checked, waits: $("set-waits").checked, peers: false };
   const next =
     setServer === "private"
       ? { ...PRIVATE, proxy, ...blocks }
       : setServer === "own"
-        ? { url: $("set-url").value.trim(), proxy, ...blocks }
+        ? { url: $("set-url").value.trim(), proxy, ...blocks, peers: $("set-peers").checked }
         : { ...PUBLIC, proxy, ...blocks };
   if (setServer === "own" && !next.url) return error("Enter your server's address, or pick another option.");
   // p2p:// with no node is Private's: here it has to name your node
@@ -1880,7 +1890,7 @@ $("ready-copy").onclick = async () => {
   }
 };
 function offerOthers() {
-  if (sendHow === "server") return; // regtest or a custom signet: the server gets it itself
+  if (sendHow === "server") return; // a server you entered, regtest or a custom signet: the server gets it itself
   $("ready-server").hidden = modeOf(server) === "private"; // Private has no server
   $("ready-more").hidden = false;
 }
@@ -1903,7 +1913,7 @@ listen("broadcast-progress", ({ payload: [via, stage] }) => {
   $("ready-sending").textContent = stage === "peers" ? `Looking for Bitcoin peers${tor}…` : "A peer took it…";
 });
 // Payments go to peers over Tor whatever Use Tor says (or through your own
-// SOCKS5 proxy): quick, and what ties a transaction to an IP address. via,
+// SOCKS5 proxy), except through a server you entered unless its box says so: quick, and what ties a transaction to an IP address. via,
 // chosen when Tor is slow or failed: "server" (the wallet's), or "direct"
 // (peers, from here). A Tor try still running then goes on unseen: the
 // transaction may go out twice, which is harmless.
@@ -1922,6 +1932,7 @@ async function broadcast(via = "") {
   try {
     if (!via) {
       status.textContent = "Connecting to Tor…";
+      sendHow = ""; // this try's way, not the last one's (Settings may have changed)
       sendHow = await invoke("tor_ready");
     }
     if (run !== sendRun) return;

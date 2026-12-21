@@ -332,27 +332,32 @@
         <form id="set-form">
           <div class="card radios">
             <label class="radio"><input type="radio" name="set-mode" value="private"><span><b>Private</b><small>On the Bitcoin network. No server sees your addresses.</small></span></label>
-            <label class="radio"><input type="radio" name="set-mode" value="own"><span><b>A node or server I pick</b><small>Bitcoin Core, Electrum or Esplora. Whoever runs it sees your addresses.</small></span></label>
-            <label class="radio"><input type="radio" name="set-mode" value="public"><span><b>Public server</b><small>Quickest, but it sees your addresses.</small></span></label>
+            <label class="radio"><input type="radio" name="set-mode" value="public"><span><b>Public server</b><small id="set-public">Quickest, but it sees your addresses.</small></span></label>
+            <label class="radio"><input type="radio" name="set-mode" value="own"><span><b>Other server</b><small>Your node, or a server you trust: Bitcoin Core, Electrum or Esplora.</small></span></label>
+          </div>
+          <div id="set-own" hidden>
+            <div class="field">
+              <div class="field-head"><label for="set-url">Server</label><button type="button" id="set-examples-show" class="link" aria-expanded="false" aria-controls="set-examples">Examples</button></div>
+              <input id="set-url" spellcheck="false" autocomplete="off" placeholder="bitcoind://127.0.0.1:8332">
+            </div>
+            <div class="card examples" id="set-examples" hidden>
+              <button type="button" data-kind="bitcoind"><span><b>Bitcoin Core</b> over its RPC</span><code></code><small>No login needed on this computer. On another, add <code>user:password@</code> from its <code>bitcoin.conf</code>.</small></button>
+              <button type="button" data-kind="electrum"><span><b>Electrum server</b> Fulcrum, Electrs</span><code></code><small>Or <code>tcp://</code> on port 50001.</small></button>
+            </div>
+            <div class="card radios">
+              <label class="radio"><span><b>Skip this server when sending</b><small>Payments go to peers over Tor instead. Turn on if your node doesn't run over Tor itself: it tells its peers from its own IP address.</small></span><input type="checkbox" id="set-peers" class="switch" role="switch"></label>
+            </div>
           </div>
           <div class="card radios">
-            <label class="radio"><span><b>Use Tor</b><small>Hides your IP address from peers and servers while syncing, which is slower. Payments you send to peers go over Tor either way.</small></span><input type="checkbox" id="set-tor" class="switch" role="switch"></label>
+            <label class="radio"><span><b>Use Tor</b><small>Hides your IP address from peers and servers while syncing, which is slower. Payments go to peers over Tor either way, unless a server you entered sends them.</small></span><input type="checkbox" id="set-tor" class="switch" role="switch"></label>
           </div>
+          <label class="field" id="set-proxy-row"><span>Proxy</span><input id="set-proxy" spellcheck="false" autocomplete="off" placeholder="Optional, like socks5://127.0.0.1:9050"></label>
           <details class="card advanced" id="set-advanced">
-            <summary><span>Advanced: blocks from other peers</span><svg class="chev"><use href="#i-down"/></svg></summary>
+            <summary><span>Advanced: privacy while syncing</span><svg class="chev"><use href="#i-down"/></svg></summary>
             <p class="advanced-hint">When your payments' blocks come from other peers: on the Bitcoin network, or from a pruned node of yours. Not with an Electrum or Esplora server.</p>
             <label class="radio"><span><b>Decoy blocks</b><small>Two random blocks come with each one your wallet needs, so the peer that sends it can't tell which are yours. Three times the download.</small></span><input type="checkbox" id="set-decoys" class="switch" role="switch"></label>
             <label class="radio"><span><b>Spread out over time</b><small>One block at a time, with a random wait before each, so peers watching together can't link your requests by when they arrive. Much slower. Only over Tor or your proxy: directly, your IP address links them anyway.</small></span><input type="checkbox" id="set-waits" class="switch" role="switch"></label>
           </details>
-          <div id="set-own" hidden>
-            <label class="field"><span>Server</span><input id="set-url" spellcheck="false" autocomplete="off" placeholder="bitcoind://127.0.0.1:8332"></label>
-            <details class="card advanced examples" id="set-examples">
-              <summary><span>Examples: Bitcoin Core, Electrum</span><svg class="chev"><use href="#i-down"/></svg></summary>
-              <button type="button" data-kind="bitcoind"><span><b>Bitcoin Core</b> over its RPC</span><code></code><small>No login needed on this computer. On another, add <code>user:password@</code> from its <code>bitcoin.conf</code>.</small></button>
-              <button type="button" data-kind="electrum"><span><b>Electrum server</b> Fulcrum, Electrs</span><code></code><small>Or <code>tcp://</code> on port 50001.</small></button>
-            </details>
-            <label class="field" id="set-proxy-row"><span>Proxy</span><input id="set-proxy" spellcheck="false" autocomplete="off" placeholder="none: directly, or socks5://127.0.0.1:9050"></label>
-          </div>
           <button id="set-save" class="primary wide"><span>Save</span></button>
           <p class="ok" id="set-ok" hidden></p>
         </form>

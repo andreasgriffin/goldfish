@@ -536,6 +536,7 @@ html, body { overflow-x: clip; }
 .field-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .field-head label { color: var(--text-2); font-size: 14px; }
 #bd-clear, #bd-clear.danger { padding: 0; font-size: 13px; font-weight: 400; }
+#set-examples-show { padding: 0; font-size: 13px; font-weight: 400; }
 #bd-rescan { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
 #bd-rescan .hint { margin: 0 0 12px; }
 #unlock-reset-hint { text-align: center; margin: 0; }

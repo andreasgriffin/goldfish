@@ -78,7 +78,7 @@ must match `ui/`.
   (`.lan`, a bare name) go the way Use Tor says. Settings lists each kind of
   server with its usual address on the wallet's network (RPC 8332, peer
   8333, Electrum 50002/50001, Esplora `…/api`); picking one fills it in
-  with the host selected, to type over. Under A node or server I pick, `p2p://` needs
+  with the host selected, to type over. Under Other server, `p2p://` needs
   your node's `host:port`: with none it's Private's setting. TLS isn't checked against a domain on
   .onion, .local and private addresses, where self-signed certificates are
   normal. Public server (saved as `public`) is a public Electrum server
@@ -103,7 +103,7 @@ must match `ui/`.
   from the seed (Sparrow by default) stop looking after 20 unused addresses
   in a row, so coins sent beyond that could be missed. Dove's own sync
   looks through every address it handed out, plus 20 more.
-- Broadcast: not through the server, even your own, but straight to Bitcoin's p2p
+- Broadcast: on Private and Public server, not through a server but straight to Bitcoin's p2p
   network over Tor built into Dove, so peers and anyone watching the network
   can't tell which IP it came from. The server still sees it at the next
   sync, since it knows the wallet's addresses. Tor is arti (it keeps its
@@ -130,9 +130,12 @@ must match `ui/`.
   and again if Tor or the peers can't be reached, Dove offers to send it
   through the server (if there is one; Private has none) or directly to
   peers, which then see your IP address.
-  Your own server or node gets the same: sent through it, the node would
-  tell its peers from its own IP address unless it runs over Tor, which
-  Umbrel's, say, doesn't by default. Only regtest gets it straight from the
+  Other server (your own node, or any server you enter) gets it itself:
+  whoever runs it can run it over Tor, and it then works on any network the
+  server is on. Its Skip this server when sending switch sends it to peers
+  as above instead, since a node tells its peers from its own IP address
+  unless it runs over Tor, which Umbrel's, say, doesn't by default. Even
+  with the box ticked, regtest gets it straight from the
   server, since its peers are only local, and a custom signet like
   Mutinynet (signet's genesis block, another block 1, checked when the
   server is saved), whose peers aren't signet's.
@@ -140,7 +143,8 @@ must match `ui/`.
   link: opening one from this computer right after the broadcast would tie
   its IP to the transaction. Activity shows it confirm.
 - Finding payments, in Settings: Private (the peer-to-peer network below,
-  `p2p://`), A node or server I pick (the fields above) or Public server, and a Use Tor
+  `p2p://`), Public server (its host named under it) or Other server (the
+  fields above, for your own node or any server you enter), and a Use Tor
   switch, on by default ("Hides your IP address from peers and servers, but
   syncing is slower"), for how all three reach peers and servers: the
   built-in Tor (proxy `tor` in the settings file), or with it off directly

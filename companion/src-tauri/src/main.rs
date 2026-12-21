@@ -419,8 +419,8 @@ struct ServerCheck {
 /// asked for fees here (before a first sync that means fetching years of
 /// block headers); its built-in Tor is started, so a Tor problem shows now.
 #[tauri::command(async)]
-fn set_server(url: String, proxy: String, decoys: bool, waits: bool, handle: AppHandle, state: State<Shared>) -> Res<ServerCheck> {
-    let mut server = ServerConfig { url: url.trim().into(), proxy: proxy.trim().into(), decoys, waits, custom_signet: false };
+fn set_server(url: String, proxy: String, decoys: bool, waits: bool, peers: bool, handle: AppHandle, state: State<Shared>) -> Res<ServerCheck> {
+    let mut server = ServerConfig { url: url.trim().into(), proxy: proxy.trim().into(), decoys, waits, custom_signet: false, peers };
     let network = state.lock().unwrap().account.as_ref().map(|a| a.network).unwrap_or(bdk_wallet::bitcoin::Network::Signet);
     let backend = server.connect(network)?;
     backend.check_network(network)?;
@@ -434,10 +434,23 @@ fn set_server(url: String, proxy: String, decoys: bool, waits: bool, handle: App
         let mut app = state.lock().unwrap();
         unlocked(&app)?;
         stop_sync(&app);
-        app.settings.server = server;
+        let old = std::mem::replace(&mut app.settings.server, server);
+        drop(app);
+        // not saved: keep the old setting, which Settings still shows, so
+        // Broadcast doesn't take a way that wasn't saved
+        if let Err(e) = save_settings(&handle) {
+            state.lock().unwrap().settings.server = old;
+            return Err(e);
+        }
     }
-    save_settings(&handle)?;
     Ok(check)
+}
+
+/// The public server on the wallet's network, for Settings to name it.
+#[tauri::command]
+fn public_host(state: State<Shared>) -> &'static str {
+    let network = state.lock().unwrap().account.as_ref().map(|a| a.network).unwrap_or(bdk_wallet::bitcoin::Network::Signet);
+    companion::default_host(network)
 }
 
 /// "YYYY-MM-DD" as unix seconds at midnight UTC.
@@ -1263,8 +1276,8 @@ fn scan_stop(state: State<Shared>) {
 /// Whether Broadcast goes to peers over the built-in Tor (see p2p.rs),
 /// whatever Use Tor says: sending is quick and one-off, and the peer that
 /// hears it first could tie the transaction to this computer's IP address.
-/// Your own server too: it gets it back from the network. Not on regtest,
-/// which has no public peers, nor with a SOCKS5 proxy of your own (Use Tor off),
+/// A server you entered gets it itself, unless you ticked its box. Not on
+/// regtest, which has no public peers, nor with a SOCKS5 proxy of your own (Use Tor off),
 /// which it goes through instead.
 fn over_tor(app: &App) -> bool {
     to_peers(app) && own_socks(app).is_none()
@@ -1276,17 +1289,23 @@ fn own_socks(app: &App) -> Option<std::net::SocketAddr> {
     proxy.strip_prefix("socks5h://").or_else(|| proxy.strip_prefix("socks5://"))?.parse().ok()
 }
 
-/// A broadcast goes to peers, not to the server, even your own: a node
-/// relays it from its own IP address unless it runs over Tor (Umbrel's
-/// doesn't by default). Not for regtest, whose peers are only local, nor a
-/// custom signet like Mutinynet, whose peers aren't the ones Dove knows.
+/// A broadcast goes to peers, not to the server: on Private there is none,
+/// and a public one would see which IP it came from. A server you entered
+/// gets it, since running it over Tor is up to whoever runs it, unless its
+/// Send to peers over Tor box is ticked: a node relays it from its own IP
+/// address unless it runs over Tor (Umbrel's doesn't by default). Not for
+/// regtest, whose peers are only local, nor a custom signet like Mutinynet,
+/// whose peers aren't the ones Dove knows.
 fn to_peers(app: &App) -> bool {
-    !app.settings.server.custom_signet && app.wallet.as_ref().is_some_and(|w| w.network() != bdk_wallet::bitcoin::Network::Regtest)
+    let server = &app.settings.server;
+    (!server.entered() || server.peers)
+        && !server.custom_signet
+        && app.wallet.as_ref().is_some_and(|w| w.network() != bdk_wallet::bitcoin::Network::Regtest)
 }
 
 /// How Broadcast will send, for the Signed screen: "tor" (once Tor is up;
 /// at once if it already is), "proxy" (your own SOCKS5 proxy) or "server"
-/// (regtest or a custom signet: the server gets it itself).
+/// (a server you entered, regtest or a custom signet: the server gets it).
 #[tauri::command(async)]
 fn tor_ready(state: State<Shared>) -> Res<&'static str> {
     {
@@ -1421,6 +1440,7 @@ fn main() {
             save_descriptor,
             save_backup_sheet,
             set_server,
+            public_host,
             fee_rates,
             skip_scan,
             set_birthday,

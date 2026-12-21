@@ -609,7 +609,12 @@ impl Node {
 
     pub fn broadcast(&self, tx: &Transaction) -> Res<Txid> {
         let v = self.rpc()?.call("sendrawtransaction", json!([serialize_hex(tx)]))?;
-        v.as_str().ok_or("sendrawtransaction: no txid")?.parse().map_err(err)
+        let txid: Txid = v.as_str().ok_or("sendrawtransaction: no txid")?.parse().map_err(err)?;
+        // the receipt has to be for this transaction, not one the node made up
+        if txid != tx.compute_txid() {
+            return Err(format!("Your node answered with another transaction ({txid}). It may not have sent this one."));
+        }
+        Ok(txid)
     }
 
     /// `estimatesmartfee` for 1, 6 and 144 blocks, in sat/vB. A node with

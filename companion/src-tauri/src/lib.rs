@@ -567,6 +567,10 @@ pub struct ServerConfig {
     /// Broadcast goes to the server.
     #[serde(default)]
     pub custom_signet: bool,
+    /// With a server you entered, Broadcast goes to peers over Tor instead
+    /// of through it (see `to_peers` in main.rs). Off unless turned on.
+    #[serde(default)]
+    pub peers: bool,
 }
 
 
@@ -588,6 +592,13 @@ pub fn default_server(network: Network) -> &'static str {
         Network::Bitcoin => "ssl://electrum.blockstream.info:50002",
         _ => "ssl://mempool.space:60602",
     }
+}
+
+/// The public server's host alone, for Settings to name it.
+pub fn default_host(network: Network) -> &'static str {
+    let url = default_server(network);
+    let host = url.split_once("://").map_or(url, |(_, h)| h);
+    host.rsplit_once(':').map_or(host, |(h, _)| h)
 }
 
 /// A self-signed certificate is normal on your own node: on .onion, local
@@ -630,6 +641,11 @@ impl ServerConfig {
             PUBLIC => (default_server(network), self.proxy.trim()),
             url => (url, self.proxy.trim()),
         }
+    }
+
+    /// Whether this is a server you entered: neither Private nor Public.
+    pub fn entered(&self) -> bool {
+        !matches!(self.url.trim(), "" | PUBLIC | "p2p://")
     }
 
     /// Whether Tor is on: the built-in Tor reaches peers and servers.
@@ -2411,6 +2427,23 @@ mod tests {
         }
         let own = ServerConfig { url: "ssl://10.0.0.2:50002".into(), proxy: String::new(), ..Default::default() };
         assert_eq!(own.resolve(Network::Bitcoin), ("ssl://10.0.0.2:50002", ""));
+    }
+
+    /// Settings names the public server; only a server you entered gets
+    /// payments to broadcast (`to_peers` in main.rs), and older settings
+    /// without the box keep it unticked.
+    #[test]
+    fn public_host_is_named_and_entered_servers_are_told_apart() {
+        assert_eq!(default_host(Network::Bitcoin), "electrum.blockstream.info");
+        assert_eq!(default_host(Network::Signet), "mempool.space");
+        for url in ["", PUBLIC, "p2p://"] {
+            assert!(!ServerConfig { url: url.into(), ..Default::default() }.entered(), "{url}");
+        }
+        for url in ["tcp://electrum.mutinynet.com:50001", "bitcoind://127.0.0.1:8332", "p2p://10.0.0.2:8333"] {
+            assert!(ServerConfig { url: url.into(), ..Default::default() }.entered(), "{url}");
+        }
+        let old: ServerConfig = serde_json::from_str(r#"{"url":"ssl://10.0.0.2:50002","proxy":""}"#).unwrap();
+        assert!(!old.peers);
     }
 
     #[test]
