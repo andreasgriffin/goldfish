@@ -1,5 +1,5 @@
 // Haller-2 Lite is the only handwriting recognizer. Its logits are decoded
-// against Goldfish's BIP39 word list, with the caller's checksum filter.
+// against Goldfish's BIP39 word list, with an optional caller word filter.
 #pragma GCC optimize("O2")
 #include "word_reader.h"
 #include <math.h>

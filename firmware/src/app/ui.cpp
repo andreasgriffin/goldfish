@@ -1928,9 +1928,6 @@ static bool edit_insert;
 // "Remove extra word": the list waits for a tap on the word to drop (only the
 // user can tell a heading or a passphrase line from a seed word).
 static bool page_picking_extra;
-// The last word's checksum-fitting suggestion, and the slot it was worked out for (-1: none).
-static int page_suggest = -1, page_suggest_slot = -1;
-static lv_timer_t *suggest_timer;
 static lv_image_dsc_t page_strip_dsc;
 
 // page_strip_buf as an image source, its old picture dropped from LVGL's cache.
@@ -1955,8 +1952,6 @@ static void page_flow_wipe() {
     haller_flow_wipe();
 #endif
     if (page_timer) { lv_timer_delete(page_timer); page_timer = nullptr; }
-    if (suggest_timer) { lv_timer_delete(suggest_timer); suggest_timer = nullptr; }
-    page_suggest = page_suggest_slot = -1;
     page_averaged = false;
     if (band_buf) { secure_zero(band_buf, (size_t)band_rows * page_w * CAM_ZOOM); free(band_buf); }
     band_buf = nullptr;
@@ -3139,6 +3134,16 @@ static void haller_page_tick() {
     // what follows from the reading, decided before its memory goes back to LVGL (the next screen needs it)
     const char *msg = nullptr, *sub = nullptr;
     if (err == HALLER_OK && r->status != HALLER_NOT_FOUND && (r->count == 12 || r->count == 24)) {
+        // Pick the raw top-1 OCR candidate by log-likelihood rather than
+        // Haller's checksum-selected w.word, so the BIP39 checksum is never
+        // used to substitute or choose detected words.
+        auto haller_raw_word = [](const haller_word &w) -> int16_t {
+            if (!w.candidates) return -1;
+            int best = 0;
+            for (int j = 1; j < w.candidates; j++)
+                if (w.log_likelihood[j] > w.log_likelihood[best]) best = j;
+            return w.candidate[best] < 2048 ? int16_t(w.candidate[best]) : int16_t(-1);
+        };
         hl_status = r->status;
         hl_fp = r->fingerprint;
         memcpy(hl_fp_text, r->fingerprint_text, sizeof(hl_fp_text));
@@ -3148,11 +3153,12 @@ static void haller_page_tick() {
         page_review_y = 0;
         for (int k = 0; k < r->count; k++) {
             const haller_word &w = r->words[k];
-            hl_words[k] = int16_t(w.word);
+            const int16_t word = haller_raw_word(w);
+            hl_words[k] = word;
             haller_store_word(pic, r, k);
             // every word goes on the list; a doubtful one is shown amber, to compare first
-            slots[nslots++] = {int16_t(w.word), int16_t(k), false};
-            if (w.doubtful) hl_doubtful |= 1u << k;
+            slots[nslots++] = {word, int16_t(k), false};
+            if (w.doubtful || word < 0 || word != int16_t(w.word)) hl_doubtful |= 1u << k;
         }
         secure_zero(word_idx, sizeof(word_idx));
         word_n = 0;
@@ -3615,7 +3621,6 @@ static bool page_set_word(int idx) {
     }
     edit_slot = -1;
     word_prefix[0] = 0;
-    page_suggest_slot = -1;
     ui_goto(UI_PAGE_REVIEW);
     return true;
 }
@@ -3640,7 +3645,6 @@ void ui_page_remove() {
     if (ui_current() != UI_PAGE_WORD) return;
     memmove(&slots[open_slot], &slots[open_slot + 1], sizeof(Slot) * (nslots - open_slot - 1));
     secure_zero(&slots[--nslots], sizeof(Slot));
-    page_suggest_slot = -1;
     ui_goto(UI_PAGE_REVIEW);
 }
 bool ui_page_confirm() {
@@ -3657,7 +3661,6 @@ static void page_row_cb(lv_event_t *e) {
     page_picking_extra = false;
     memmove(&slots[i], &slots[i + 1], sizeof(Slot) * (nslots - i - 1));
     secure_zero(&slots[--nslots], sizeof(Slot));
-    page_suggest_slot = -1;
     ui_goto(UI_PAGE_REVIEW);
 }
 static void page_pick_extra_cb(lv_event_t *) { page_picking_extra = true; ui_goto(UI_PAGE_REVIEW); }
@@ -3883,58 +3886,12 @@ static void build_page_review() {
 }
 
 // ---- one word: its picture, and what to do with it
-static uint8_t page_last_ok[256];   // bitmap: last words that fit the other words' checksum
+int ui_page_suggestion() { return -1; }
+void ui_page_use_suggestion() {}
 
-static bool page_last_allowed(int i) { return (page_last_ok[i >> 3] >> (i & 7)) & 1; }
-
-// The last word, when it's unread but every other word is known: its picture
-// read again among only the words that fit the checksum (8 for 24 words, 128
-// for 12), offered only if one leads clearly; never put in by itself. A last
-// word read for sure (or typed) gets no offer: then a misread sits elsewhere,
-// and a word that fits would turn one wrong word into a valid seed with two.
-static int page_last_suggestion(const Slot &sl) {
-    if (open_slot != new_words - 1 || nslots != new_words || sl.piece < 0 || sl.word >= 0) return -1;
-    for (int i = 0; i < nslots - 1; i++) if (slots[i].word < 0) return -1;
-    uint16_t idx[24], last[128];
-    for (int i = 0; i < nslots; i++) idx[i] = uint16_t(slots[i].word < 0 ? 0 : slots[i].word);
-    int n = seed_valid_last_words(idx, new_words, last);
-    memset(page_last_ok, 0, sizeof(page_last_ok));
-    for (int i = 0; i < n; i++) page_last_ok[last[i] >> 3] |= 1 << (last[i] & 7);
-    secure_zero(idx, sizeof(idx));
-    secure_zero(last, sizeof(last));
-    WordResult r;
-    int w = -1;
-    if (word_reader_init(preview_buf)) {   // idle here: no screen shows it
-        if (word_reader_read(page_strip_buf, page_last_allowed, &r)) w = r.word;
-        word_reader_free();
-    }
-    secure_zero(page_last_ok, sizeof(page_last_ok));
-    return w;
-}
-
-// The re-read takes a moment on the board: done by a timer once the word's
-// screen shows, never inside the tap that opened it.
-static void page_suggest_tick(lv_timer_t *) {
-    lv_timer_delete(suggest_timer);
-    suggest_timer = nullptr;
-    if (ui_current() != UI_PAGE_WORD) return;
-    page_suggest = page_last_suggestion(slots[open_slot]);
-    page_suggest_slot = open_slot;
-    if (page_suggest >= 0) ui_goto(UI_PAGE_WORD);
-}
-
-int ui_page_suggestion() { return ui_current() == UI_PAGE_WORD ? page_suggest : -1; }
-void ui_page_use_suggestion() {
-    if (ui_current() != UI_PAGE_WORD || page_suggest < 0) return;
-    slots[open_slot].word = int16_t(page_suggest);
-    slots[open_slot].typed = true;
-    ui_goto(UI_PAGE_REVIEW);
-}
-static void page_suggest_cb(lv_event_t *) { ui_page_use_suggestion(); }
-
-// An unread word's best guess, offered on its screen (the checksum's suggestion comes first).
+// An unread word's best guess, offered on its screen.
 int ui_page_guess() {
-    if (ui_current() != UI_PAGE_WORD || page_suggest >= 0) return -1;
+    if (ui_current() != UI_PAGE_WORD) return -1;
     const Slot &sl = slots[open_slot];
     return sl.word < 0 && sl.piece >= 0 ? sl.guess : -1;
 }
@@ -3974,16 +3931,10 @@ static void build_page_word() {
     if (haller_doubtful(open_slot))
         lv_obj_align(text(scr, "Not sure of this one: compare it", &inter_13, AMBER), LV_ALIGN_TOP_MID, 0, y + 36);
 #endif
-    if (page_suggest_slot != open_slot) {
-        page_suggest = -1;
-        if (open_slot == new_words - 1 && !suggest_timer) suggest_timer = lv_timer_create(page_suggest_tick, 50, nullptr);
-    }
     int guess = ui_page_guess();
-    if (page_suggest >= 0 || guess >= 0) {
-        lv_obj_align(text(scr, page_suggest >= 0 ? "This one fits the checksum:" : "Best guess, if it matches:",
-                          &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, y + 44);
-        lv_obj_t *b = page_suggest >= 0 ? btn_ghost(scr, seed_word(page_suggest), page_suggest_cb, nullptr, ACCENT)
-                                        : btn_ghost(scr, seed_word(guess), page_guess_cb, nullptr, ACCENT);
+    if (guess >= 0) {
+        lv_obj_align(text(scr, "Best guess, if it matches:", &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, y + 44);
+        lv_obj_t *b = btn_ghost(scr, seed_word(guess), page_guess_cb, nullptr, ACCENT);
         lv_obj_set_style_bg_color(b, ACCENT_DIM, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_align(b, LV_ALIGN_TOP_MID, 0, y + 64);

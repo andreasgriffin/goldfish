@@ -164,8 +164,8 @@ void ui_page_insert();         // there: "Add a word before this"
 void ui_page_remove();         // there: remove it from the list
 void ui_page_add();            // on the list: "add a word" at the end
 bool ui_page_confirm();        // "Matches my backup": loads the seed; false if not ready
-int ui_page_suggestion();      // on the last word's screen: the word that fits the checksum, or -1
-void ui_page_use_suggestion(); // tap it
+int ui_page_suggestion();      // always -1 (checksum-filtered last-word detection is disabled)
+void ui_page_use_suggestion(); // no-op
 int ui_page_guess();           // on an unread word's screen: its best guess (not sure enough to fill in), or -1
 void ui_page_use_guess();      // tap it
 void ui_child_digit(int k);           // a keypad digit 0-9, or -1 for Del
