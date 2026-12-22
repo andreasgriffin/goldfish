@@ -418,8 +418,9 @@ def signed_frame(dev):
 def signed_qr_width(dev):
     """Of the code itself, in the white square across the screen."""
     shot = dev.screenshot().convert("L")
-    w = shot.width
-    row = shot.crop((0, 40, w, 40 + w))
+    w, h = shot.size
+    top = (h - w) // 2
+    row = shot.crop((0, top, w, top + w))
     dark = [x for x in range(w) if min(row.getpixel((x, y)) for y in range(w)) < 128]
     return dark[-1] - dark[0] + 1
 
