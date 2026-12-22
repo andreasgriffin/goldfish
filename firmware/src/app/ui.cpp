@@ -6,6 +6,9 @@
 #include <strings.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef SIM_X11
+#include <chrono>
+#endif
 #include <wally_core.h>
 #include <src/libs/qrcode/qrcodegen.h>
 #include "address_verify.h"
@@ -2743,6 +2746,17 @@ static uint32_t hl_read_ms;
 static unsigned hl_band_rows, hl_memo_kib;
 // Aggregate timings only: no words, fingerprints or image data are logged on the board.
 static uint32_t hl_phase_ms[3], hl_phase_tick, hl_jpeg_ms;
+#ifdef HALLER_LAYER_PROFILE
+static uint32_t hl_detector_us[2][15];
+#endif
+static uint32_t haller_now_ms() {
+#ifdef SIM_X11
+    return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+#else
+    return lv_tick_get();
+#endif
+}
 static unsigned hl_phase;
 static int hl_progress_percent, hl_progress_word;
 static lv_obj_t *hl_bar, *hl_stage, *hl_detail;
@@ -2773,6 +2787,9 @@ static void haller_flow_wipe() {
     hl_doubtful = 0;
     hl_read_ms = hl_band_rows = hl_jpeg_ms = hl_memo_kib = 0;
     memset(hl_phase_ms, 0, sizeof(hl_phase_ms));
+#ifdef HALLER_LAYER_PROFILE
+    memset(hl_detector_us, 0, sizeof(hl_detector_us));
+#endif
     secure_zero(hl_fp_text, sizeof(hl_fp_text));
     secure_zero(hl_words, sizeof(hl_words));
     hl_bar = hl_stage = hl_detail = nullptr;
@@ -2812,15 +2829,15 @@ static const char *haller_stage_text(haller_stage s) {
 // Called by the engine during the reading (at most every 0.1 s, and at each
 // stage): the bar and the stage, drawn at once (the reading holds the timer).
 static void haller_profile_tick(unsigned phase) {
-    const uint32_t now = lv_tick_get();
+    const uint32_t now = haller_now_ms();
     hl_phase_ms[hl_phase] += now - hl_phase_tick;
     hl_phase_tick = now;
     hl_phase = phase;
 }
 static int haller_timed_rows(void *user, int y0, int y1, uint8_t *out) {
-    const uint32_t started = lv_tick_get();
+    const uint32_t started = haller_now_ms();
     const int rc = jpeg_rows_read(user, y0, y1, out);
-    hl_jpeg_ms += lv_tick_get() - started;
+    hl_jpeg_ms += haller_now_ms() - started;
     return rc;
 }
 static void haller_progress_cb(const haller_progress *p, void *) {
@@ -2958,9 +2975,12 @@ static void haller_page_tick() {
     qrscan_free();
     word_reader_free();
     hl_last_stage = nullptr;
-    const uint32_t read_started = lv_tick_get();
+    const uint32_t read_started = haller_now_ms();
     hl_read_ms = hl_band_rows = hl_jpeg_ms = hl_memo_kib = 0;
     memset(hl_phase_ms, 0, sizeof(hl_phase_ms));
+#ifdef HALLER_LAYER_PROFILE
+    memset(hl_detector_us, 0, sizeof(hl_detector_us));
+#endif
     hl_progress_percent = hl_progress_word = -1;
     // Reserve the largest block first. If the general heap cannot give us
     // one contiguous 75 KiB block, switch pools: the three much smaller
@@ -3011,7 +3031,19 @@ static void haller_page_tick() {
     haller_result *r = (haller_result *)alloc_aux(sizeof(haller_result));
     if (r) memset(r, 0, sizeof(*r));
     if (pic.rows) {
-        if (ui_scratch && r) {
+#ifdef SIM_X11
+        // Test-only fixed row-cache size for the memory/latency sweep.
+        const char *band_rows_env = getenv("SIM_HALLER_BAND_ROWS");
+        if (band_rows_env && *band_rows_env) {
+            char *end;
+            const long rows = strtol(band_rows_env, &end, 10);
+            if (!*end && rows >= 16 && rows <= 96) {
+                pic.band.n = (size_t)rows * pic.w;
+                pic.band.p = (uint8_t *)alloc_aux(pic.band.n);
+            }
+        }
+#endif
+        if (ui_scratch && r && !pic.band.p) {
             // The scratch block is in LVGL, so use otherwise idle C heap for
             // a much bigger row cache. Hold 16 KiB aside until selection is
             // done for libwally/fingerprint work, then return it. The old
@@ -3022,10 +3054,10 @@ static void haller_page_tick() {
 #endif
                 reserve = malloc(16 * 1024);
             if (reserve) {
-                for (int rows = 96; rows >= 32 && !pic.band.p; rows -= 16) {
-                    pic.band.n = (size_t)rows * pic.w;
-                    pic.band.p = (uint8_t *)alloc_aux(pic.band.n);
-                }
+                // A 32-row cache matches the 96-row latency on the tested pages,
+                // while returning 30 KiB to the LVGL pool.
+                pic.band.n = (size_t)32 * pic.w;
+                pic.band.p = (uint8_t *)alloc_aux(pic.band.n);
                 free(reserve);
             }
         }
@@ -3061,13 +3093,16 @@ static void haller_page_tick() {
     const uint32_t jpeg_guard = hl_jpeg_n ? ur_checksum(hl_jpeg, hl_jpeg_n) : 0;
 #endif
     hl_phase = 0;
-    hl_phase_tick = lv_tick_get();
+    hl_phase_tick = haller_now_ms();
     int err = !jr ? HALLER_ERR_MEMORY
               : !pic.rows ? HALLER_ERR_ARGUMENT
               : !small || !r || !pic.band.p || !scratch_raw ? HALLER_ERR_MEMORY
               : haller_page_read(pic, small, {memo, memo_n}, {page_still, search_room},
                                  {(uint8_t *)scratch_raw, scratch_n}, haller_progress_cb, nullptr, r, &use);
     haller_profile_tick(hl_phase);
+#ifdef HALLER_LAYER_PROFILE
+    memcpy(hl_detector_us, use.detector_us, sizeof(hl_detector_us));
+#endif
     // Return the scratch block before constructing any review/error UI.
     const bool scratch_available = scratch_raw != nullptr;
     if (scratch_raw) {
@@ -3084,7 +3119,7 @@ static void haller_page_tick() {
                 "scratch %zu/%zu search %zu/%zu model/context %zu parallel jobs %u reader runs %u columns %u\n",
                 err, err == HALLER_OK ? (int)r->status : -1, err == HALLER_OK ? r->count : 0,
                 err == HALLER_OK ? (int)r->fingerprint : -1, err == HALLER_OK ? r->fingerprint_text : "",
-                err == HALLER_OK ? (int)r->check_code : -1, hash, (unsigned)(lv_tick_get() - read_started), use.memo, use.memo_n, use.scratch, use.scratch_n,
+                err == HALLER_OK ? (int)r->check_code : -1, hash, (unsigned)(haller_now_ms() - read_started), use.memo, use.memo_n, use.scratch, use.scratch_n,
                 use.search, use.search_n, small_n, use.parallel_jobs, use.reader_runs, use.reader_columns);
         fprintf(stderr, "haller: picture %s %dx%d jpeg %zu q%d band %zu rows decoded %ld; scratch %s; LVGL pool free %zu, largest %zu\n",
                 pic.rows ? "jpeg" : "whole", pic.w, pic.h, pic.rows ? hl_jpeg_n : (size_t)0, hl_jpeg_q, pic.band.n,
@@ -3175,7 +3210,7 @@ static void haller_page_tick() {
     // memo, metadata, padding and temporary picture buffers, even on error.
     secure_zero(&scan_buffers, sizeof(scan_buffers));
     hl_jpeg_n = 0;
-    hl_read_ms = lv_tick_get() - read_started;
+    hl_read_ms = haller_now_ms() - read_started;
     if (msg) haller_fail(msg, sub);
     else ui_goto(UI_PAGE_REVIEW);
 }
@@ -3783,6 +3818,36 @@ static void build_page_review() {
             lv_obj_set_width(jpeg_timing, CW);
             lv_obj_align(jpeg_timing, LV_ALIGN_TOP_MID, 0, BAR + 90);
             list_y += 54;
+#ifdef HALLER_LAYER_PROFILE
+            char detector[192];
+            snprintf(detector, sizeof(detector),
+                     "P1 e1-e8/d4 (10ms): %u/%u/%u/%u/%u/%u/%u/%u/%u\n"
+                     "P2 e1-e3/e1*/d3-d1/head (10ms): %u/%u/%u/%u/%u/%u/%u/%u\n"
+                     "Rows P1/P2 (10ms): %u/%u",
+                     (unsigned)((hl_detector_us[0][0] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][1] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][2] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][3] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][4] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][5] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][6] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][7] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][8] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][0] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][1] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][2] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][12] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][9] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][10] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][11] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][13] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[0][14] + 5000) / 10000),
+                     (unsigned)((hl_detector_us[1][14] + 5000) / 10000));
+            lv_obj_t *detector_profile = text(scr, detector, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
+            lv_obj_set_width(detector_profile, CW);
+            lv_obj_align(detector_profile, LV_ALIGN_TOP_MID, 0, BAR + 108);
+            list_y += 72;
+#endif
         }
     }
 #endif

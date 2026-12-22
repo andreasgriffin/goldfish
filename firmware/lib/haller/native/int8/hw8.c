@@ -55,6 +55,22 @@ static size_t length_of(const uint8_t *blob, size_t size, const char *name)
 #define HW8_HOT
 #endif
 
+#ifdef HALLER_LAYER_PROFILE
+static hw8_profile_fn profile_fn;
+static void *profile_ctx;
+
+void hw8_set_profile(hw8_profile_fn fn, void *ctx)
+{
+    profile_fn = fn;
+    profile_ctx = ctx;
+}
+
+#define PROFILE_MARK(pass, slot, begin) \
+    do { if (profile_fn) profile_fn(profile_ctx, (pass), (slot), (begin)); } while (0)
+#else
+#define PROFILE_MARK(pass, slot, begin) ((void)0)
+#endif
+
 #define HEAD_PADDED 12   /* outputs of the widened output layer (11 maps and a zero one) */
 
 /* widened weights: outputs by groups of HW8_GROUP (4 or 2) */
@@ -712,7 +728,14 @@ static void layer_row(run *R, int i, int r, int ti)
     if (R->plan)
         return;
     uint8_t *out = T->buf + (size_t)(r % T->ring) * row_bytes(T);
+#ifdef HALLER_LAYER_PROFILE
+    const int profile_slot = ti == E1S ? HW8_PROFILE_E1_SKIP : i;
+    PROFILE_MARK(R->pass, profile_slot, 1);
+#endif
     conv_pool_row(L, A->ch, B ? B->ch : 0, A->cols, p, p, D->dil, ra, rb, out, R->sum, R->best);
+#ifdef HALLER_LAYER_PROFILE
+    PROFILE_MARK(R->pass, profile_slot, 0);
+#endif
 }
 
 /* computes the rows of tensor ti up to `upto` (those it does not have yet) */
@@ -724,8 +747,14 @@ static void produce(run *R, int ti, int upto)
     while (!R->failed && T->hi < upto) {
         const int r = T->hi + 1;
         if (ti == 0) {
-            if (!R->plan && R->rows(R->ctx, R->pass, r, 1, T->buf + (size_t)(r % T->ring) * row_bytes(T)))
-                R->failed = HW8_ERR_CAMERA;
+            if (!R->plan) {
+                PROFILE_MARK(R->pass, HW8_PROFILE_ROWS, 1);
+                const int failed = R->rows(R->ctx, R->pass, r, 1,
+                                           T->buf + (size_t)(r % T->ring) * row_bytes(T));
+                PROFILE_MARK(R->pass, HW8_PROFILE_ROWS, 0);
+                if (failed)
+                    R->failed = HW8_ERR_CAMERA;
+            }
         } else {
             layer_row(R, !R->student && ti == E1S ? 0 : ti - 1, r, ti);
         }
@@ -781,6 +810,7 @@ static void head_row(run *R, int r, float *values, hw8_maps_fn maps, void *ctx)
     if (R->plan)
         return;
     const hw8_detector *d = R->det;
+    PROFILE_MARK(R->pass, HW8_PROFILE_HEAD, 1);
     if (d->wwo) {   /* widened: HW8_GROUP maps at a time, pixels two by two; values holds HW8_GROUP rows */
         const int G = HW8_GROUP;
         for (int o = 0; o < HEAD_PADDED; o += G) {
@@ -795,6 +825,7 @@ static void head_row(run *R, int r, float *values, hw8_maps_fn maps, void *ctx)
             for (int k = 0; k < G && o + k < HW8_DETECTOR_OUTPUTS; k++)
                 maps(ctx, r, o + k, values + (size_t)k * W);
         }
+        PROFILE_MARK(R->pass, HW8_PROFILE_HEAD, 0);
         return;
     }
     for (int o = 0; o < HW8_DETECTOR_OUTPUTS; o++) {
@@ -813,6 +844,7 @@ static void head_row(run *R, int r, float *values, hw8_maps_fn maps, void *ctx)
         }
         maps(ctx, r, o, values);
     }
+    PROFILE_MARK(R->pass, HW8_PROFILE_HEAD, 0);
 }
 
 static int setup(run *R, const hw8_detector *det, int height, int width)

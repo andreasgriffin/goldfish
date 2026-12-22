@@ -3,6 +3,9 @@
  * other crops, the seed chosen among the orders of the layout, and the analysis of the seed (BIP39 checksum).
  */
 #include "hw_read.h"
+#ifdef SIM_X11
+#include <stdlib.h>
+#endif
 
 /* ---------- the analysis of a seed ---------- */
 
@@ -535,7 +538,18 @@ static int read_layout(hw_ctx *ctx, const hw_layout *l, double min_seed_probabil
         uint8_t reread_done[64] = {0};
         for (int p = 0; p < count; p++)
             position[l->orders.order[0][p]] = p;
-        const int rereads = s->max_rereads < count ? s->max_rereads : count;
+        int max_rereads = s->max_rereads;
+#ifdef SIM_X11
+        /* Test-only override to sweep the reread budget without changing the signer defaults. */
+        const char *reread_env = getenv("SIM_HALLER_MAX_REREADS");
+        if (reread_env && *reread_env) {
+            char *end;
+            const long value = strtol(reread_env, &end, 10);
+            if (!*end && value >= 0 && value <= count)
+                max_rereads = (int)value;
+        }
+#endif
+        const int rereads = max_rereads < count ? max_rereads : count;
         for (int i = 0; i < rereads; i++) {
             if (reading.analysis.status == 2)
                 break;

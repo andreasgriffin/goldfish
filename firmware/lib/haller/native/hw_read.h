@@ -165,7 +165,7 @@ const hw_lattice_tables *hw_lattice(int length);
 typedef struct {
     uint64_t hash;
     int w, h;
-    const uint8_t *pixels;        /* copy of the crop */
+    const uint8_t *pixels;        /* optional crop copy; NULL entries are keyed by hash and dimensions */
     int ink_width;                /* 0: no ink found (no outputs) */
     int frames;
     float *log_probs;             /* classes x frames, the outputs of the reader */
@@ -208,7 +208,6 @@ typedef struct {
     size_t scratch_size;
     hw_line_memo *memo;
     int memos;
-    int memo_bare;                /* 1: new memo entries keep no copy of their pixels (never found again) */
     hw_obox *boxes;               /* boxes of the search of the photo (read by HW_BOX) */
     int nboxes, box_capacity;
     int det_boxes;                /* HW_LEAN_SEARCH: boxes of the table once the detection is made (the later ones are

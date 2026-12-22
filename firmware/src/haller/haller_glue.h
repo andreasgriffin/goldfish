@@ -36,6 +36,9 @@ struct HallerUse {
     size_t memo_n, scratch_n, search_n;   // given
     const char *memory_step;             // allocation/initialization/reading phase on HALLER_ERR_MEMORY
     unsigned parallel_jobs;             // split detector/reader jobs dispatched (no picture or seed data)
+#ifdef HALLER_LAYER_PROFILE
+    uint32_t detector_us[2][15];           // pass 1: e1-e8,d4; pass 2: e1-e3,e1-skip,d3-d1,head; row-source time
+#endif
 #ifdef SIM_X11
     unsigned reader_runs, reader_columns; // simulator-only counts of actual network work
 #endif

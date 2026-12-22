@@ -7,6 +7,12 @@
 #include <string.h>
 #ifdef SIM_X11
 #include <stdio.h>
+#ifdef HALLER_LAYER_PROFILE
+#include <chrono>
+#include <assert.h>
+#endif
+#elif defined(HALLER_LAYER_PROFILE)
+#include <pico/time.h>
 #endif
 #include <wally_bip32.h>
 #include <wally_bip39.h>
@@ -28,6 +34,35 @@ __attribute__((weak)) void platform_haller_wait_progress(unsigned) {}
 // also registers a parallel callback). Register our own equivalent hook on
 // every reading so the detector and reader use both cores from the first scan.
 static unsigned split_jobs;
+#ifdef HALLER_LAYER_PROFILE
+struct DetectorProfile {
+    HallerUse *use;
+    uint64_t started[2][HW8_PROFILE_SLOTS];
+};
+
+static uint64_t detector_profile_now_us() {
+#ifdef SIM_X11
+    return (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+#else
+    return time_us_64();
+#endif
+}
+
+static void detector_profile_event(void *ctx, int pass, int slot, int begin) {
+    DetectorProfile *p = (DetectorProfile *)ctx;
+    if (!p || pass < 1 || pass > 2 || slot < 0 || slot >= HW8_PROFILE_SLOTS)
+        return;
+    const int pi = pass - 1;
+    const uint64_t now = detector_profile_now_us();
+    if (begin) {
+        p->started[pi][slot] = now;
+    } else {
+        p->use->detector_us[pi][slot] += (uint32_t)(now - p->started[pi][slot]);
+        p->started[pi][slot] = 0;
+    }
+}
+#endif
 #ifdef SIM_X11
 // GNU linker wrapping counts actual reader calls without changing the
 // vendored engine or allocating extra storage on the physical signer.
@@ -144,6 +179,11 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
     if (err == HALLER_ERR_MEMORY) use->memory_step = "context initialization";
     if (err == HALLER_OK) {
         haller_set_fingerprint(ctx, fingerprint, nullptr);
+#ifdef HALLER_LAYER_PROFILE
+        DetectorProfile detector_profile = {};
+        detector_profile.use = use;
+        hw8_set_profile(detector_profile_event, &detector_profile);
+#endif
 #ifdef SIM_X11
         const haller_progress_fn report_progress = progress ? haller_count_progress : nullptr;
 #else
@@ -153,6 +193,9 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
               : pic.rows ? haller_read_rows(ctx, pic.rows, pic.rows_user, pic.w, pic.h, pic.band.p, pic.band.n,
                                             report_progress, user, r)
                          : HALLER_ERR_ARGUMENT;
+#ifdef HALLER_LAYER_PROFILE
+        hw8_set_profile(nullptr, nullptr);
+#endif
 #ifdef SIM_X11
         reader_progress = nullptr;
         reader_progress_user = nullptr;
@@ -173,6 +216,25 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
             reader_stage_runs[0], reader_stage_runs[1], reader_stage_runs[2], reader_stage_runs[3],
             reader_stage_runs[4], reader_stage_runs[5], reader_stage_runs[6], reader_stage_runs[7],
             reader_stage_runs[8], reader_stage_runs[9]);
+#ifdef HALLER_LAYER_PROFILE
+    const int pass2_slots[8] = {0, 1, 2, HW8_PROFILE_E1_SKIP, 9, 10, 11, HW8_PROFILE_HEAD};
+    if (err == HALLER_OK && r->count > 0) {
+        for (int i = 0; i < 9; i++)
+            assert(use->detector_us[0][i] > 0);
+        for (int i = 0; i < 8; i++)
+            assert(use->detector_us[1][pass2_slots[i]] > 0);
+        assert(use->detector_us[0][HW8_PROFILE_ROWS] > 0);
+        assert(use->detector_us[1][HW8_PROFILE_ROWS] > 0);
+    }
+    fprintf(stderr, "haller: detector us p1");
+    for (int i = 0; i < 9; i++)
+        fprintf(stderr, " %u", (unsigned)use->detector_us[0][i]);
+    fprintf(stderr, " p2");
+    for (int i = 0; i < 8; i++)
+        fprintf(stderr, " %u", (unsigned)use->detector_us[1][pass2_slots[i]]);
+    fprintf(stderr, " rows %u/%u\n", (unsigned)use->detector_us[0][HW8_PROFILE_ROWS],
+            (unsigned)use->detector_us[1][HW8_PROFILE_ROWS]);
+#endif
 #endif
     secure_zero(scratch.p, scratch.n);   // all of it, also what haller_wipe did not mark
     secure_zero(memo.p, memo.n);

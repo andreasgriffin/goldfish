@@ -36,6 +36,16 @@
 #define HW8_DETECTOR_LAYERS 12
 #define HW8_DETECTOR_OUTPUTS 11
 #define HW8_READER_LAYERS 6
+
+#ifdef HALLER_LAYER_PROFILE
+/* Slots: e1-e8,d4-d1; then the pass-2 e1 skip copy, output head, and input-row source. */
+#define HW8_PROFILE_E1_SKIP HW8_DETECTOR_LAYERS
+#define HW8_PROFILE_HEAD (HW8_DETECTOR_LAYERS + 1)
+#define HW8_PROFILE_ROWS (HW8_DETECTOR_LAYERS + 2)
+#define HW8_PROFILE_SLOTS (HW8_DETECTOR_LAYERS + 3)
+typedef void (*hw8_profile_fn)(void *ctx, int pass, int slot, int begin);
+void hw8_set_profile(hw8_profile_fn fn, void *ctx);
+#endif
 #define HW8_STRIP_HEIGHT 32
 
 #define HW8_OK 0
