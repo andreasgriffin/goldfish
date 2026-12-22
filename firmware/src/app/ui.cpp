@@ -3799,55 +3799,12 @@ static void build_page_review() {
         lv_obj_align(l, LV_ALIGN_TOP_MID, 0, BAR + 34);
         list_y += 20;
         if (hl_read_ms >= 1000) {
-            // Elapsed time and cache size, so the board's performance is
-            // visible without exposing any words or connecting USB.
-            snprintf(line, sizeof(line), "Read in %u s \xC2\xB7 %u-row cache",
-                     (unsigned)((hl_read_ms + 500) / 1000), hl_band_rows);
+            snprintf(line, sizeof(line), "Read in %u s",
+                     (unsigned)((hl_read_ms + 500) / 1000));
             lv_obj_t *perf = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
             lv_obj_set_width(perf, CW);
             lv_obj_align(perf, LV_ALIGN_TOP_MID, 0, BAR + 54);
-            snprintf(line, sizeof(line), "Find/words/check %u/%u/%u s",
-                     (unsigned)((hl_phase_ms[0] + 500) / 1000),
-                     (unsigned)((hl_phase_ms[1] + 500) / 1000),
-                     (unsigned)((hl_phase_ms[2] + 500) / 1000));
-            lv_obj_t *phases = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
-            lv_obj_set_width(phases, CW);
-            lv_obj_align(phases, LV_ALIGN_TOP_MID, 0, BAR + 72);
-            snprintf(line, sizeof(line), "JPEG %u s · memo %u KiB", (unsigned)((hl_jpeg_ms + 500) / 1000), hl_memo_kib);
-            lv_obj_t *jpeg_timing = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
-            lv_obj_set_width(jpeg_timing, CW);
-            lv_obj_align(jpeg_timing, LV_ALIGN_TOP_MID, 0, BAR + 90);
-            list_y += 54;
-#ifdef HALLER_LAYER_PROFILE
-            char detector[192];
-            snprintf(detector, sizeof(detector),
-                     "P1 e1-e8/d4 (10ms): %u/%u/%u/%u/%u/%u/%u/%u/%u\n"
-                     "P2 e1-e3/e1*/d3-d1/head (10ms): %u/%u/%u/%u/%u/%u/%u/%u\n"
-                     "Rows P1/P2 (10ms): %u/%u",
-                     (unsigned)((hl_detector_us[0][0] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][1] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][2] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][3] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][4] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][5] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][6] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][7] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][8] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][0] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][1] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][2] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][12] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][9] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][10] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][11] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][13] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[0][14] + 5000) / 10000),
-                     (unsigned)((hl_detector_us[1][14] + 5000) / 10000));
-            lv_obj_t *detector_profile = text(scr, detector, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
-            lv_obj_set_width(detector_profile, CW);
-            lv_obj_align(detector_profile, LV_ALIGN_TOP_MID, 0, BAR + 108);
-            list_y += 72;
-#endif
+            list_y += 18;
         }
     }
 #endif
