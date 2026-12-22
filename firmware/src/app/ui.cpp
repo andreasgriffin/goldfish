@@ -9,6 +9,10 @@
 #ifdef SIM_X11
 #include <chrono>
 #endif
+#if defined(HALLER_LAYER_PROFILE) && defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5)
+#include <hardware/structs/qmi.h>
+#include <hardware/clocks.h>
+#endif
 #include <wally_core.h>
 #include <src/libs/qrcode/qrcodegen.h>
 #include "address_verify.h"
@@ -3806,6 +3810,38 @@ static void build_page_review() {
             lv_obj_align(perf, LV_ALIGN_TOP_MID, 0, BAR + 54);
             list_y += 18;
         }
+#if defined(HALLER_LAYER_PROFILE) && defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5)
+        // Diagnostic firmware only. No seed words or fingerprints in these
+        // measurements. Read the QMI registers, never change flash speed.
+        const uint32_t timing = qmi_hw->m[0].timing, rfmt = qmi_hw->m[0].rfmt;
+        const unsigned div = (timing & QMI_M0_TIMING_CLKDIV_BITS) >> QMI_M0_TIMING_CLKDIV_LSB;
+        const unsigned fmt = (rfmt & QMI_M0_RFMT_DATA_WIDTH_BITS) >> QMI_M0_RFMT_DATA_WIDTH_LSB;
+        unsigned p1[9], p2[8];
+        for (int i = 0; i < 9; ++i) p1[i] = (hl_detector_us[0][i] + 5000) / 10000;
+        const int slots[] = {0, 1, 2, 12, 9, 10, 11, 13};
+        for (int i = 0; i < 8; ++i) p2[i] = (hl_detector_us[1][slots[i]] + 5000) / 10000;
+        char details[320];
+        snprintf(details, sizeof(details),
+                 "Find/words/check: %u/%u/%u ms\n"
+                 "Sys %lu MHz / QMI div %u / %u-bit\n"
+                 "TIM %08lx RFMT %08lx\n"
+                 "P1 e1-e8/d4 (10ms):\n%u/%u/%u/%u/%u/%u/%u/%u/%u\n"
+                 "P2 e1-e3/e1*/d3-d1/head:\n%u/%u/%u/%u/%u/%u/%u/%u\n"
+                 "Rows P1/P2: %u/%u (10ms)",
+                 (unsigned)hl_phase_ms[0], (unsigned)hl_phase_ms[1], (unsigned)hl_phase_ms[2],
+                 (unsigned long)(clock_get_hz(clk_sys) / 1000000u), div ? div : 256,
+                 fmt < 3 ? 1u << fmt : 0u, (unsigned long)timing, (unsigned long)rfmt,
+                 p1[0], p1[1], p1[2], p1[3], p1[4], p1[5], p1[6], p1[7], p1[8],
+                 p2[0], p2[1], p2[2], p2[3], p2[4], p2[5], p2[6], p2[7],
+                 (unsigned)((hl_detector_us[0][14] + 5000) / 10000),
+                 (unsigned)((hl_detector_us[1][14] + 5000) / 10000));
+        lv_obj_t *profile = text(scr, details, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
+        lv_obj_set_width(profile, CW);
+        lv_label_set_long_mode(profile, LV_LABEL_LONG_WRAP);
+        lv_obj_set_pos(profile, M, list_y);
+        lv_obj_update_layout(profile);
+        list_y += lv_obj_get_height(profile) + 6;
+#endif
     }
 #endif
 

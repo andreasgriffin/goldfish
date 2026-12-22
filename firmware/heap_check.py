@@ -27,19 +27,27 @@ def check(target, source, env):
     nm = head + "nm" + tail
     syms = {}
     elf = env.subst("$BUILD_DIR/${PROGNAME}.elf")
-    inner = None
-    for line in subprocess.check_output([nm, elf], text=True).splitlines():
-        parts = line.split()
+    hot = {}
+    required = ("platform_parallel", "haller_core1_worker", "wide_2xg")
+    for line in subprocess.check_output([nm, "-C", elf], text=True).splitlines():
+        parts = line.split(maxsplit=2)
         if len(parts) == 3 and parts[2] in ("end", "__HeapLimit"):
             syms[parts[2]] = int(parts[0], 16)
-        if len(parts) == 3 and parts[2] == "wide_2xg":
-            inner = int(parts[0], 16)
-    if env.subst("$PIOENV") == "rp2350_touch_lcd_3_5":
-        # Do not publish a diagnostic which silently ran the original flash code.
-        if inner is None or not 0x20000000 <= inner < 0x20080000:
-            print("Error: A/B wide_2xg is not linked into main SRAM")
+        if len(parts) == 3 and parts[1].lower() in ("t", "w"):
+            name = parts[2]
+            for kernel in required:
+                if name == kernel or name.startswith((kernel + ".", kernel + "(")):
+                    hot[name] = int(parts[0], 16)
+    if env.subst("$PIOENV") in ("rp2350_touch_lcd_3_5", "rp2350_touch_lcd_3_5_profile"):
+        # The measured heap floor rules out moving all hot kernels. These
+        # three deliberately retained routines must still link into SRAM.
+        missing = [k for k in required if not any(
+            n == k or n.startswith((k + ".", k + "(")) for n in hot)]
+        misplaced = [n for n, addr in hot.items() if not 0x20000000 <= addr < 0x20080000]
+        if missing or misplaced:
+            print("Error: SRAM kernels missing %s or outside SRAM %s" % (missing, misplaced))
             env.Exit(1)
-        print("A/B wide_2xg: SRAM address 0x%08x" % inner)
+        print("SRAM kernels: " + ", ".join("%s=0x%08x" % (n, addr) for n, addr in hot.items()))
     heap = syms["__HeapLimit"] - syms["end"]
     need = budget("APP_HEAP_BYTES") + budget("CORE_HEAP_BYTES")
     print("Heap: %d bytes (app %d + core %d needed, %d to spare)"

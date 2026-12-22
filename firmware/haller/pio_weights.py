@@ -1,7 +1,7 @@
 # PlatformIO pre-script of the envs haller_selftest, sim_haller and rp2350_haller: makes the board weights
 # (haller/weights.py: download from the haller-2 release, hash checks, conversion) and gives their paths to weights.S
-# (HW8_WEIGHTS_FILE, the 8-bit networks; HALLER_MODEL_FILE, the release's blob); for the self test, puts the hot
-# kernels in SRAM.
+# (HW8_WEIGHTS_FILE, the 8-bit networks; HALLER_MODEL_FILE, the release's blob); for the self test, puts the hot kernels in SRAM.
+# The 3.5-inch overlay retains only the small inner DSP routine in SRAM.
 # weights.py needs numpy: run by the first of PlatformIO's Python, python3 or `uv run --with numpy` that has it.
 import shutil
 import subprocess
@@ -26,34 +26,29 @@ else:
 
 env.Append(CPPDEFINES=[("HW8_WEIGHTS_FILE", '\\"%s\\"' % board)])  # noqa: F821
 env.Append(CPPDEFINES=[("HALLER_MODEL_FILE", '\\"%s\\"' % (out / "haller-2.bin"))])  # noqa: F821
+# Full hot-kernel placement is suitable for the self test but not for the
+# normal signer: it exceeded the 3.5-inch heap floor by over 11 KiB.
 if env.subst("$PIOENV") == "haller_selftest":  # noqa: F821
     env.Append(CCFLAGS=["'-DHW8_HOT=__attribute__((section(\".time_critical.hw8\")))'"])  # noqa: F821
-elif env.subst("$PIOENV") == "rp2350_touch_lcd_3_5":  # noqa: F821
-    # Controlled A/B: the PR #10 normal target's 8 KiB weight block,
-    # camera, timing, and every other build option are left unchanged.
-    # The upstream engine is vendored unchanged. Generate an experiment-only
-    # translation unit, placing only the shared inner DSP loop in SRAM.
-    # The rest of hw8.c (including the reader math) stays byte-for-byte intact.
-    original = firmware / "lib" / "haller" / "native" / "int8" / "hw8.c"
-    generated = out / "sram_ab" / "hw8.c"
-    original_text = original.read_text(encoding="utf-8")
-    declaration = "HW8_HOT static void wide_2xg("
-    if original_text.count(declaration) != 1:
-        sys.exit("Haller SRAM A/B: upstream inner kernel declaration changed")
-    ab_text = original_text.replace(
-        declaration,
-        'HW8_HOT __attribute__((section(".time_critical.hw8_inner"), noinline, noclone)) '
-        "static void wide_2xg(",
-        1,
-    )
-    generated.parent.mkdir(parents=True, exist_ok=True)
-    if not generated.exists() or generated.read_text(encoding="utf-8") != ab_text:
-        generated.write_text(ab_text, encoding="utf-8")
 
-    def ab_hw8(build_env, node):
-        if node.name == "hw8.c" and Path(node.srcnode().get_abspath()).resolve() == original.resolve():
-            print("Haller SRAM A/B: placing wide_2xg in SRAM")
-            return build_env.File(str(generated))
+# Keep the upstream vendor tree intact. The 3.5-inch experiment uses an
+# explicit generated overlay, also used by sim_haller for end-to-end tests.
+if env.subst("$PIOENV") in ("rp2350_touch_lcd_3_5", "rp2350_touch_lcd_3_5_profile", "sim_haller"):  # noqa: F821
+    native = firmware / "lib" / "haller" / "native"
+    overlays = {"int8/hw8.c": "hw8_batch.py", "hw_search.c": "hw8_input_cache.py",
+                "int8/hw8_bench.c": "hw8_same_input.py"}
+    for source, script_name in overlays.items():
+        subprocess.run([sys.executable, str(firmware / "haller" / script_name),
+                        str(out / "batch" / source)], check=True)
+
+    def batch_hw8(build_env, node):
+        if node.name not in ("hw8.c", "hw_search.c", "hw8_bench.c"):
+            return node
+        source = Path(node.srcnode().get_abspath()).resolve()
+        for relative in overlays:
+            if source == (native / relative).resolve():
+                print("Haller experiment: " + relative)
+                return build_env.File(str(out / "batch" / relative))
         return node
 
-    env.AddBuildMiddleware(ab_hw8)  # noqa: F821
+    env.AddBuildMiddleware(batch_hw8)  # noqa: F821

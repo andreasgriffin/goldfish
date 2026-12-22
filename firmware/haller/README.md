@@ -196,3 +196,80 @@ with the haller-2 release. The self test and the scripts of this folder are MIT 
 ### RP2350B SRAM kernel A/B experiment
 
 This experimental branch is based directly on PR #10 (`55ab2c161b49`). Only the normal 3.5-inch build places the shared `wide_2xg` inner convolution routine in SRAM, via a generated translation unit; the upstream vendor tree is unchanged. Its default 8 KiB weight blocks, direct grayscale camera path, timing counters, model, and verification algorithm are identical to PR #10. The linker must report the routine in main SRAM and the ordinary heap floor must pass. Compare the normal firmware artifact with PR #10's normal artifact on the same test card, preferably alternating several runs. The 2-inch and profile targets remain the PR #10 baseline configurations. Do not merge until the comparison demonstrates a benefit.
+
+### Experimental 3.5-inch performance build (haller2lite-optimizations)
+
+Both 3.5-inch targets place the shared `wide_2xg` DSP kernel and the
+persistent second-core worker/dispatcher in SRAM, with the existing
+post-link heap budget still enforced. Moving every hot kernel into SRAM was
+tested but rejected: the normal firmware was 11,248 bytes below the required
+heap floor. The remaining kernels stay in XIP flash. Only
+`rp2350_touch_lcd_3_5_profile` displays aggregate layer/phase times and the
+read-only QMI timing and transfer-format registers; the normal review screen
+continues to show only the total duration.
+
+`haller/hw8_batch.py` generates the experimental engine translation unit at
+build time, without modifying the recorded vendored tree or the pinned model.
+The widened 3x3 reader layers b3/b4 and detector Pass 1 layers e5–d4 process a
+weight block across full tensors before advancing to the next weight block;
+both cores work on the same block. Early detector layers stream to a full e4
+tensor. Late layers reuse disjoint regions of the existing shared work area.
+If the tensors do not fit or widened weights are missing, the original
+streaming path is used. Pass 2 is unchanged (its row source is allowed to
+provide a distinct capture).
+
+At 288x224 the advertised detector work size is unchanged at 61,216 bytes,
+within the existing 75,008-byte scratch budget. `haller/tests/test_batch.py`
+checks the actual generated engine using the pinned weights at 288x224 and
+480x384, including concurrent split jobs and the streaming fallback. The
+reference hashes must be unchanged. Wall-clock improvement and final SRAM
+margin must still be measured on hardware; the estimates in the optimization
+proposal are not measurements.
+
+
+The next experiment caches the **resampled** detector input while computing
+its median, not the camera JPEG. The high-level detector's row source is a
+single immutable photo. If the cache fits beyond the allocated map store,
+it borrows that search space; if not, it borrows the unused tail of the memo
+arena. In the latter case the memo allocations themselves are unchanged.
+When neither fits, the original three resampling passes are used. The cached
+photo is wiped immediately after detection and tracked by the arena's
+high-water mark for the normal reading cleanup. The resampler's scratch is
+reusable while the cached rows are supplied to the two detector passes.
+`haller/tests/test_input_cache.py` checks both arenas, exact-size fallback,
+padding and byte-identical streamed/cached rows, with a real row source.
+The generated overlays also build in `sim_haller` for end-to-end coverage.
+
+Pass 2 additionally dry-runs candidate strip schedules against the work
+capacity actually provided by the caller. If the input cache releases the
+resampler scratch, the detector can use the existing 75,008-byte work block
+rather than the minimum 61,216 bytes. At 288x224 the selected schedule
+currently uses 72,592 bytes: d3 remains single-row, d2 and d1 use two-row
+strips, with a synchronization barrier between weight blocks. The planner
+selects by estimated widened-weight traffic and falls back to the original
+one-row plan whenever no candidate fits. This path still supports different
+Pass 1/Pass 2 captures and is tested at the exact minimum and full scratch
+capacities, including a guard beyond the work area.
+
+The same-photo path may additionally borrow a full e3 tensor (44,352 bytes
+at 288x224) from the other unused arena tail, disjoint from both the cached
+input and network scratch. This entry point is available only to the
+high-level detector reading an immutable photo; the public two-capture API
+always recomputes its encoder. When e3 fits, Pass 1 retains it, Pass 2 uses it
+and reuses e1 directly rather than a redundant e1-skip copy. If no external
+buffer fits, the ordinary two-pass path is preserved. Both external
+temporaries are wiped before map decoding starts. The new exact-map tests
+compare each float against the standard API for the same image at minimum
+and full scratch limits, also checking concurrent execution, portable
+weights, insufficient cache capacity, and both orientations.
+
+When the selected detector plan leaves sufficient unused scratch at its end,
+the batched layers reconstruct one output-channel block from its original
+int8 weights into the tail, using exactly the existing widened layout. Both
+cores consume that SRAM block and finish before it can be reused. This
+halves the weight bytes needed to fill a staged block and removes its XIP
+loads from the inner DSP loop; if a block does not fit, its pre-widened flash
+weights are used unchanged. No new permanent buffer, DMA, model blob change
+or reader-work-size change is introduced. `test_weight_stage.py` compares
+each staged block byte-for-byte against the pinned model's wide weights,
+including decoder skip branches and insufficient-buffer fallback.
