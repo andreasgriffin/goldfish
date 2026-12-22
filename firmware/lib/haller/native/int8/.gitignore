@@ -1,0 +1,7 @@
+libhw8.so
+hw8_selftest_*
+pico/build/
+pico/build.log
+m33/hw8_m33.elf
+m33/hw8_m33_host
+m33/insncount.so

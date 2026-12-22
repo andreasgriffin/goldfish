@@ -108,7 +108,8 @@ uv run --with pillow --with numpy python make_sheets.py --fonts data/fonts --out
 Write the `F` cards' words from the sheet's last page by hand. Then, from `firmware/`:
 
 ```bash
-pio run -e camdump      # copy .pio/build/camdump/firmware.uf2 onto the BOOT drive
+pio run -e camdump      # 2-inch board
+pio run -e camdump_3_5  # 3.5-inch board; copy the matching .pio/build/<target>/firmware.uf2
 uv run --with pyserial --with pillow python handwriting/capture.py --light desk-lamp
 ```
 
@@ -132,13 +133,15 @@ Contributors can also shoot cards they already wrote (`lines: "own"`, ids
 none, so label those before scoring) and their `note` comes along.
 
 To collect what goes wrong, run `capture.py --issues` and shoot any card,
-typing its id and a note first (`P12 columns run together`). Each shot goes
-through the board's reader at once and is saved to `data/board/issues/<day>/`
-with its boxes drawn as the board lists them (green right slot, orange right
-word in the wrong slot, red a wrong word, grey unread, blue a guessed row),
-plus `issues.jsonl`. After a reader change, `capture.py --redraw <that folder>`
-reads the shots again, redraws them and writes a `labels.json`, so
-`eval_pages.py <that folder>` scores them.
+typing its id and a note first (`P12 columns run together`). Each shot is
+analyzed twice: the original 240x180 still (the full-frame Haller detection
+input) gets `<name>_still_boxes.png`, and the 2x optical zoom used to cut word
+strips gets `<name>_boxes.png`. The native reader uses the same 86,400-byte
+Haller search workspace as the firmware. `issues.jsonl` reports
+`preview_slots/preview_read` separately from `zoom_slots/zoom_read`; a good
+zoom result must not hide a failure on the full-frame still. After a reader
+change, `capture.py --redraw <that folder>` reads the shots again, redraws
+them and writes a `labels.json`, so `eval_pages.py <that folder>` scores them.
 
 ## Where it stands
 

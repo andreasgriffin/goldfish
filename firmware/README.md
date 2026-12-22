@@ -208,6 +208,10 @@ gives letter probabilities across the word; every BIP-39 word and its first 4
 letters is scored by its best path through them, and the best is offered only
 if it clearly beats the next).
 
+The experimental Haller-2 Lite engine and its network self-tests are described
+in [haller/README.md](haller/README.md). They are not used by the signer;
+Scan seed continues to use Goldfish's existing handwriting reader.
+
 Then Check words lists the words found, in order, with "?" where one couldn't
 be read (a piece as narrow as a stray, kept for a short word that reaches up
 and down like "day", is listed only if read, unless it sits where a word is

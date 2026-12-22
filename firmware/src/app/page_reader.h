@@ -1,54 +1,50 @@
 #pragma once
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
-// Finds the handwritten words on a photo of a backup (any paper: plain,
-// ruled, a printed card; one or more columns; numbered or not) and cuts each
-// into a strip for word_reader.
-//
-//   1. paper brightness per 16x16 block -> ink = clearly darker than its paper
-//      (by up to a fifth; less on a page whose darkest strokes are faint)
-//   2. tilt: the angle (within +-15 degrees) at which ink rows line up best
-//   3. rows: where ink lies along that angle; ruled lines are too thin to count
-//   4. words: within a row, ink separated by a gap wider than the row height;
-//      a letter run into the one below it (a blurry still) is cut between the rows
-//   5. order: columns left to right, then rows top to bottom. A column starts
-//      where several words start (columns are left-aligned; a long word may
-//      reach under the next one), and starts closer than a word is wide are
-//      one (a printed row number joins some words, not others); specks far smaller than the page's words
-//      are dropped, pieces of one word in a column's row joined, and two
-//      words run together across a column's start cut apart
-//   6. not words: a short piece on the dark table's edge (a card's corner),
-//      and a heading over a column (a card's printed "FINGERPRINT", a title)
-//   7. gaps: where a column skips a row (a word too faint to find), a guessed
-//      word in its place, so the words after it keep their numbers
-// Each word is cut along the tilt into a WR_H x WR_W strip, its row filling
-// about two thirds of the height, the way the strips were made for training.
-//
-// No perspective correction yet: a photo taken at a steep angle won't line up.
-// Every buffer is wiped and freed before page_find returns; Page holds only
-// geometry.
+// Legacy Goldfish page segmentation and strip geometry. The Haller-2 Lite whole-page reader
+// is wired directly into ui.cpp through src/haller/haller_glue.cpp; this module remains the
+// low-memory fallback if the camera-band JPEG cannot be prepared. Its Page geometry is used by
+// the original word-by-word review path only. BIP-39 checksum validation and seed construction
+// remain in Goldfish in either path.
+
+// Temporary detector/search buffers are wiped before return; Page holds only geometry.
 
 #define PAGE_MAX_WORDS 160
 
-struct PageWord {
+typedef struct PageWord {
     float u0, u1, v0, v1;   // the word's box along the tilt (u across, v down)
     float u_text;           // where its letters start: u0 without a row number joined in front
-    int column;             // reading order: columns, then top to bottom within one
+    int column;             // column group when known; Haller's flattened layouts use 0
     bool guessed;           // no ink found here, but the rows around it leave a gap for a word
     bool unsure;            // as narrow as a stray, kept for a short word that reaches up and down ("day"): a word only if read
     bool edge;              // every letter is next to the table round the page: a corner if short, kept only in a column
     bool apart;             // off the columns, not on a row of theirs (a title, a note): after them in reading order
-};
+} PageWord;
 
-struct Page {
+typedef struct Page {
     int w, h;
     float cos_a, sin_a;     // tilt: u = x cos + y sin, v = -x sin + y cos
     int n;
     PageWord words[PAGE_MAX_WORDS];
-};
+} Page;
 
 // gray: w x h, one byte per pixel. False if no rows of words were found.
+#ifdef __cplusplus
+extern "C" {
+#endif
 bool page_find(const uint8_t *gray, int w, int h, Page *page);
+// Low-memory legacy fallback used when the Haller whole-page path cannot start.
+bool page_find_legacy(const uint8_t *gray, int w, int h, Page *page);
+// Board path: the caller lends a disposable search arena (the camera still buffer after its
+// preview copy). The arena is wiped before return; the photo must remain valid during the call.
+bool page_find_with_workspace(const uint8_t *gray, int w, int h, void *search, size_t search_size, Page *page);
+// Short diagnostic for the last failed board/native page detection.
+const char *page_find_diagnostic(void);
+#ifdef __cplusplus
+}
+#endif
 // The strip of page->words[i], WR_H x WR_W (word_reader.h).
 void page_strip(const uint8_t *gray, const Page *page, int i, uint8_t *strip);
 // The same strip cut from a sharper picture of the same view, `zoom` times

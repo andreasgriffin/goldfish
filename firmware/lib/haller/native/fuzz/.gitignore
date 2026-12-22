@@ -1,0 +1,2 @@
+fuzz_*
+!fuzz.c

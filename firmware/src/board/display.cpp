@@ -160,16 +160,60 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *a, uint8_t *px) {
 #endif
 }
 
-// The 3.5-inch panel has 1.33x the row width. Use smaller partial
-// buffers there to keep the RP2350B heap budget intact; LVGL flushes the
-// display in smaller strips. Keep the original 2-inch buffers unchanged.
-#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
-constexpr int DISPLAY_BUF_LINES = 24;
+#ifdef HALLER_READER
+// When Haller borrows LVGL's pool, show progress directly on the panel
+// beneath the static "Reading words..." message. No LVGL calls, no heap,
+// and only paint the newly completed portion. Called on core 0 between jobs.
+static void fill_progress_rect(int x, int y, int width, int height, uint16_t color) {
+    if (width <= 0) return;
+    uint8_t pixels[64];
+    for (unsigned i = 0; i < sizeof(pixels); i += 2) {
+        pixels[i] = uint8_t(color >> 8);
+        pixels[i + 1] = uint8_t(color);
+    }
+    set_window(x, y, x + width - 1, y + height - 1);
+    gpio_put(PIN_LCD_DC, 1);
+    cs(true);
+    size_t n = (size_t)width * height * 2;
+    while (n) {
+        size_t count = n < sizeof(pixels) ? n : sizeof(pixels);
+        spi_write_blocking(spi0, pixels, count);
+        n -= count;
+    }
+    cs(false);
+}
+
+void platform_haller_wait_progress(unsigned percent) {
+    constexpr int x = 24, y = LCD_H / 2 + 38, w = LCD_W - 2 * x, h = 6;
+    static unsigned previous = 0;
+    if (percent > 100) percent = 100;
+    if (!percent || percent < previous) {
+        fill_progress_rect(x, y, w, h, 0x4208);   // track
+        previous = 0;
+    }
+    const int from = w * previous / 100, to = w * percent / 100;
+    if (to > from) fill_progress_rect(x + from, y, to - from, h, 0x4E6B);
+    previous = percent;
+}
+#endif
+
+// flush_cb is synchronous: it calls spi_write_blocking and signals ready
+// before returning, so double buffering cannot overlap rendering and I/O.
+// On the 3.5-inch signer, 4 instead of 16 lines saves 7,680 bytes to expand
+// LVGL by 7 KiB for Haller's contiguous alternate scratch block. On the
+// 2-inch signer, one unchanged 40-line buffer likewise pays for the pool.
+// Leave non-signer diagnostic builds' original buffer sizes unchanged.
+#if defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5) && defined(HALLER_READER)
+constexpr int DISPLAY_BUF_LINES = 4;
+#elif defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5)
+constexpr int DISPLAY_BUF_LINES = 16;
 #else
 constexpr int DISPLAY_BUF_LINES = 40;
 #endif
 alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf1[LCD_W * DISPLAY_BUF_LINES * 2];
+#if !defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5) && !defined(HALLER_READER)
 alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf2[LCD_W * DISPLAY_BUF_LINES * 2];
+#endif
 
 lv_display_t *display_init() {
 #ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
@@ -220,6 +264,10 @@ lv_display_t *display_init() {
     lv_display_t *d = lv_display_create(LCD_W, LCD_H);
     lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(d, flush_cb);
+#if defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5) || defined(HALLER_READER)
+    lv_display_set_buffers(d, buf1, nullptr, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
+#else
     lv_display_set_buffers(d, buf1, buf2, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
+#endif
     return d;
 }

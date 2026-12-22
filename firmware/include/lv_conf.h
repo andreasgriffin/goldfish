@@ -3,7 +3,15 @@
 // Minimal LVGL 9.2 config for RP2350 RGB565 panels (240x320 and 320x480).
 #define LV_COLOR_DEPTH 16
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_BUILTIN
+// Haller's alternate scratch pool needs one *contiguous* 75,008-byte
+// allocation. Simulator regression testing found 84,664 bytes free but
+// only 72,976 contiguous with 96 KiB. The extra 7 KiB is paid for by
+// synchronous LCD draw-buffer savings on the Haller boards (display.cpp).
+#ifdef HALLER_READER
+#define LV_MEM_SIZE (103U * 1024U)
+#else
 #define LV_MEM_SIZE (96U * 1024U)   // two screens coexist during transitions
+#endif
 #define LV_DEF_REFR_PERIOD 20
 #define LV_USE_OS LV_OS_NONE
 #ifdef SIM_X11

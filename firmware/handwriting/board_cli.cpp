@@ -38,6 +38,8 @@ struct Cand { int piece, y0, y1; bool cut; };
 int main(int argc, char **argv) {
     if (argc < 6 || (argc - 1) % 5 || !word_reader_init()) return 1;
     static uint8_t zoomed[ZW * ZH], still[SW * SH], strip[WR_H * WR_W];
+    // Match the production camera's two-frame search arena exactly: 2 * 240 * 180.
+    static uint8_t page_search[2 * SW * SH];
     static Page page;
     static Cand cands[PAGE_MAX_WORDS];
     static WordResult res[PAGE_MAX_WORDS];
@@ -55,16 +57,21 @@ int main(int argc, char **argv) {
                 win[y * cw + x] = ix >= 0 && iy >= 0 && ix < w && iy < h ? img[iy * w + ix] : 128;
             }
         stbi_image_free(img);
-        // the simulator's camera: the view fitted to the 2x picture, the still from it
+        // The simulator's camera: the view fitted to the 2x picture. A 240x180
+        // input is already the exact production still; do not round-trip it
+        // through an upscale/downscale before asking Haller to detect the page.
         fit(win, cw, ch, zoomed, ZW, ZH);
-        fit_still(zoomed, still, SW, SH, CAM_ZOOM);
+        if (w == SW && h == SH && x0 == 0 && y0 == 0 && cw == SW && ch == SH)
+            memcpy(still, win, sizeof(still));
+        else
+            fit_still(zoomed, still, SW, SH, CAM_ZOOM);
         free(win);
         float s = fminf((float)ZW / cw, (float)ZH / ch);
         float ox = (ZW - int(cw * s)) / 2, oy = (ZH - int(ch * s)) / 2;
 
         // page_find_words: guessed rows (a gap in a column) only if words are missing
         int nc = 0, sure = 0;
-        bool found = page_find(still, SW, SH, &page);
+        bool found = page_find_legacy(still, SW, SH, &page);
         for (int i = 0; found && i < page.n; i++) sure += !page.words[i].guessed && !page.words[i].unsure;
         int want = sure > 16 ? 24 : 12;
         for (int i = 0; found && i < page.n; i++) {

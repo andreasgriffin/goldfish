@@ -24,15 +24,16 @@ Run from firmware/ (page_cli: handwriting/build.sh):
       --sweep-focus 0,100,200,...   one card (the first of --cards), shot by itself at
                       each lens position after one Enter; prop board and card so
                       neither moves. Prints a sharpness per position; folders <light>-f<code>
+      --issues --sweep-focus 0,200,400,600,800,1000
+                      shoot any page at each focus code without moving it; save still,
+                      zoom and separate full-frame/zoom detection overlays
   uv run --with pyserial --with pillow python handwriting/capture.py --score
       scores every light setup shot so far, still and zoom
   uv run --with pyserial --with pillow python handwriting/capture.py --issues
       collects shots that go wrong: type a card id (optional) and a note, Enter
-      shoots (or tap the board). Each shot goes through the board's reader
-      (out/board_cli) at once and is saved to <out>/issues/<day>/ with the
-      boxes drawn as the board shows them: green right slot, orange right word
-      in the wrong slot, red a wrong word, grey not read, blue a guessed row.
-      issues.jsonl there lists every shot with its note and counts.
+      shoots (or tap the board). The Haller-backed native reader analyzes the
+      original 240x180 full-frame still and the 480x360 zoom separately; both
+      overlays and separate counts are saved to <out>/issues/<day>/.
   uv run --with pyserial --with pillow python handwriting/capture.py --redraw <issues folder>
       reads those shots again with the current reader (after a change): new
       boxes and counts, and a labels.json so eval_pages.py can score the folder
@@ -164,12 +165,42 @@ def right_word(text, word):
     return word == text or (len(text) == 4 and word.startswith(text))
 
 
-def board_read(path):
-    """The board's reader on a 480x360 picture: the words it lists, in order."""
-    cli = os.path.join(HERE, "out", "board_cli")
-    if not os.path.exists(cli):
+def ensure_native_tools():
+    """Build both Haller diagnostics from current firmware sources when stale."""
+    board_cli = os.path.join(HERE, "out", "board_cli")
+    page_cli = os.path.join(HERE, "out", "page_cli")
+    fw = os.path.abspath(os.path.join(HERE, ".."))
+    sources = [
+        os.path.join(HERE, name) for name in ("board_cli.cpp", "page_cli.cpp", "build.sh", "native_parallel.cpp")
+    ]
+    sources += [os.path.join(fw, "src", "app", name) for name in (
+        "page_reader.cpp", "page_reader.h", "haller_detector.c", "haller_page.cpp",
+        "word_reader.cpp", "word_reader.h", "seed_create.cpp", "bip39_english.cpp", "seedqr.cpp"
+    )]
+    sources += glob.glob(os.path.join(fw, "lib", "haller", "native", "*.c"))
+    sources += glob.glob(os.path.join(fw, "lib", "haller", "native", "int8", "*.c"))
+    sources += [
+        os.path.join(fw, "src", "haller", "weights.S"),
+        os.path.join(fw, "lib", "haller", "library.json"),
+        os.path.join(fw, ".pio", "haller", "haller-2-board.bin")
+    ]
+    newest = max((os.path.getmtime(p) for p in sources if os.path.exists(p)), default=0)
+    if any(not os.path.exists(cli) or os.path.getmtime(cli) < newest for cli in (board_cli, page_cli)):
         subprocess.run([os.path.join(HERE, "build.sh")], check=True)
+    return board_cli, page_cli
+
+
+def board_read(path):
+    """The firmware's Haller page + word pipeline on its 240x180 preview."""
+    cli, _ = ensure_native_tools()
     out = subprocess.run([cli, path, "0", "0", "0", "0"], capture_output=True, text=True, check=True).stdout
+    return json.loads(out.splitlines()[0]).get("words", [])
+
+
+def page_read(path, max_side=480):
+    """Haller detection on the supplied image at up to its full native resolution."""
+    _, cli = ensure_native_tools()
+    out = subprocess.run([cli, str(max_side), path], capture_output=True, text=True, check=True).stdout
     return json.loads(out.splitlines()[0]).get("words", [])
 
 
@@ -232,44 +263,74 @@ def issues(ser, args, key):
     d = os.path.join(args.out, "issues", day)
     os.makedirs(d, exist_ok=True)
     log = os.path.join(d, "issues.jsonl")
+    codes = [int(c) for c in args.sweep_focus.split(",")] if args.sweep_focus else [None]
     ser.write(b"id issues: tap or Enter\n")
     print(f"saving to {d}")
     while True:
-        print("card id (optional) and a note, Enter to shoot, q to quit: ", end="", flush=True)
+        suffix = f" (focus sweep: {', '.join(map(str, codes))})" if codes[0] is not None else ""
+        print("card id (optional) and a note, Enter to shoot, q to quit" + suffix + ": ", end="", flush=True)
         r, _, _ = select.select([sys.stdin, ser], [], [])
         line = ""
         if sys.stdin in r:
             line = sys.stdin.readline().strip()
             if line.lower() == "q":
                 break
-            drain(ser)
-            ser.write(b"c\n")
         else:
             print()   # tapped on the board
-        shot = read_shot(ser)
-        if "still" not in shot:
-            print(f"  no picture: {shot['error']}, try again")
-            continue
         first = line.split(" ", 1)[0].upper() if line else ""
         card = first if first in key else None
         note = line.split(" ", 1)[1] if card and " " in line else ("" if card else line)
-        name = datetime.now().strftime("%H%M%S") + (f"_{card}" if card else "")
-        while os.path.exists(os.path.join(d, f"{name}_zoom.png")):
-            name += "b"
-        for kind in ("still", "zoom"):
-            shot[kind].save(os.path.join(d, f"{name}_{kind}.png"))
-        words = board_read(os.path.join(d, f"{name}_zoom.png"))
         seed = key[card]["seed"] if card else None
-        counts = draw_issue(shot["zoom"], words, seed, os.path.join(d, f"{name}_boxes.png"))
-        entry = {"file": f"{name}_zoom.png", "card": card, "note": note, "slots": len(words), **counts,
-                 "exp": shot.get("exp"), "gain": shot.get("gain"), "moved": round(moved(shot), 1)}
-        if seed:
-            entry["seed"] = seed
-        with open(log, "a") as f:
-            f.write(json.dumps(entry) + "\n")
-        print(f"  {name}: {len(words)} slots, {counts['read']} read" +
-              (f", {counts['in slot']} in slot, {counts['wrong slot']} wrong slot, {counts['wrong']} wrong" if seed else "") +
-              (", MOVED" if moved(shot) > 15 else ""))
+        scores = []
+        for code in codes:
+            if code is not None:
+                ser.write(f"f {code}\n".encode())
+                time.sleep(0.8)   # let the lens settle before measuring this focus
+            drain(ser)
+            ser.write(b"c\n")
+            shot = read_shot(ser)
+            if "still" not in shot:
+                print(f"  focus {code if code is not None else 'default'}: no picture ({shot['error']})")
+                continue
+            name = datetime.now().strftime("%H%M%S") + (f"_{card}" if card else "")
+            if code is not None:
+                name += f"_f{code:04d}"
+            while os.path.exists(os.path.join(d, f"{name}_zoom.png")):
+                name += "b"
+            for kind in ("still", "zoom"):
+                shot[kind].save(os.path.join(d, f"{name}_{kind}.png"))
+
+            # The production detector sees the original 240x180 still, not
+            # the later 2x optical zoom used to cut individual word strips.
+            # Analyze both independently so a good zoom result cannot hide a
+            # failure at the actual full-frame detection resolution.
+            preview_words = board_read(os.path.join(d, f"{name}_still.png"))
+            preview_counts = draw_issue(shot["still"], preview_words, seed,
+                                        os.path.join(d, f"{name}_still_boxes.png"))
+            # Unlike board_read(), this deliberately runs Haller on the actual
+            # 480x360 sensor image, without shrinking it back to the preview.
+            zoom_words = page_read(os.path.join(d, f"{name}_zoom.png"), 480)
+            zoom_counts = draw_issue(shot["zoom"], zoom_words, seed, os.path.join(d, f"{name}_boxes.png"))
+            score = sharpness(shot["zoom"])
+            entry = {"file": f"{name}_still.png", "zoom_file": f"{name}_zoom.png",
+                     "card": card, "note": note,
+                     "slots": len(preview_words), "read": preview_counts["read"],
+                     "preview_slots": len(preview_words), "preview_read": preview_counts["read"],
+                     "zoom_slots": len(zoom_words), "zoom_read": zoom_counts["read"],
+                     "exp": shot.get("exp"), "gain": shot.get("gain"), "moved": round(moved(shot), 1),
+                     "focus": code if code is not None else shot.get("focus"), "sharpness": round(score, 1)}
+            if seed:
+                entry["seed"] = seed
+            with open(log, "a") as f:
+                f.write(json.dumps(entry) + "\n")
+            scores.append((code, score))
+            print(f"  {name}: full-frame {len(preview_words)} boxes/{preview_counts['read']} read; "
+                  f"2x zoom {len(zoom_words)} boxes/{zoom_counts['read']} read; sharpness {score:.1f}" +
+                  (", MOVED" if moved(shot) > 15 else ""))
+        if scores and codes[0] is not None:
+            best = max(scores, key=lambda row: row[1])
+            print(f"  sharpest focus: {best[0]} (production default: 400)", flush=True)
+            ser.write(b"f 400\n")
     ser.write(b"id done\n")
 
 
@@ -305,7 +366,9 @@ def main():
     key = json.load(open(args.key)) if os.path.exists(args.key) else {}
     if args.issues:
         drain(ser)
-        ser.write(f"e {args.max_exp or 217}\n".encode())
+        # Match Scan seed's four-band (40 ms) exposure unless overridden.
+        ser.write(f"e {args.max_exp or 868}\n".encode())
+        ser.write(f"a {args.frames or 1}\n".encode())
         return issues(ser, args, key)
     if not args.light:
         raise SystemExit("--light <name>: one folder per light setup, so each is scored apart")

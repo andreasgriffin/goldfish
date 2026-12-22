@@ -1,0 +1,21 @@
+{
+  "name": "haller",
+  "version": "0.0.0",
+  "description": "Haller-2 lite: the Haller handwritten-seed reader with 8-bit networks and memory-saving options (vendored from https://github.com/haller-project/seedsigner-haller, branch haller-2-lite; see SOURCE). The engine options are set by the env that uses it (platformio.ini, [haller] options).",
+  "license": "MIT",
+  "build": {
+    "srcDir": "native",
+    "includeDir": "native",
+    "srcFilter": [
+      "+<*.c>",
+      "+<int8/hw8.c>",
+      "+<int8/hw8_bench.c>",
+      "+<int8/hw8_motion.c>"
+    ],
+    "flags": [
+      "-O2",
+      "-ffp-contract=off",
+      "-DHW8_GROUP=2"
+    ]
+  }
+}

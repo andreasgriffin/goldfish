@@ -1,0 +1,8 @@
+detector 288x224 hash a5555fbab3898285
+detector+reader hash a16a0323d65a5563
+detector 480x384 hash 14489e9b005c5543
+detector+reader hash 17705c9ca27efc83
+detector 288x224 hash a5555fbab3898285
+detector+reader hash a16a0323d65a5563
+detector 480x384 hash 14489e9b005c5543
+detector+reader hash 17705c9ca27efc83
