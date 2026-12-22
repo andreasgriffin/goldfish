@@ -119,9 +119,11 @@ lv_indev_t *touch_init() {
 
 #else
 
-// CST816D touch controller used by the original 2-inch target.
+// Register map and setup values from Waveshare's CST816D demo driver.
+// Used by the original 2-inch target.
 enum : uint8_t {
     REG_FINGERS = 0x02,
+    REG_CHIP_ID = 0xA7,
     REG_IRQ_PULSE = 0xED,
     REG_SCAN_PERIOD = 0xEE,
     REG_IRQ_CTL = 0xFA,
@@ -144,16 +146,20 @@ static bool rd(uint8_t reg, uint8_t *out, size_t n) {
     return true;
 }
 
+// A touch ends when no finger has been reported for UP_MS, not at the first
+// read without one: on the board a finger held down and moved a little was
+// seen to drop out for a moment, which ended the touch (and typed the held
+// key). A read that fails doesn't end it either.
 constexpr uint32_t UP_MS = 40;
 static bool down;
-static uint32_t seen;
+static uint32_t seen;                // when a finger was last reported
 static int32_t last_x, last_y;
 static bool landscape;
 
 void touch_landscape(bool on) { landscape = on; }
 
 static void read_cb(lv_indev_t *, lv_indev_data_t *data) {
-    uint8_t r[5];
+    uint8_t r[5];  // fingers, XH, XL, YH, YL
     if (rd(REG_FINGERS, r, sizeof(r)) && r[0] > 0) {
         int32_t x = ((r[1] & 0x0F) << 8) | r[2];
         int32_t y = ((r[3] & 0x0F) << 8) | r[4];
@@ -178,10 +184,12 @@ lv_indev_t *touch_init() {
     Wire.setSCL(PIN_I2C0_SCL);
     Wire.setClock(400000);
     Wire.begin();
+
     wr(REG_DIS_AUTOSLEEP, 0x01);
-    wr(REG_IRQ_CTL, 0x41);
+    wr(REG_IRQ_CTL, 0x41);        // point mode
     wr(REG_IRQ_PULSE, 0x01);
     wr(REG_SCAN_PERIOD, 0x01);
+
     lv_indev_t *t = lv_indev_create();
     if (!t) return nullptr;
     lv_indev_set_type(t, LV_INDEV_TYPE_POINTER);

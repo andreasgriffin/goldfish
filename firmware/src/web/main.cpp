@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../app/qrscan.h"
+#include "../app/theme.h"
 #include "../app/ui.h"
 #include "../app/wallet.h"
 #include "../sim/fit.h"
@@ -157,7 +158,7 @@ void platform_camera_still_free() {
 }
 
 // ------------------------------------------------------------ display, touch
-static uint16_t fb[240 * 320];
+static uint16_t fb[th::W * th::H];
 
 // Pointer events queue up: LVGL reads its input every 30 ms, and a quick click's
 // press and release would otherwise both land between two reads and be lost.
@@ -166,6 +167,8 @@ static Touch touches[64], last;
 static int touch_head, touch_count;
 
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int web_width() { return th::W; }
+EMSCRIPTEN_KEEPALIVE int web_height() { return th::H; }
 EMSCRIPTEN_KEEPALIVE uint16_t *web_framebuffer() { return fb; }
 EMSCRIPTEN_KEEPALIVE void web_touch(int x, int y, int down) {
     Touch t = {(int16_t)x, (int16_t)y, down != 0};
@@ -181,11 +184,11 @@ EMSCRIPTEN_KEEPALIVE void web_touch(int x, int y, int down) {
 }
 }
 
-// The app turned its screen (320 across, 240 down): it is drawn into `turned_fb`
+// The app turned its screen (H across, W down): it is drawn into `turned_fb`
 // and copied into the framebuffer the way the board's panel shows it, the
 // picture's top at the right edge. The page's canvas and its touches stay
 // upright, so the page needs to know nothing of it; the touches are turned here.
-static uint16_t turned_fb[320 * 240];
+static uint16_t turned_fb[th::H * th::W];
 static bool landscape;
 void platform_landscape(bool on) {
     landscape = on;
@@ -195,8 +198,8 @@ void platform_landscape(bool on) {
 
 static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *) {
     if (landscape && lv_display_flush_is_last(d))
-        for (int y = 0; y < 320; y++)
-            for (int x = 0; x < 240; x++) fb[y * 240 + x] = turned_fb[(239 - x) * 320 + y];
+        for (int y = 0; y < th::H; y++)
+            for (int x = 0; x < th::W; x++) fb[y * th::W + x] = turned_fb[(th::W - 1 - x) * th::H + y];
     if (lv_display_flush_is_last(d))
         EM_ASM({ Module.onFlush(); });
     lv_display_flush_ready(d);
@@ -209,7 +212,7 @@ static void touch_read(lv_indev_t *, lv_indev_data_t *data) {
         touch_count--;
     }
     data->point.x = landscape ? last.y : last.x;
-    data->point.y = landscape ? 239 - last.x : last.y;
+    data->point.y = landscape ? (th::W - 1) - last.x : last.y;
     data->state = last.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
@@ -224,7 +227,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_unplug() { emscripten_cancel_main_loop(
 int main() {
     lv_init();
     lv_tick_set_cb(now_ms);
-    lv_display_t *d = lv_display_create(240, 320);
+    lv_display_t *d = lv_display_create(th::W, th::H);
     lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(d, fb, nullptr, sizeof(fb), LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(d, flush_cb);

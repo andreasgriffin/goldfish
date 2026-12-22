@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master, 'waveshare-rp2350-touch-lcd-3-5']
+    branches: [master]
   pull_request:
 
 concurrency:
@@ -48,6 +48,10 @@ jobs:
         run: pio test -e test
       - name: End-to-end tests
         run: uv run --with-requirements e2e/requirements.txt pytest e2e
+      - name: End-to-end tests (320x480)
+        env:
+          SIM_ENV: sim_3_5
+        run: uv run --with-requirements e2e/requirements.txt pytest e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -66,6 +70,8 @@ jobs:
             artifact: firmware-rp2350-touch-lcd-2
           - target: rp2350_touch_lcd_3_5
             artifact: firmware-rp2350-touch-lcd-3-5
+          - target: camdump_3_5
+            artifact: camdump-rp2350-touch-lcd-3-5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -113,4 +119,4 @@ jobs:
       - run: uv venv ~/pio && uv pip install -p ~/pio --require-hashes -r "$GITHUB_WORKSPACE/.github/requirements/platformio.txt" && echo ~/pio/bin >> "$GITHUB_PATH"
       - run: firmware/web/emsdk.sh "$RUNNER_TEMP/emsdk"
         working-directory: .
-      - run: pio pkg install -e sim && source "$RUNNER_TEMP/emsdk/emsdk_env.sh" && make -C web -j"$(nproc)"
+      - run: pio pkg install -e sim && source "$RUNNER_TEMP/emsdk/emsdk_env.sh" && make -C web -j"$(nproc)" && make -C web BOARD=3_5 -j"$(nproc)"

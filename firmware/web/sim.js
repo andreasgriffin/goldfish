@@ -9,12 +9,21 @@
 // does on the board; call goldfishSim again for a fresh start.
 window.goldfishSim = (canvas, { base = '', onReboot = () => {}, onFirstFrame } = {}) => {
   const ctx = canvas.getContext('2d');
-  const img = ctx.createImageData(240, 320);
+  let W = 240, H = 320;
+  let img = ctx.createImageData(W, H);
   let M;
 
   // ---- screen: RGB565 framebuffer -> canvas
   function onFlush() {
-    const fb = new Uint16Array(M.HEAPU16.buffer, M._web_framebuffer(), 240 * 320);
+    if (M._web_width && M._web_height) {
+      const nw = M._web_width(), nh = M._web_height();
+      if (nw !== W || nh !== H) {
+        W = nw; H = nh;
+        canvas.width = W; canvas.height = H;
+        img = ctx.createImageData(W, H);
+      }
+    }
+    const fb = new Uint16Array(M.HEAPU16.buffer, M._web_framebuffer(), W * H);
     const px = img.data;
     for (let i = 0, j = 0; i < fb.length; i++, j += 4) {
       const c = fb[i];
@@ -34,8 +43,8 @@ window.goldfishSim = (canvas, { base = '', onReboot = () => {}, onFirstFrame } =
   function touch(e, down) {
     if (!M || !M._web_touch) return;
     const r = canvas.getBoundingClientRect();
-    const x = Math.max(0, Math.min(239, Math.round((e.clientX - r.left) * 240 / r.width)));
-    const y = Math.max(0, Math.min(319, Math.round((e.clientY - r.top) * 320 / r.height)));
+    const x = Math.max(0, Math.min(W - 1, Math.round((e.clientX - r.left) * W / r.width)));
+    const y = Math.max(0, Math.min(H - 1, Math.round((e.clientY - r.top) * H / r.height)));
     M._web_touch(x, y, down ? 1 : 0);
   }
   let pressed = false;
@@ -102,7 +111,7 @@ window.goldfishSim = (canvas, { base = '', onReboot = () => {}, onFirstFrame } =
     M._web_unplug();
     M.HEAPU8.fill(0);
     M = null;
-    ctx.clearRect(0, 0, 240, 320);
+    ctx.clearRect(0, 0, W, H);
   }
 
   // ---- start: signer.js on demand, then the firmware

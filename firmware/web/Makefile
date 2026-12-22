@@ -14,13 +14,20 @@ FW      := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 DEPS    := $(FW)/.pio/libdeps/sim
 LVGL    := $(DEPS)/lvgl
 WALLY   := $(DEPS)/libwally-core
+BOARD   ?= 2
+ifeq ($(BOARD),3_5)
+OUT     := $(FW)/.pio/build/web_3_5
+BOARD_DEFS := -DGOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+else
 OUT     := $(FW)/.pio/build/web
+BOARD_DEFS :=
+endif
 OBJ     := $(OUT)/obj
 
 CC      := emcc
 CXX     := em++
 OPT     := -O2
-DEFS    := -DLV_CONF_INCLUDE_SIMPLE -DWALLY_ABI_NO_ELEMENTS
+DEFS    := -DLV_CONF_INCLUDE_SIMPLE -DWALLY_ABI_NO_ELEMENTS $(BOARD_DEFS)
 INCS    := -I$(FW)/include -I$(LVGL) -I$(WALLY)/include -I$(FW)/lib/quirc/src
 CFLAGS  := $(OPT) $(DEFS) $(INCS) -MMD -MP   # -MMD: a header change rebuilds what includes it
 

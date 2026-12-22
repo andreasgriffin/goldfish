@@ -417,8 +417,10 @@ def signed_frame(dev):
 
 def signed_qr_width(dev):
     """Of the code itself, in the white square across the screen."""
-    row = dev.screenshot().convert("L").crop((0, 40, 240, 280))
-    dark = [x for x in range(240) if min(row.getpixel((x, y)) for y in range(240)) < 128]
+    shot = dev.screenshot().convert("L")
+    w = shot.width
+    row = shot.crop((0, 40, w, 40 + w))
+    dark = [x for x in range(w) if min(row.getpixel((x, y)) for y in range(w)) < 128]
     return dark[-1] - dark[0] + 1
 
 
@@ -622,7 +624,7 @@ def test_keyboard_types_on_release(dev):
     mid = lambda k: ((key(k).x1 + key(k).x2) // 2, (key(k).y1 + key(k).y2) // 2)
     press = lambda k: dev.cmd("press %d %d" % mid(k))
     field = lambda: next(t for t in dev.texts() if t.endswith("_"))
-    above = (0, key("q").y1 - 44, 240, key("q").y1)   # the strip over the top row
+    above = (0, key("q").y1 - 44, dev.screenshot().width, key("q").y1)   # the strip over the top row
     row = dev.screenshot().crop(above)
 
     press("q")
@@ -708,23 +710,24 @@ def test_typing_screens_turn_on_their_side(dev):
     field = lambda: next(t for t in dev.texts() if t.endswith("_"))
     dev.tap("Enter words")
     upright = key_width()
-    assert dev.screenshot().size == (240, 320)
+    upright_size = dev.screenshot().size
+    turned_size = (upright_size[1], upright_size[0])
     words_menu(dev)
     dev.tap("Turn screen")
-    assert dev.screen == "ENTER_WORDS" and dev.screenshot().size == (320, 240)
+    assert dev.screen == "ENTER_WORDS" and dev.screenshot().size == turned_size
     assert key_width() > upright * 1.3
     assert "1 of 12" in dev.texts()              # the count, right of the field
     dev.cmd("tap 60 26")                         # the field's start, in the back arrow's reach: back
     assert dev.screen == "HOME"
     dev.tap("Enter words")                       # turned, as it was left
-    assert dev.screenshot().size == (320, 240)
+    assert dev.screenshot().size == turned_size
     type_words(dev, "crew")
     assert "2 of 12" in dev.texts()              # the next word: still turned
     for letter in "mar":
         dev.key(letter)
     words_menu(dev)
     dev.tap("Turn screen")                     # back upright, the letters kept
-    assert dev.screenshot().size == (240, 320) and key_width() == upright
+    assert dev.screenshot().size == upright_size and key_width() == upright
     assert "Word 2 of 12" in dev.texts() and field() == "mar_"
     words_menu(dev)
     dev.tap("Turn screen")
@@ -738,22 +741,22 @@ def test_typing_screens_turn_on_their_side(dev):
     assert "Discard these words?" in dev.text()
     dev.tap("Cancel")
     type_words(dev, MNEMONIC)
-    assert dev.screen == "WALLET" and dev.screenshot().size == (240, 320)
+    assert dev.screen == "WALLET" and dev.screenshot().size == upright_size
     assert fingerprint_on_screen(dev) == Seed(MNEMONIC).fingerprint
 
     dev.tap("Wallet options")
-    assert dev.screenshot().size == (240, 320)
+    assert dev.screenshot().size == upright_size
     dev.tap("Passphrase")                        # a typing screen again: turned, as it was left
-    assert dev.screenshot().size == (320, 240)
+    assert dev.screenshot().size == turned_size
     assert "Letters, digits and symbols" not in dev.texts()   # the keys say it; it took two lines
     words_menu(dev)
     assert "Seed words" not in dev.texts()       # only Turn screen here
     dev.tap("Turn screen")
-    assert dev.screen == "PASSPHRASE" and dev.screenshot().size == (240, 320)
+    assert dev.screen == "PASSPHRASE" and dev.screenshot().size == upright_size
     assert "Letters, digits and symbols" in dev.texts()   # upright it fits
     words_menu(dev)
     dev.tap("Turn screen")
-    assert dev.screenshot().size == (320, 240)
+    assert dev.screenshot().size == turned_size
     dev.cmd("tap 60 26")
     assert dev.screen == "WALLET_OPTIONS"
     dev.tap("Passphrase")
@@ -771,7 +774,7 @@ def test_typing_screens_turn_on_their_side(dev):
     dev.key("OK")
     assert "Use this passphrase?" in dev.text() and "TREZOR" in dev.texts()
     dev.tap("Use")
-    assert dev.screen == "WALLET" and dev.screenshot().size == (240, 320)
+    assert dev.screen == "WALLET" and dev.screenshot().size == upright_size
     assert fingerprint_on_screen(dev) == Seed(MNEMONIC, "TREZOR").fingerprint
 
 

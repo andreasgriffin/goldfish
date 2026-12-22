@@ -2,13 +2,13 @@ import subprocess
 
 import pytest
 
-from device import BINARY, FIRMWARE, Device
+from device import BINARY, FIRMWARE, SIM_ENV, Device
 
 
 @pytest.fixture(scope="session", autouse=True)
 def simulator():
     """Build the simulator the tests drive (a no-op when it is up to date)."""
-    subprocess.run(["pio", "run", "-e", "sim", "-s"], cwd=FIRMWARE, check=True)
+    subprocess.run(["pio", "run", "-e", SIM_ENV, "-s"], cwd=FIRMWARE, check=True)
     assert BINARY.exists()
 
 
