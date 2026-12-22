@@ -90,18 +90,30 @@ lv_indev_t *touch_init() {
     digitalWrite(PIN_TOUCH_RST, HIGH);
     delay(300);
 
-    // Point mode: gesture output disabled, as in FT6336U_Init().
-    if (!ft_write(0xD0, 0x00)) return nullptr;
-    uint8_t chip_id = 0;
-    if (!ft_read(0xA3, &chip_id, 1) || chip_id != 0x64) return nullptr;
+    // Point mode and chip-ID reads are idempotent. After reset, allow for
+    // transient I2C failures without leaving the board permanently inputless.
+    constexpr unsigned SETUP_ATTEMPTS = 5;
+    constexpr unsigned SETUP_RETRY_MS = 20;
+    bool configured = false;
+    for (unsigned attempt = 0; attempt < SETUP_ATTEMPTS; ++attempt) {
+        uint8_t chip_id = 0;
+        if (ft_write(0xD0, 0x00) && ft_read(0xA3, &chip_id, 1) && chip_id == 0x64) {
+            configured = true;
+            break;
+        }
+        if (attempt + 1 < SETUP_ATTEMPTS) delay(SETUP_RETRY_MS);
+    }
+    if (!configured) return nullptr;
 
+    lv_indev_t *t = lv_indev_create();
+    if (!t) return nullptr;
+    lv_indev_set_type(t, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(t, read_cb);
+
+    // Register the interrupt only after both setup and input registration succeed.
     touch_irq_pending = false;
     gpio_set_irq_enabled_with_callback(PIN_TOUCH_INT, GPIO_IRQ_EDGE_RISE, true,
                                        touch_irq_handler);
-
-    lv_indev_t *t = lv_indev_create();
-    lv_indev_set_type(t, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(t, read_cb);
     return t;
 }
 
@@ -171,6 +183,7 @@ lv_indev_t *touch_init() {
     wr(REG_IRQ_PULSE, 0x01);
     wr(REG_SCAN_PERIOD, 0x01);
     lv_indev_t *t = lv_indev_create();
+    if (!t) return nullptr;
     lv_indev_set_type(t, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(t, read_cb);
     return t;

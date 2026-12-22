@@ -263,7 +263,8 @@ void setup() {
     lv_init();
     lv_tick_set_cb([]() -> uint32_t { return millis(); });
     display_init();
-    touch_init();
+    const bool touch_ok = touch_init() != nullptr;
+    if (!touch_ok) Serial.println("Touch initialization failed; use PC controls.");
 
     lv_obj_t *scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
@@ -288,10 +289,20 @@ void setup() {
     lv_obj_set_pos(id_label, 6, H + 34);
     info_label = lv_label_create(scr);
     lv_obj_set_style_text_color(info_label, lv_color_hex(0xA0A0A0), 0);
-    lv_label_set_text(info_label, "Tap or press Enter to shoot");
+    lv_label_set_text(info_label, touch_ok ? "Tap or press Enter to shoot" : "Press Enter to shoot");
     lv_obj_set_pos(info_label, 6, H + 60);
-    lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(scr, [](lv_event_t *) { tapped = true; }, LV_EVENT_CLICKED, nullptr);
+    if (touch_ok) {
+        lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(scr, [](lv_event_t *) { tapped = true; }, LV_EVENT_CLICKED, nullptr);
+    } else {
+        // Keep a separate warning visible when camera/serial commands replace info_label.
+        lv_obj_t *warning = lv_label_create(scr);
+        lv_obj_set_width(warning, W - 12);
+        lv_label_set_long_mode(warning, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_color(warning, lv_color_hex(0xFFD24A), 0);
+        lv_label_set_text(warning, "Touch initialization failed. Use PC controls; check connection before restart.");
+        lv_obj_set_pos(warning, 6, H + 86);
+    }
 }
 
 void loop() {
