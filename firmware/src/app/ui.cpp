@@ -26,6 +26,7 @@
 #include "word_reader.h"
 #include "src/libs/qrcode/qrcodegen.h"
 #include "src/stdlib/builtin/lv_tlsf.h"
+#include "src/widgets/buttonmatrix/lv_buttonmatrix_private.h"
 
 using namespace th;
 
@@ -337,6 +338,25 @@ static bool kb_is_char(lv_obj_t *kb, uint32_t b) {
     return b != KB_NONE && lv_buttonmatrix_has_button_ctrl(kb, b, LV_BUTTONMATRIX_CTRL_POPOVER);
 }
 
+// Room above the top row for the raised balloon: LVGL keeps one row's worth.
+constexpr int KB_RAISE = 20;
+
+static bool kb_key_balloon_area(lv_obj_t *kb, uint32_t btn, lv_area_t *out) {
+    lv_buttonmatrix_t *m = (lv_buttonmatrix_t *)kb;
+    if (!m->button_areas || btn >= m->btn_cnt) return false;
+    lv_area_t a = m->button_areas[btn];
+    lv_area_t c;
+    lv_obj_get_coords(kb, &c);
+    lv_area_move(&a, c.x1, c.y1);
+    int h = lv_area_get_height(&a);
+    a.x1 -= 48;
+    a.x2 += 48;
+    a.y1 -= h + KB_RAISE + 8;
+    a.y2 += 4;
+    *out = a;
+    return true;
+}
+
 static void kb_touch_cb(lv_event_t *e) {
     if (kb_sliding) return;
     lv_obj_t *kb = lv_event_get_target_obj(e);
@@ -365,10 +385,26 @@ static void kb_touch_cb(lv_event_t *e) {
             kb_since = lv_tick_get();
         }
     }
-    // LVGL only redraws the key's own column; the balloon is wider.
+    // LVGL only redraws the key's own column; invalidate only the old and new
+    // key+balloon region instead of the entire keyboard.
     static uint32_t shown = KB_NONE;
+    static lv_obj_t *shown_kb = nullptr;
+    if (shown_kb != kb) {
+        shown = KB_NONE;
+        shown_kb = kb;
+    }
     b = lv_obj_has_state(kb, LV_STATE_PRESSED) ? lv_buttonmatrix_get_selected_button(kb) : KB_NONE;
-    if (b != shown) lv_obj_invalidate(kb);
+    if (b != shown) {
+        lv_area_t r;
+        if (shown != KB_NONE) {
+            if (kb_key_balloon_area(kb, shown, &r)) lv_obj_invalidate_area(kb, &r);
+            else lv_obj_invalidate(kb);
+        }
+        if (b != KB_NONE) {
+            if (kb_key_balloon_area(kb, b, &r)) lv_obj_invalidate_area(kb, &r);
+            else lv_obj_invalidate(kb);
+        }
+    }
     shown = b;
 }
 
@@ -379,8 +415,6 @@ static void kb_lift_cb(lv_event_t *e) {
         lv_buttonmatrix_set_selected_button(kb, kb_before);
 }
 
-// Room above the top row for the raised balloon: LVGL keeps one row's worth.
-constexpr int KB_RAISE = 20;
 static void kb_ext_cb(lv_event_t *e) {
     int32_t *s = (int32_t *)lv_event_get_param(e);
     lv_event_set_ext_draw_size(e, *s + KB_RAISE);

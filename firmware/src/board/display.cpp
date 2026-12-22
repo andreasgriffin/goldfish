@@ -3,6 +3,10 @@
 #include <Arduino.h>
 #include "hardware/spi.h"
 #include "hardware/pwm.h"
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+#include "hardware/dma.h"
+#include "hardware/irq.h"
+#endif
 #include "board_pins.h"
 #include "../app/ui.h"
 
@@ -40,7 +44,36 @@ void platform_backlight(int percent) {
 
 static inline void cs(bool on) { gpio_put(PIN_LCD_CS, on ? 0 : 1); }
 
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+static int lcd_dma_ch = -1;
+static lv_display_t *volatile lcd_dma_disp;
+static volatile bool lcd_dma_active;
+
+static void lcd_dma_irq() {
+    if (!(dma_hw->ints0 & (1u << lcd_dma_ch))) return;
+    dma_hw->ints0 = 1u << lcd_dma_ch;
+    lcd_dma_active = false;
+    lv_display_t *d = lcd_dma_disp;
+    if (d) lv_display_flush_ready(d);
+}
+
+// Wait for any in-flight pixel DMA and SPI FIFO drain before changing CS/DC or
+// sending 8-bit commands. Leaves SPI back in 8-bit mode.
+static void flush_wait() {
+    if (lcd_dma_ch < 0) return;
+    while (lcd_dma_active || dma_channel_is_busy(lcd_dma_ch))
+        tight_loop_contents();
+    while (spi_is_busy(spi0))
+        tight_loop_contents();
+    cs(false);
+    spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+}
+#else
+static inline void flush_wait() {}
+#endif
+
 static void cmd(uint8_t c) {
+    flush_wait();
     gpio_put(PIN_LCD_DC, 0);
     cs(true);
     spi_write_blocking(spi0, &c, 1);
@@ -48,6 +81,7 @@ static void cmd(uint8_t c) {
 }
 
 static void data(const uint8_t *d, size_t n) {
+    flush_wait();
     gpio_put(PIN_LCD_DC, 1);
     cs(true);
     spi_write_blocking(spi0, d, n);
@@ -89,10 +123,29 @@ void platform_landscape(bool on) {
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *a, uint8_t *px) {
     uint32_t n = lv_area_get_size(a);
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    // Wait for any previous strip to finish before starting the next window.
+    // 16-bit MSB-first SPI DMA sends RGB565 big-endian with no CPU byte-swap
+    // and overlaps SPI I/O with LVGL rendering into the other draw buffer.
+    flush_wait();
+    set_window(a->x1, a->y1, a->x2, a->y2);
+    spi_set_format(spi0, 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+    gpio_put(PIN_LCD_DC, 1);
+    cs(true);
+    lcd_dma_disp = disp;
+    lcd_dma_active = true;
+    dma_channel_config c = dma_channel_get_default_config(lcd_dma_ch);
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_16);
+    channel_config_set_read_increment(&c, true);
+    channel_config_set_write_increment(&c, false);
+    channel_config_set_dreq(&c, spi_get_dreq(spi0, true));
+    dma_channel_configure(lcd_dma_ch, &c, &spi_get_hw(spi0)->dr, px, n, true);
+#else
     lv_draw_sw_rgb565_swap(px, n);     // panel wants big-endian RGB565
     set_window(a->x1, a->y1, a->x2, a->y2);
     data(px, n * 2);
     lv_display_flush_ready(disp);
+#endif
 }
 
 // The 3.5-inch panel has 1.33x the row width. Use smaller partial
@@ -107,12 +160,10 @@ alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf1[LCD_W * DISPLAY_BUF_LINES * 2];
 alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf2[LCD_W * DISPLAY_BUF_LINES * 2];
 
 lv_display_t *display_init() {
-#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
-    // Keep the validated conservative SPI rate for the larger panel.
-    spi_init(spi0, 20000000);
-#else
+    // 62.5 MHz matches the 2-inch board and stays within the ST7796S spec
+    // (66 MHz max; on 150 MHz RP2350 clk_peri, PL022 divides down to 37.5 MHz,
+    // double the previous 18.75 MHz from the 20 MHz bring-up request).
     spi_init(spi0, 62500000);
-#endif
     spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     gpio_set_function(PIN_LCD_SCK, GPIO_FUNC_SPI);
     gpio_set_function(PIN_LCD_MOSI, GPIO_FUNC_SPI);
@@ -130,6 +181,12 @@ lv_display_t *display_init() {
     gpio_put(PIN_LCD_RST, 1); delay(100);
 
     run_init();
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    lcd_dma_ch = dma_claim_unused_channel(true);
+    dma_channel_set_irq0_enabled(lcd_dma_ch, true);
+    irq_add_shared_handler(DMA_IRQ_0, lcd_dma_irq, PICO_SHARED_IRQ_HANDLER_DEFAULT_ORDER_PRIORITY);
+    irq_set_enabled(DMA_IRQ_0, true);
+#endif
     // Backlight on PWM (~37 kHz, above hearing and flicker) so QR screens can dim it.
     gpio_set_function(PIN_LCD_BL, GPIO_FUNC_PWM);
     uint slice = pwm_gpio_to_slice_num(PIN_LCD_BL);
