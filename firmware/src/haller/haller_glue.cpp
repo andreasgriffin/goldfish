@@ -38,6 +38,10 @@ static unsigned split_jobs;
 struct DetectorProfile {
     HallerUse *use;
     uint64_t started[2][HW8_PROFILE_SLOTS];
+#ifdef SIM_X11
+    // Count completed events rather than relying on host clock resolution.
+    unsigned completed[2][HW8_PROFILE_SLOTS];
+#endif
 };
 
 static uint64_t detector_profile_now_us() {
@@ -60,8 +64,27 @@ static void detector_profile_event(void *ctx, int pass, int slot, int begin) {
     } else {
         p->use->detector_us[pi][slot] += (uint32_t)(now - p->started[pi][slot]);
         p->started[pi][slot] = 0;
+#ifdef SIM_X11
+        ++p->completed[pi][slot];
+#endif
     }
 }
+
+#ifdef SIM_X11
+static void check_detector_profile(const DetectorProfile &p) {
+    for (int i = 0; i < 9; ++i)
+        assert(p.completed[0][i] > 0);
+    const int required_pass2[] = {0, 1, 9, 10, 11, HW8_PROFILE_HEAD};
+    for (int slot : required_pass2)
+        assert(p.completed[1][slot] > 0);
+    // With an immutable photo and enough cache, Pass 2 reuses e3 and the
+    // already-needed e1 rows. Otherwise both of these stages are recomputed.
+    // A successful page may include more than one detector run.
+    assert((p.completed[1][2] == 0) == (p.completed[1][HW8_PROFILE_E1_SKIP] == 0));
+    assert(p.completed[0][HW8_PROFILE_ROWS] > 0);
+    assert(p.completed[1][HW8_PROFILE_ROWS] > 0);
+}
+#endif
 #endif
 #ifdef SIM_X11
 // GNU linker wrapping counts actual reader calls without changing the
@@ -195,6 +218,10 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
                          : HALLER_ERR_ARGUMENT;
 #ifdef HALLER_LAYER_PROFILE
         hw8_set_profile(nullptr, nullptr);
+#ifdef SIM_X11
+        if (err == HALLER_OK && r->count > 0)
+            check_detector_profile(detector_profile);
+#endif
 #endif
 #ifdef SIM_X11
         reader_progress = nullptr;
@@ -218,14 +245,6 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
             reader_stage_runs[8], reader_stage_runs[9]);
 #ifdef HALLER_LAYER_PROFILE
     const int pass2_slots[8] = {0, 1, 2, HW8_PROFILE_E1_SKIP, 9, 10, 11, HW8_PROFILE_HEAD};
-    if (err == HALLER_OK && r->count > 0) {
-        for (int i = 0; i < 9; i++)
-            assert(use->detector_us[0][i] > 0);
-        for (int i = 0; i < 8; i++)
-            assert(use->detector_us[1][pass2_slots[i]] > 0);
-        assert(use->detector_us[0][HW8_PROFILE_ROWS] > 0);
-        assert(use->detector_us[1][HW8_PROFILE_ROWS] > 0);
-    }
     fprintf(stderr, "haller: detector us p1");
     for (int i = 0; i < 9; i++)
         fprintf(stderr, " %u", (unsigned)use->detector_us[0][i]);
