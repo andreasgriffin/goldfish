@@ -320,8 +320,8 @@ static int new_memo(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t h
 #ifdef HW_MEMORY_STATS
     fprintf(stderr, "WORDWORK %d %d %zu\n", w, h, wsize);
 #endif
-    uint8_t *ink = hw_take(&a, (size_t)e->word.input_height * e->word.max_input_width);
     void *work = hw_take(&a, wsize);
+    uint8_t *ink = hw_take(&a, (size_t)e->word.input_height * e->word.max_input_width);
     if (a.failed)
         return -1;
     int box[4];
@@ -336,19 +336,25 @@ static int new_memo(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t h
         m.log_probs = hw_take(&ctx->arena, (size_t)e->classes * frames * sizeof(float));
         if (!m.log_probs)
             return -1;
-        /* The ink map is needed only as input to this inference. Keep it in scratch, then reuse the word-locator's
-           workspace for the network workspace; the memo needs only the resulting log-probabilities. */
-        hw_rewind(&a, ink + (size_t)e->word.input_height * width);
+        /* The normalized ink is transient input, not memo state. Keep it in a temporary arena allocation while the
+           reader reuses the scratch workspace, then give it back after inference. */
+        uint8_t *after_logits = ctx->arena.next;
+        const size_t ink_size = (size_t)e->word.input_height * width;
+        uint8_t *input = hw_take(&ctx->arena, ink_size);
+        if (!input)
+            return -1;
+        memcpy(input, ink, ink_size);
+        hw_arena b = hw_scratch(ctx);
 #if defined(HW_DETECTOR_ORIENT) && defined(HW8_BENCH)
         /* board bench build: the scratch part holds the work of the int8 reader, as on the board; the reader of the
            bench (int8 or int16) runs in its own buffer */
         static void *own;   /* bench only: kept between calls, grown when needed */
         static size_t own_size;
         const size_t nsize = hw8_bench_reader_work(width) + 8;
-        void *nwork = hw_take(&a, nsize);
+        void *nwork = hw_take(&b, nsize);
 #ifdef HW8_IN_PLACE
         /* a device build: the int8 reader runs in that work (0: no int8 reader, the engine's own below) */
-        m.frames = nwork ? hw8_bench_reader_logits(ink, width, m.log_probs, nwork, nsize) : -1;
+        m.frames = nwork ? hw8_bench_reader_logits(input, width, m.log_probs, nwork, nsize) : -1;
         if (m.frames < 0)
             return -1;
         if (m.frames == 0) {
@@ -361,18 +367,19 @@ static int new_memo(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t h
         }
         if (!nwork || !own)
             return -1;
-        m.frames = hw_network_logits(e->net, ink, width, own, m.log_probs);
+        m.frames = hw_network_logits(e->net, input, width, own, m.log_probs);
 #ifdef HW8_IN_PLACE
         }
 #endif
 #else
-        void *nwork = hw_take(&a, hw_network_work_size(e->net, width) + 8);
+        void *nwork = hw_take(&b, hw_network_work_size(e->net, width) + 8);
         if (!nwork)
             return -1;
-        m.frames = hw_network_logits(e->net, ink, width, nwork, m.log_probs);
+        m.frames = hw_network_logits(e->net, input, width, nwork, m.log_probs);
 #endif
         if (m.frames != frames)
             return -1;
+        hw_rewind(&ctx->arena, after_logits);   /* keep log_probs; the input ink is no longer needed */
 #ifdef HW_MEMORY_STATS
         ctx->reader_runs++;   /* bench: the reader's runs and their columns (the time the memo saves) */
         ctx->reader_columns += width;
