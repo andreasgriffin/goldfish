@@ -202,7 +202,6 @@ void platform_haller_wait_progress(unsigned percent) {
 // On the 3.5-inch signer, 4 instead of 16 lines saves 7,680 bytes to expand
 // LVGL by 7 KiB for Haller's contiguous alternate scratch block. On the
 // 2-inch signer, one unchanged 40-line buffer likewise pays for the pool.
-// Leave non-signer diagnostic builds' original buffer sizes unchanged.
 #if defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5) && defined(HALLER_READER)
 constexpr int DISPLAY_BUF_LINES = 4;
 #elif defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5)

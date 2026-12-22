@@ -6,8 +6,7 @@ name: Release
 #   gh attestation verify firmware.uf2 --repo getAlby/goldfish --cert-identity-regex "^https://github\.com/getAlby/goldfish/\.github/workflows/release\.yml@refs/tags/v"
 # It builds in the image firmware/Dockerfile makes, the one REPRODUCIBLE.md
 # has anyone rebuild a release with, so their build gives the same hash.
-# Only the signer: camdump, the test firmware for contribute/, isn't released
-# (the Website workflow builds it), and Dove's firmware update takes the one
+# Only the signer is released; Dove's firmware update takes the one
 # .uf2 that SHA256SUMS lists.
 # The Website workflow runs after this one and offers the release's file.
 

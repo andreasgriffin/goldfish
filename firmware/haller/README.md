@@ -35,7 +35,10 @@ and its memory floors; their physical-device speedup still needs measuring. Wher
   It now explicitly splits detector and reader work on every scan, and the fallback selects the largest
   JPEG band up to 96 rows while reserving 16 KiB of general heap for other work. The review screen shows
   actual elapsed time and the chosen row cache. The fallback's progress bar is written directly to the LCD
-  without allocating from LVGL.
+  without allocating from LVGL. The signer also uses a compact 6-bit JPEG Huffman lookup (no larger work pool),
+  compiles the Haller engine at `-O3` with fast math disabled and FP contraction off, and reports estimated
+  find/layout, word-reading, fingerprint/code and overlapping JPEG decode times on the review screen. The model,
+  detector dimensions, beam width, verification and memory floors are unchanged. Actual board timing must be measured.
 - **Memory** (measured with the engine's memory counters on my test sets, and in the simulator): Haller needs no
   memory of its own. During a reading it borrows three blocks that Goldfish does not use at that time, and wipes them
   before it gives them back:

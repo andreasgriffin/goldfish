@@ -1066,21 +1066,21 @@ static void build_scan(ScanMode mode) {
     if (!seed) {
         zoom_chip = chip(scr, "1x", TEXT, SURFACE);
         lv_obj_update_layout(zoom_chip);   // between the corner marks, mid right
-        lv_obj_align(zoom_chip, LV_ALIGN_TOP_RIGHT, -6, BAR + (PREV_VIEW_H - lv_obj_get_height(zoom_chip)) / 2);
+        lv_obj_align(zoom_chip, LV_ALIGN_TOP_RIGHT, -6, BAR + (PREV_H - lv_obj_get_height(zoom_chip)) / 2);
         lv_obj_add_flag(zoom_chip, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(zoom_chip, 10);
         lv_obj_add_event_cb(zoom_chip, [](lv_event_t *) { ui_scan_zoom(); }, LV_EVENT_CLICKED, nullptr);
         lv_obj_add_event_cb(preview_img, [](lv_event_t *) { ui_scan_zoom(); }, LV_EVENT_SHORT_CLICKED, nullptr);
     }
     // a seed: a square as tall as the preview (a QR, or a written page, is still read anywhere in the picture)
-    if (seed) corners(scr, W / 2, BAR + PREV_VIEW_H / 2, PREV_VIEW_H - 16, PREV_VIEW_H - 16);
-    else corners(scr, W / 2, BAR + PREV_VIEW_H / 2, 150, 150);
+    if (seed) corners(scr, W / 2, BAR + PREV_H / 2, PREV_H - 16, PREV_H - 16);
+    else corners(scr, W / 2, BAR + PREV_H / 2, 150, 150);
     page_armed = !page_retake;
     page_retake = false;
     last_probe = lv_tick_get();
 
     scan_msg = text(scr, prompts[mode], &inter_17_semi, TEXT, LV_TEXT_ALIGN_CENTER);
-    lv_obj_align(scan_msg, LV_ALIGN_TOP_MID, 0, BAR + PREV_VIEW_H + (seed ? 18 : 14));
+    lv_obj_align(scan_msg, LV_ALIGN_TOP_MID, 0, BAR + PREV_H + (seed ? 18 : 14));
     scan_sub = text(scr, "", &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
     // one line each, kept off the screen edge: status texts are written to fit, this only catches a slip
     lv_obj_t *lines[] = {scan_msg, scan_sub};
@@ -1088,7 +1088,7 @@ static void build_scan(ScanMode mode) {
         lv_obj_set_width(l, CW);
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     }
-    lv_obj_align(scan_sub, LV_ALIGN_TOP_MID, 0, BAR + PREV_VIEW_H + (seed ? 44 : 40));
+    lv_obj_align(scan_sub, LV_ALIGN_TOP_MID, 0, BAR + PREV_H + (seed ? 44 : 40));
     scan_hints = nullptr;
     shutter = hold_tip = nullptr;
     hold_last = 0;   // a new, empty ring
@@ -1100,7 +1100,7 @@ static void build_scan(ScanMode mode) {
         lv_obj_set_size(shutter, SHUTTER, SHUTTER);
         lv_obj_set_style_radius(shutter, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_ext_click_area(shutter, 8);
-        lv_obj_align(shutter, LV_ALIGN_TOP_MID, 0, BAR + PREV_VIEW_H + (H - BAR - PREV_VIEW_H - SHUTTER) / 2);
+        lv_obj_align(shutter, LV_ALIGN_TOP_MID, 0, BAR + PREV_H + (H - BAR - PREV_H - SHUTTER) / 2);
         shutter_ring = lv_arc_create(shutter);
         lv_obj_remove_style_all(shutter_ring);
         lv_obj_remove_flag(shutter_ring, LV_OBJ_FLAG_CLICKABLE);
@@ -1145,7 +1145,7 @@ static void build_scan(ScanMode mode) {
         lv_obj_t *tip = text(hold_tip, "", &inter_17_semi, TEXT, LV_TEXT_ALIGN_CENTER);
         lv_obj_set_style_max_width(tip, CW, 0);   // tips are written to fit; this only keeps a slip on screen
         lv_obj_center(tip);
-        lv_obj_align(hold_tip, LV_ALIGN_TOP_MID, 0, BAR + PREV_VIEW_H - 44);   // low, off the words a page fits between the corners
+        lv_obj_align(hold_tip, LV_ALIGN_TOP_MID, 0, BAR + PREV_H - 44);   // low, off the words a page fits between the corners
         lv_obj_add_flag(hold_tip, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(scan_msg, LV_OBJ_FLAG_HIDDEN);   // until a status
         lv_obj_add_flag(scan_sub, LV_OBJ_FLAG_HIDDEN);
@@ -1154,7 +1154,7 @@ static void build_scan(ScanMode mode) {
         pass_asked = false;
         scan_hints = text(scr, ms_scan ? "The wallet's QR\nfrom your wallet app" : "Transactions, addresses\nand multisig wallets",
                           &inter_15, TEXT_2, LV_TEXT_ALIGN_CENTER);
-        lv_obj_align(scan_hints, LV_ALIGN_TOP_MID, 0, BAR + PREV_VIEW_H + 16);
+        lv_obj_align(scan_hints, LV_ALIGN_TOP_MID, 0, BAR + PREV_H + 16);
     }
 
     scan_bar = lv_bar_create(scr);
@@ -2729,6 +2729,10 @@ static int16_t hl_words[HALLER_MAX_WORDS];   // the words read, for "Verified" w
 static uint32_t hl_doubtful;   // bit k: Haller was not sure of word k (shown amber until changed)
 static uint32_t hl_read_ms;
 static unsigned hl_band_rows;
+// Aggregate timings only: no words, fingerprints or image data are logged on the board.
+static uint32_t hl_phase_ms[3], hl_phase_tick, hl_jpeg_ms;
+static unsigned hl_phase;
+static int hl_progress_percent, hl_progress_word;
 static lv_obj_t *hl_bar, *hl_stage, *hl_detail;
 // The picture the reading takes: the camera's JPEG re-encoded as a gray JPEG
 // with a restart marker per row of blocks (src/haller/jpeg_regray.c), in the
@@ -2755,7 +2759,8 @@ static void haller_flow_wipe() {
     hl_fp = HALLER_LINE_ABSENT;
     hl_count = 0;
     hl_doubtful = 0;
-    hl_read_ms = hl_band_rows = 0;
+    hl_read_ms = hl_band_rows = hl_jpeg_ms = 0;
+    memset(hl_phase_ms, 0, sizeof(hl_phase_ms));
     secure_zero(hl_fp_text, sizeof(hl_fp_text));
     secure_zero(hl_words, sizeof(hl_words));
     hl_bar = hl_stage = hl_detail = nullptr;
@@ -2794,20 +2799,43 @@ static const char *haller_stage_text(haller_stage s) {
 
 // Called by the engine during the reading (at most every 0.1 s, and at each
 // stage): the bar and the stage, drawn at once (the reading holds the timer).
+static void haller_profile_tick(unsigned phase) {
+    const uint32_t now = lv_tick_get();
+    hl_phase_ms[hl_phase] += now - hl_phase_tick;
+    hl_phase_tick = now;
+    hl_phase = phase;
+}
+static int haller_timed_rows(void *user, int y0, int y1, uint8_t *out) {
+    const uint32_t started = lv_tick_get();
+    const int rc = jpeg_rows_read(user, y0, y1, out);
+    hl_jpeg_ms += lv_tick_get() - started;
+    return rc;
+}
 static void haller_progress_cb(const haller_progress *p, void *) {
-    hl_last_stage = haller_stage_text(p->stage);
+    const unsigned phase = p->stage == HALLER_STAGE_FINGERPRINT || p->stage == HALLER_STAGE_CODE ? 2
+                         : p->stage == HALLER_STAGE_WORDS || p->stage == HALLER_STAGE_REREAD ? 1 : 0;
+    haller_profile_tick(phase);
+    const char *stage = haller_stage_text(p->stage);
+    const bool stage_changed = hl_last_stage != stage;
+    hl_last_stage = stage;
+    const int percent = int(p->fraction * 100);
+    const int word = p->stage == HALLER_STAGE_WORDS ? p->word : -1;
     if (!hl_bar) {
-        // The board writes a small bar directly to the LCD. This never
-        // allocates from LVGL while its pool is borrowed by the recognizer.
-        platform_haller_wait_progress((unsigned)(p->fraction * 100));
-        return;
+        // Avoid redundant SPI transfers (especially repeated 0% track clears).
+        if (percent != hl_progress_percent) platform_haller_wait_progress((unsigned)percent);
+    } else {
+        // Refresh only when something on the LCD actually changed.
+        if (percent != hl_progress_percent) lv_bar_set_value(hl_bar, percent, LV_ANIM_OFF);
+        if (stage_changed) lv_label_set_text(hl_stage, stage);
+        if (word != hl_progress_word) {
+            if (word >= 0) lv_label_set_text_fmt(hl_detail, "Word %d", word + 1);
+            else lv_label_set_text(hl_detail, "");
+        }
+        if (percent != hl_progress_percent || stage_changed || word != hl_progress_word) lv_refr_now(nullptr);
+        platform_haller_progress(p);
     }
-    lv_bar_set_value(hl_bar, int(p->fraction * 100), LV_ANIM_OFF);
-    lv_label_set_text(hl_stage, haller_stage_text(p->stage));
-    if (p->stage == HALLER_STAGE_WORDS && p->word >= 0) lv_label_set_text_fmt(hl_detail, "Word %d", p->word + 1);
-    else lv_label_set_text(hl_detail, "");
-    lv_refr_now(nullptr);
-    platform_haller_progress(p);
+    hl_progress_percent = percent;
+    hl_progress_word = word;
 }
 
 static void build_haller_scene(lv_obj_t *scr) {
@@ -2919,7 +2947,9 @@ static void haller_page_tick() {
     word_reader_free();
     hl_last_stage = nullptr;
     const uint32_t read_started = lv_tick_get();
-    hl_read_ms = hl_band_rows = 0;
+    hl_read_ms = hl_band_rows = hl_jpeg_ms = 0;
+    memset(hl_phase_ms, 0, sizeof(hl_phase_ms));
+    hl_progress_percent = hl_progress_word = -1;
     // Reserve the largest block first. If the general heap cannot give us
     // one contiguous 75 KiB block, switch pools: the three much smaller
     // JPEG/result allocations go to the general heap, and the scratch block
@@ -2938,7 +2968,7 @@ static void haller_page_tick() {
     HallerPicture pic = {};
     jpeg_rows *jr = hl_jpeg_n ? (jpeg_rows *)alloc_aux(sizeof(jpeg_rows)) : nullptr;
     if (jr && jpeg_rows_open(jr, hl_jpeg, hl_jpeg_n) == 0) {
-        pic.rows = jpeg_rows_read;
+        pic.rows = haller_timed_rows;
         pic.rows_user = jr;
         pic.w = jr->width, pic.h = jr->height;
     } // haller_page_start only enters this step after the band JPEG was created.
@@ -2991,6 +3021,7 @@ static void haller_page_tick() {
         lv_obj_center(wait);
         lv_refr_now(nullptr);
         platform_haller_wait_progress(0);
+        hl_progress_percent = 0;
         scratch_raw = lv_malloc(scratch_n);
     }
     HallerUse use = {};
@@ -3001,11 +3032,14 @@ static void haller_page_tick() {
     lv_mem_monitor_t pool;   // the LVGL pool left during the reading, for the reports
     lv_mem_monitor(&pool);
 #endif
+    hl_phase = 0;
+    hl_phase_tick = lv_tick_get();
     int err = !jr ? HALLER_ERR_MEMORY
               : !pic.rows ? HALLER_ERR_ARGUMENT
               : !small || !r || !pic.band.p || !scratch_raw ? HALLER_ERR_MEMORY
               : haller_page_read(pic, small, {memo, memo_n}, {page_still, search_room},
                                  {(uint8_t *)scratch_raw, scratch_n}, haller_progress_cb, nullptr, r, &use);
+    haller_profile_tick(hl_phase);
     // Return the scratch block before constructing any review/error UI.
     const bool scratch_available = scratch_raw != nullptr;
     if (scratch_raw) {
@@ -3028,7 +3062,8 @@ static void haller_page_tick() {
                 pic.rows ? "jpeg" : "whole", pic.w, pic.h, pic.rows ? hl_jpeg_n : (size_t)0, hl_jpeg_q, pic.band.n,
                 jr ? jr->decoded_rows : 0L, ui_scratch ? "UI" : "heap",
                 (size_t)pool.free_size, (size_t)pool.free_biggest_size);
-
+        fprintf(stderr, "haller: profile milliseconds find/layout %u words %u verify %u JPEG %u (overlap)\n",
+                (unsigned)hl_phase_ms[0], (unsigned)hl_phase_ms[1], (unsigned)hl_phase_ms[2], (unsigned)hl_jpeg_ms);
     }
 #endif
     store_used = 0;
@@ -3455,7 +3490,7 @@ static void build_page_found() {
     else lv_label_set_text(msg, page_empty_detail[0] ? page_empty_detail : "Fill the view, words level");
     lv_obj_set_width(msg, CW);
     lv_label_set_long_mode(msg, LV_LABEL_LONG_DOT);
-    lv_obj_align(msg, LV_ALIGN_TOP_MID, 0, BAR + PREV_VIEW_H + 6);
+    lv_obj_align(msg, LV_ALIGN_TOP_MID, 0, BAR + PREV_H + 6);
     if (ncands && !page_err) bottom_pair(btn_ghost(scr, "Retake", page_reading_back_cb, nullptr, TEXT),
                             btn_primary(scr, "Read", page_found_read_cb));
     else place_bottom(btn_primary(scr, ICON_CAMERA "   Retake", page_reading_back_cb));
@@ -3706,7 +3741,18 @@ static void build_page_review() {
             lv_obj_t *perf = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
             lv_obj_set_width(perf, CW);
             lv_obj_align(perf, LV_ALIGN_TOP_MID, 0, BAR + 54);
-            list_y += 18;
+            snprintf(line, sizeof(line), "Find/words/check %u/%u/%u s",
+                     (unsigned)((hl_phase_ms[0] + 500) / 1000),
+                     (unsigned)((hl_phase_ms[1] + 500) / 1000),
+                     (unsigned)((hl_phase_ms[2] + 500) / 1000));
+            lv_obj_t *phases = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
+            lv_obj_set_width(phases, CW);
+            lv_obj_align(phases, LV_ALIGN_TOP_MID, 0, BAR + 72);
+            snprintf(line, sizeof(line), "JPEG %u s (included)", (unsigned)((hl_jpeg_ms + 500) / 1000));
+            lv_obj_t *jpeg_timing = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
+            lv_obj_set_width(jpeg_timing, CW);
+            lv_obj_align(jpeg_timing, LV_ALIGN_TOP_MID, 0, BAR + 90);
+            list_y += 54;
         }
     }
 #endif

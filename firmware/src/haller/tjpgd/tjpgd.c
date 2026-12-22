@@ -29,7 +29,7 @@
 #if 1
 
 #if JD_FASTDECODE == 2
-    #define HUFF_BIT    10  /* Bit length to apply fast huffman decode */
+    #define HUFF_BIT     6  /* Short-code LUT: 192 bytes per component, fits the existing 4 KiB work pool */
     #define HUFF_LEN    (1 << HUFF_BIT)
     #define HUFF_MASK   (HUFF_LEN - 1)
 #endif

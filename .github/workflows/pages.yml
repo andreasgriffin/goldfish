@@ -17,15 +17,13 @@ name: Website
 #   /assemble/ assemble/ (connecting the camera, closing the case)
 #   /start/    start/ (first use: a seed, then a wallet app; screens from firmware/docs/screens)
 #   /kit/      kit/index.html: a short link for kit boxes, redirects to /flasher/?build (the build steps from step 2)
-#   /contribute/ contribute/index.html plus camdump.uf2 and camdump.json: handwriting test
-#              shots with the board's camera (camdump is a test firmware, not the signer)
+#   /contribute/ notice that the former camera capture workflow has been retired.
 #   /sim/      the firmware built for the browser (firmware/web) that the landing hero runs,
 #              from the commit being deployed, not the release tag
 # The flasher offers the latest GitHub release's firmware.uf2 (release.yml),
 # checked here against its SHA256SUMS and build attestation, and again right
 # before upload; until the first release exists it offers the commit being
-# deployed. camdump.uf2 on /contribute/ is this commit's, except from v0.5.1,
-# the one release that carried it (releases now hold only the signer). The release tag's own code (its screens) runs in a job of its own.
+# deployed. The release tag's own code (its screens) runs in a job of its own.
 # Runs on pushes to master that touch the site and after each Release run.
 # Needs, once, in the repo settings: Pages > Source: GitHub Actions, and
 # Custom domain: goldfish.getalby.com (DNS: CNAME goldfish -> getalby.github.io).
@@ -56,7 +54,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.release.outputs.tag }}
-      camdump: ${{ steps.release.outputs.camdump }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,29 +72,21 @@ jobs:
           if [ -n "$tag" ]; then
             commit=$(git rev-list -n1 "$tag")
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern firmware.uf2 --pattern SHA256SUMS --dir "$fw"
-            # camdump.uf2, the handwriting test firmware: releases from before it have none
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -qx camdump.uf2; then
-              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern camdump.uf2 --dir "$fw"
-              echo "camdump=yes" >> "$GITHUB_OUTPUT"
-            fi
-            (cd "$fw" && sha256sum -c SHA256SUMS)
-            for f in "$fw"/*.uf2; do
-              gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" \
-                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
-                --source-ref "refs/tags/$tag" --source-digest "$commit"
-            done
+            # Verify only the signer; older release sums can list other files.
+            (cd "$fw" && grep -E '^[0-9a-f]{64}  firmware\.uf2$' SHA256SUMS | sha256sum -c)
+            gh attestation verify "$fw/firmware.uf2" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "refs/tags/$tag" --source-digest "$commit"
             jq -n --arg version "$tag" --arg commit "$commit" '{$version, $commit, release: true}' > "$fw/firmware.json"
-            if [ -f "$fw/camdump.uf2" ]; then cp "$fw/firmware.json" "$fw/camdump.json"; fi
             echo "tag=$tag" >> "$GITHUB_OUTPUT"
           fi
-      # Until the first release exists, the commit being deployed (camdump too,
-      # until a release has one).
-      - if: steps.release.outputs.tag == '' || steps.release.outputs.camdump == ''
+      # Until the first release exists, build the commit being deployed.
+      - if: steps.release.outputs.tag == ''
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.13.9   # checked against the checksum this action version ships
           require-checksums: true
-      - if: steps.release.outputs.tag == '' || steps.release.outputs.camdump == ''
+      - if: steps.release.outputs.tag == ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.platformio
@@ -112,14 +101,6 @@ jobs:
           # The version the firmware shows on its home screen (firmware/version.py).
           version=$(sed -n 's/#define FW_VERSION "\(.*\)"/\1/p' firmware/include/version.h)
           jq -n --arg version "$version" --arg commit "$GITHUB_SHA" '{$version, $commit, release: false}' > "$RUNNER_TEMP/fw/firmware.json"
-      - name: camdump from this commit
-        if: steps.release.outputs.camdump == ''
-        run: |
-          [ -x ~/pio/bin/pio ] || { uv venv ~/pio && uv pip install -p ~/pio --require-hashes -r .github/requirements/platformio.txt; }
-          (cd firmware && ~/pio/bin/pio run -e camdump)
-          cp firmware/.pio/build/camdump/firmware.uf2 "$RUNNER_TEMP/fw/camdump.uf2"
-          jq -n --arg version "$(git describe --tags --always --match 'v*')" --arg commit "$GITHUB_SHA" \
-            '{$version, $commit, release: false}' > "$RUNNER_TEMP/fw/camdump.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firmware
@@ -293,7 +274,6 @@ jobs:
           print(len(pages), "pages in sitemap.xml")
           EOF
           cp "$RUNNER_TEMP/fw/firmware.uf2" "$RUNNER_TEMP/fw/firmware.json" site/flasher/
-          cp "$RUNNER_TEMP/fw/camdump.uf2" "$RUNNER_TEMP/fw/camdump.json" site/contribute/
       # Checked again on the file about to go out, against a fresh copy of the
       # release's SHA256SUMS and its attestation, with the commit in
       # firmware.json as the attested source commit.
@@ -301,7 +281,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.firmware.outputs.tag }}
-          CAMDUMP: ${{ needs.firmware.outputs.camdump }}
         run: |
           if [ -n "$TAG" ]; then
             commit=$(jq -r .commit site/flasher/firmware.json)
@@ -314,12 +293,6 @@ jobs:
             gh attestation verify site/flasher/firmware.uf2 --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-ref "refs/tags/$TAG" --source-digest "$commit"
-            if [ -n "$CAMDUMP" ]; then
-              (cd site/contribute && grep -E '^[0-9a-f]{64}  camdump\.uf2$' "$sums/SHA256SUMS" | sha256sum -c)
-              gh attestation verify site/contribute/camdump.uf2 --repo "$GITHUB_REPOSITORY" \
-                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
-                --source-ref "refs/tags/$TAG" --source-digest "$commit"
-            fi
           fi
           jq -r '"Firmware \(.version)"' site/flasher/firmware.json >> "$GITHUB_STEP_SUMMARY"
           # The page shows this same hash, computed in the browser.

@@ -22,7 +22,6 @@ device; it needs Python with PyTorch (a GPU helps, a CPU works).
 | `page_strips.py` | Cuts training strips from labelled page photos (e.g. `data/gptimage2/train`), several crops per word |
 | `device_strips.py` | The same, but cut by the firmware's own page reader (`out/page_cli`), matched to the labelled boxes |
 | `make_sheets.py` | Printable test cards (`data/sheets/sheets.pdf` + `key.json`): test seeds in handwriting fonts, styles varied per card, and blank cards to fill in yourself |
-| `capture.py` | Shoots those cards with the board's own camera (the `camdump` test firmware), one folder per light setup, and scores them with `eval_pages.py` |
 | `fetch_gptimage2.py` | Downloads Haller's gptimage2-v2 set (1,444 AI-generated photos of handwritten test seeds, MIT) into `data/gptimage2/`: `train/` and `val/` (Haller's split, ~90/10), and by style `caps/`, `lower/`, `cursive/` |
 | `support_pages.py` | Board-like test pages: a random test seed written onto Haller's photos of blank paper, cards and sticky notes (phone and SeedSigner camera), through the sheet's perspective and under the hand in the picture; `labels.json` for `eval_pages.py`, split by ink, camera, support and seed length |
 
@@ -70,8 +69,7 @@ python3 handwriting/eval_pages.py handwriting/data/gptimage2/val
 
 The board-shot folders above are the ones in the table under "Where it
 stands": the focus sweep (`*-f0000` to `*-f1023`, one card at eleven focus
-settings) is left out, an issue folder needs its `labels.json` from
-`capture.py --redraw`, and each folder mixes hand-written `F` cards with
+settings) is left out, issue folders need their existing `labels.json`, and each folder mixes hand-written `F` cards with
 printed `P` cards, which the table scores apart (split a folder's
 `labels.json` by the file names' first letter).
 
@@ -94,59 +92,14 @@ Copy a checkpoint you keep over `model/words.pt`, next to the `word_model.h` it 
 
 ## Testing on the board's camera
 
-`camdump` (`src/camdump/main.cpp`, env `camdump`) is a separate test
-firmware, not the signer: it links only `src/board`'s camera, display and
-touch, no app code, and turns USB serial on so the PC gets the camera's real
-pictures: the 240x180 still `page_find` sees and the 480x360 picture strips
-are cut from, taken in bands from later frames like the signer does.
-
-```bash
-./fetch_fonts.sh
-uv run --with pillow --with numpy python make_sheets.py --fonts data/fonts --out data/sheets   # print at 100%
-```
-
-Write the `F` cards' words from the sheet's last page by hand. Then, from `firmware/`:
-
-```bash
-pio run -e camdump      # 2-inch board
-pio run -e camdump_3_5  # 3.5-inch board; copy the matching .pio/build/<target>/firmware.uf2
-uv run --with pyserial --with pillow python handwriting/capture.py --light desk-lamp
-```
-
-Hold each card under the camera as you would a backup, then press Enter (or
-tap the board). Run it once per light setup (e.g. `daylight`, `desk-lamp`,
-`dim`, `side-shadow`, `glare`). Each setup gets its own folder under
-`data/board/still/` and `data/board/zoom/`, with the sensor's exposure and gain
-per shot in `labels.json`, so `capture.py --score` prints one line per setup.
-`capture.py --boot` reboots the board to its BOOT drive, to flash the signer back.
-
-Contributors without this checkout use the website's `/contribute/` page
-(`contribute/index.html`) instead: in Chrome or Edge it puts `camdump.uf2`
-from the latest release on the board, prints one sheet of three fill cards
-(numbered, lined, plain) whose words come from a random contributor code
-(`card_seed("<code>-F01")` here gives the same words), shoots them over Web
-Serial with `capture.py`'s drain and moved checks, and downloads a zip in the
-same `still/<light>/`, `zoom/<light>/` layout with `labels.json` (plus
-`lines`, `contributor`, `moved`). Unzip it into `data/board/` to score it.
-Contributors can also shoot cards they already wrote (`lines: "own"`, ids
-`<code>-O01`, …): the words they typed are the `seed` (`null` when they typed
-none, so label those before scoring) and their `note` comes along.
-
-To collect what goes wrong, run `capture.py --issues` and shoot any card,
-typing its id and a note first (`P12 columns run together`). Each shot is
-analyzed twice: the original 240x180 still (the full-frame Haller detection
-input) gets `<name>_still_boxes.png`, and the 2x optical zoom used to cut word
-strips gets `<name>_boxes.png`. The native reader uses the same 86,400-byte
-Haller search workspace as the firmware. `issues.jsonl` reports
-`preview_slots/preview_read` separately from `zoom_slots/zoom_read`; a good
-zoom result must not hide a failure on the full-frame still. After a reader
-change, `capture.py --redraw <that folder>` reads the shots again, redraws
-them and writes a `labels.json`, so `eval_pages.py <that folder>` scores them.
+Use the normal signer firmware with generated test seeds and `make_sheets.py`
+to compare the displayed words with a known answer. The separate USB camera
+capture firmware and its collection tools have been retired. Existing labeled
+board-shot datasets continue to work with `eval_pages.py`.
 
 ## Where it stands
 
-The number that counts is the board shots (`data/board/`, see `capture.py`
-above): 12-word test cards shot with the board's own camera, read on the
+The number that counts is the previously collected board shots (`data/board/`): 12-word test cards shot with the board's own camera, read on the
 board's path. The `F` and `W` cards (the issue shots are `W01`) are written by hand; the
 `P` cards are printed in a handwriting font (`make_sheets.py`), so they are
 scored apart. On current `master`, leaving out the focus sweep (one card at
@@ -169,7 +122,7 @@ Since extra pieces no longer push words out of their slots
 (`page_fit_slots`), the words lost on the `F` cards' capitals in bright light
 and daylight are left blank, not misread or moved; on the `W` word cards 4 of
 24 are moved, and in dim light 15 of 228. Nine hand-written
-cards is a thin set: more come through `/contribute/`.
+cards is a thin set.
 
 The numbers below that say "real photos" were measured on 9 web photos of
 demo seeds (wallet tutorials and blog posts), which were dropped: they aren't
@@ -310,7 +263,7 @@ photographed. Tune on them, but check against the board shots.
 
 ## Dim shots from the board
 
-Board shots (`capture.py`, `data/board/`): 97 pages, 1,164 listed words, among
+Previously collected board shots (`data/board/`): 97 pages, 1,164 listed words, among
 them Roland's 6 issue shots at night in dim room light, held by hand (12-word
 test seeds as 4 letters: two columns, numbered, three columns). There the
 blur joined a letter to the one under it, so two or three rows came out as one

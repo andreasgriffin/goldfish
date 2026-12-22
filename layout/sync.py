@@ -30,7 +30,7 @@ PAGES = {
     "wallet":    dict(here="wallet", note=NOTE),
     "parts":     dict(here=None, note=NOTE, help=True, anchors=True),   # the one page whose footer opens with "Need help?" (help.html), and whose headings get link buttons (anchors.html)
     "flasher":   dict(here=None, note="The firmware is copied from this page to the board. Nothing is uploaded."),
-    "contribute": dict(here=None, note="Pictures stay in this page until you download them. Nothing is uploaded."),
+    "contribute": dict(here=None, note=NOTE),
     "assemble":  dict(here=None, note=NOTE),
     "cards":     dict(here=None, note="Save this page and print it offline."),
     "start":     dict(here=None, note=NOTE),

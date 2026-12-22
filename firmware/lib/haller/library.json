@@ -13,7 +13,8 @@
       "+<int8/hw8_motion.c>"
     ],
     "flags": [
-      "-O2",
+      "-O3",
+      "-fno-fast-math",
       "-ffp-contract=off",
       "-DHW8_GROUP=2"
     ]

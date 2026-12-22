@@ -69,7 +69,7 @@ jobs:
       - name: Haller-2 Lite word-reader adapter smoke test
         run: pio test -e test_haller
       - name: Haller-2 Lite weights and vendor tests
-        run: uv run --with numpy --with pytest python -m pytest haller/tests
+        run: uv run --with numpy --with pillow --with pytest python -m pytest haller/tests
       - name: End-to-end tests
         run: uv run --with-requirements e2e/requirements.txt pytest e2e
       - name: End-to-end tests (320x480)
@@ -94,8 +94,6 @@ jobs:
             artifact: firmware-rp2350-touch-lcd-2
           - target: rp2350_touch_lcd_3_5
             artifact: firmware-rp2350-touch-lcd-3-5
-          - target: camdump_3_5
-            artifact: camdump-rp2350-touch-lcd-3-5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

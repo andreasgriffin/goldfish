@@ -16,9 +16,8 @@ SRC = Path(__file__).resolve().parent.parent.parent / "src" / "haller"
 W, H = 480, 360
 
 
-@pytest.fixture(scope="module")
-def lib(tmp_path_factory):
-    out = tmp_path_factory.mktemp("jpeg_rows")
+def build_decoder(tmp_path_factory, fast):
+    out = tmp_path_factory.mktemp(f"jpeg_rows_{fast}")
     glue = out / "glue.c"
     glue.write_text(
         '#include "jpeg_rows.h"\n'
@@ -28,9 +27,19 @@ def lib(tmp_path_factory):
         "int jr_indexed(void) { return J.indexed; }\n"
         "long jr_cost(void) { return J.decoded_rows; }\n")
     so = out / "libjr.so"
-    subprocess.run(["gcc", "-O2", "-shared", "-fPIC", f"-I{SRC}", "-o", str(so), str(glue),
+    subprocess.run(["gcc", "-O2", "-shared", "-fPIC", f"-DJD_FASTDECODE={fast}", f"-I{SRC}", "-o", str(so), str(glue),
                     str(SRC / "jpeg_rows.c"), str(SRC / "tjpgd" / "tjpgd.c")], check=True)
     return ctypes.CDLL(str(so))
+
+
+@pytest.fixture(scope="module")
+def lib(tmp_path_factory):
+    return build_decoder(tmp_path_factory, 2)
+
+
+@pytest.fixture(scope="module")
+def reference_lib(tmp_path_factory):
+    return build_decoder(tmp_path_factory, 1)
 
 
 def picture():
@@ -61,3 +70,28 @@ def test_bands_equal_whole(lib, markers):
         y0 = int(rng.integers(0, H // 16)) * 16
         y1 = min(H, y0 + 16 * int(rng.integers(1, 5)))
         assert np.array_equal(rows(lib, y0, y1), whole[y0:y1])
+
+
+@pytest.mark.parametrize("markers", [True, False])
+@pytest.mark.parametrize("subsampling", [None, 0, 1, 2])
+def test_short_code_lookup_is_bit_identical(lib, reference_lib, markers, subsampling):
+    """Fast Huffman lookup changes no pixels and fits the original decoder pool."""
+    a = picture()
+    if subsampling is not None:
+        a = np.stack((a, a[:, ::-1], a // 2), axis=-1)
+    options = {"restart_marker_rows": 1} if markers else {}
+    if subsampling is not None:
+        options["subsampling"] = subsampling
+    buf = io.BytesIO()
+    Image.fromarray(a).save(buf, "JPEG", quality=95, **options)
+    data = buf.getvalue()
+    for decoder in (lib, reference_lib):
+        assert decoder.jr_open(data, len(data)) == 0
+    reference = rows(reference_lib, 0, H)
+    assert np.array_equal(rows(lib, 0, H), reference)
+    # Random order, not necessarily aligned to JPEG MCU boundaries.
+    rng = np.random.default_rng(14)
+    for _ in range(24):
+        y0 = int(rng.integers(0, H - 1))
+        y1 = min(H, y0 + int(rng.integers(1, 97)))
+        assert np.array_equal(rows(lib, y0, y1), reference[y0:y1])
