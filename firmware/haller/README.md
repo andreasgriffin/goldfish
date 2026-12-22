@@ -192,3 +192,7 @@ Goldfish is MIT licensed (`LICENSE`, Alby Inc.). The Haller engine in `lib/halle
 (`lib/haller/LICENSE.md`, the license of the repository it is copied from); the correctly rounded math functions
 in it come from CORE-MATH (MIT, notices in their files). The Haller-2 weights are published under the MIT license
 with the haller-2 release. The self test and the scripts of this folder are MIT licensed, as the rest of Goldfish.
+
+### RP2350B SRAM kernel A/B experiment
+
+This experimental branch is based directly on PR #10 (`55ab2c161b49`). Only the normal 3.5-inch build places the shared `wide_2xg` inner convolution routine in SRAM, via a generated translation unit; the upstream vendor tree is unchanged. Its default 8 KiB weight blocks, direct grayscale camera path, timing counters, model, and verification algorithm are identical to PR #10. The linker must report the routine in main SRAM and the ordinary heap floor must pass. Compare the normal firmware artifact with PR #10's normal artifact on the same test card, preferably alternating several runs. The 2-inch and profile targets remain the PR #10 baseline configurations. Do not merge until the comparison demonstrates a benefit.

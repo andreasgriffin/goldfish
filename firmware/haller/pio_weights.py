@@ -28,3 +28,32 @@ env.Append(CPPDEFINES=[("HW8_WEIGHTS_FILE", '\\"%s\\"' % board)])  # noqa: F821
 env.Append(CPPDEFINES=[("HALLER_MODEL_FILE", '\\"%s\\"' % (out / "haller-2.bin"))])  # noqa: F821
 if env.subst("$PIOENV") == "haller_selftest":  # noqa: F821
     env.Append(CCFLAGS=["'-DHW8_HOT=__attribute__((section(\".time_critical.hw8\")))'"])  # noqa: F821
+elif env.subst("$PIOENV") == "rp2350_touch_lcd_3_5":  # noqa: F821
+    # Controlled A/B: the PR #10 normal target's 8 KiB weight block,
+    # camera, timing, and every other build option are left unchanged.
+    # The upstream engine is vendored unchanged. Generate an experiment-only
+    # translation unit, placing only the shared inner DSP loop in SRAM.
+    # The rest of hw8.c (including the reader math) stays byte-for-byte intact.
+    original = firmware / "lib" / "haller" / "native" / "int8" / "hw8.c"
+    generated = out / "sram_ab" / "hw8.c"
+    original_text = original.read_text(encoding="utf-8")
+    declaration = "HW8_HOT static void wide_2xg("
+    if original_text.count(declaration) != 1:
+        sys.exit("Haller SRAM A/B: upstream inner kernel declaration changed")
+    ab_text = original_text.replace(
+        declaration,
+        'HW8_HOT __attribute__((section(".time_critical.hw8_inner"), noinline, noclone)) '
+        "static void wide_2xg(",
+        1,
+    )
+    generated.parent.mkdir(parents=True, exist_ok=True)
+    if not generated.exists() or generated.read_text(encoding="utf-8") != ab_text:
+        generated.write_text(ab_text, encoding="utf-8")
+
+    def ab_hw8(build_env, node):
+        if node.name == "hw8.c" and Path(node.srcnode().get_abspath()).resolve() == original.resolve():
+            print("Haller SRAM A/B: placing wide_2xg in SRAM")
+            return build_env.File(str(generated))
+        return node
+
+    env.AddBuildMiddleware(ab_hw8)  # noqa: F821
