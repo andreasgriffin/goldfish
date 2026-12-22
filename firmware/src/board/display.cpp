@@ -48,6 +48,7 @@ static inline void cs(bool on) { gpio_put(PIN_LCD_CS, on ? 0 : 1); }
 static int lcd_dma_ch = -1;
 static lv_display_t *volatile lcd_dma_disp;
 static volatile bool lcd_dma_active;
+static bool spi_16bit;
 
 static void lcd_dma_irq() {
     if (!(dma_hw->ints0 & (1u << lcd_dma_ch))) return;
@@ -66,26 +67,37 @@ static void flush_wait() {
     while (spi_is_busy(spi0))
         tight_loop_contents();
     cs(false);
-    spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+    if (spi_16bit) {
+        spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+        spi_16bit = false;
+    }
 }
 #else
 static inline void flush_wait() {}
 #endif
 
-static void cmd(uint8_t c) {
-    flush_wait();
+static inline void cmd_raw(uint8_t c) {
     gpio_put(PIN_LCD_DC, 0);
     cs(true);
     spi_write_blocking(spi0, &c, 1);
     cs(false);
 }
 
-static void data(const uint8_t *d, size_t n) {
-    flush_wait();
+static inline void data_raw(const uint8_t *d, size_t n) {
     gpio_put(PIN_LCD_DC, 1);
     cs(true);
     spi_write_blocking(spi0, d, n);
     cs(false);
+}
+
+static void cmd(uint8_t c) {
+    flush_wait();
+    cmd_raw(c);
+}
+
+static void data(const uint8_t *d, size_t n) {
+    flush_wait();
+    data_raw(d, n);
 }
 
 static void run_init() {
@@ -105,9 +117,10 @@ static void run_init() {
 static void set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
     uint8_t xa[] = {uint8_t(x0 >> 8), uint8_t(x0), uint8_t(x1 >> 8), uint8_t(x1)};
     uint8_t ya[] = {uint8_t(y0 >> 8), uint8_t(y0), uint8_t(y1 >> 8), uint8_t(y1)};
-    cmd(0x2A); data(xa, 4);
-    cmd(0x2B); data(ya, 4);
-    cmd(0x2C);
+    flush_wait();
+    cmd_raw(0x2A); data_raw(xa, 4);
+    cmd_raw(0x2B); data_raw(ya, 4);
+    cmd_raw(0x2C);
 }
 
 // The app turned its screen (320x240): the panel takes columns as rows (MV),
@@ -117,19 +130,18 @@ static void set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
 void platform_landscape(bool on) {
     cmd(0x36);
     uint8_t v = on ? 0x28 : 0x48;
-    data(&v, 1);
+    data_raw(&v, 1);
     touch_landscape(on);
 }
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *a, uint8_t *px) {
     uint32_t n = lv_area_get_size(a);
 #ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
-    // Wait for any previous strip to finish before starting the next window.
     // 16-bit MSB-first SPI DMA sends RGB565 big-endian with no CPU byte-swap
     // and overlaps SPI I/O with LVGL rendering into the other draw buffer.
-    flush_wait();
     set_window(a->x1, a->y1, a->x2, a->y2);
     spi_set_format(spi0, 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+    spi_16bit = true;
     gpio_put(PIN_LCD_DC, 1);
     cs(true);
     lcd_dma_disp = disp;
@@ -160,13 +172,23 @@ alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf1[LCD_W * DISPLAY_BUF_LINES * 2];
 alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf2[LCD_W * DISPLAY_BUF_LINES * 2];
 
 lv_display_t *display_init() {
-    // 62.5 MHz matches the 2-inch board and stays within the ST7796S spec
-    // (66 MHz max; on 150 MHz RP2350 clk_peri, PL022 divides down to 37.5 MHz,
-    // double the previous 18.75 MHz from the 20 MHz bring-up request).
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    // On RP2350 (150 MHz clk_peri), PL022 SPI divides by even integers only:
+    // requesting 62.5 MHz fell down to 37.5 MHz (div 4). Request 75 MHz (div 2)
+    // to double throughput; Waveshare's ST7796S demo runs near this rate.
+    spi_init(spi0, 75000000);
+#else
     spi_init(spi0, 62500000);
+#endif
     spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     gpio_set_function(PIN_LCD_SCK, GPIO_FUNC_SPI);
     gpio_set_function(PIN_LCD_MOSI, GPIO_FUNC_SPI);
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    gpio_set_drive_strength(PIN_LCD_SCK, GPIO_DRIVE_STRENGTH_8MA);
+    gpio_set_slew_rate(PIN_LCD_SCK, GPIO_SLEW_RATE_FAST);
+    gpio_set_drive_strength(PIN_LCD_MOSI, GPIO_DRIVE_STRENGTH_8MA);
+    gpio_set_slew_rate(PIN_LCD_MOSI, GPIO_SLEW_RATE_FAST);
+#endif
     const uint pins[] = {PIN_LCD_CS, PIN_LCD_DC, PIN_LCD_RST, PIN_LCD_BL};
     for (uint p : pins) {
         gpio_init(p);
