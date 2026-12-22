@@ -13,6 +13,7 @@
 #include "hardware/pio_instructions.h"
 #include "hardware/pwm.h"
 #include "board_pins.h"
+#include "display.h"
 #include "../app/qrscan.h"
 
 #define CAM_ADDR 0x3C
@@ -345,9 +346,23 @@ static const uint8_t *zoom_frame(int *width, int *height) {
 
 void platform_camera_zoom(bool on) { qr_zoom = on; }
 
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+uint8_t *camera_idle_frame(size_t *n) {
+    if ((state == CAM_OFF || state == CAM_FAILED || asleep) && !still_held) {
+        if (n) *n = sizeof(frame);
+        return frame;
+    }
+    if (n) *n = 0;
+    return nullptr;
+}
+#endif
+
 const uint8_t *platform_camera_frame(int *width, int *height) {
     if (state == CAM_OFF) state = camera_init() ? CAM_IDLE : CAM_FAILED;
     if (state == CAM_FAILED) return nullptr;
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    display_release_shared_buf();
+#endif
 
     if (asleep) {
         wr(0x3008, 0x02);
@@ -435,6 +450,9 @@ static int still_frames(const uint8_t *f) {
 // buffer, which is lent to the app: there's no RAM for a copy. The capture
 // under way into the other slot is dropped.
 uint8_t *platform_camera_still(int *width, int *height, size_t *room) {
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    display_release_shared_buf();
+#endif
     int slot = shown;
     if (state == CAM_BUSY) {
         stop_capture();
@@ -456,6 +474,10 @@ uint8_t *platform_camera_still(int *width, int *height, size_t *room) {
 void platform_camera_still_free() {
     if (still_held) memset(frame, 0, sizeof(frame));
     still_held = false;
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    if (state == CAM_OFF || state == CAM_FAILED || asleep)
+        display_use_shared_buf(frame, sizeof(frame));
+#endif
 }
 
 // Dim light (still_frames): more frames into the other slot, waited for
@@ -558,4 +580,7 @@ void platform_camera_stop() {
     wr(0x3008, 0x42);   // software power down
     asleep = true;
     state = CAM_IDLE;
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    if (!still_held) display_use_shared_buf(frame, sizeof(frame));
+#endif
 }

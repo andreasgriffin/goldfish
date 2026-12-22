@@ -214,6 +214,33 @@ alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf1[LCD_W * DISPLAY_BUF_LINES * 2];
 alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf2[LCD_W * DISPLAY_BUF_LINES * 2];
 #endif
 
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+static lv_display_t *lcd_disp;
+static uint8_t *shared_buf;
+static size_t shared_len;
+
+extern uint8_t *camera_idle_frame(size_t *n);
+
+void display_use_shared_buf(uint8_t *buf, size_t n) {
+    if (!lcd_disp || !buf || n < sizeof(buf1) * 2) return;
+    flush_wait();
+    size_t half = (n / 2) & ~size_t(15);
+    shared_buf = buf;
+    shared_len = half * 2;
+    lv_display_set_buffers(lcd_disp, buf, buf + half, half, LV_DISPLAY_RENDER_MODE_PARTIAL);
+}
+
+void display_release_shared_buf() {
+    if (!shared_buf) return;
+    flush_wait();
+    if (lcd_disp)
+        lv_display_set_buffers(lcd_disp, buf1, nullptr, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    memset(shared_buf, 0, shared_len);
+    shared_buf = nullptr;
+    shared_len = 0;
+}
+#endif
+
 lv_display_t *display_init() {
 #ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
     // On RP2350 (150 MHz clk_peri), PL022 SPI divides by even integers only:
@@ -263,7 +290,15 @@ lv_display_t *display_init() {
     lv_display_t *d = lv_display_create(LCD_W, LCD_H);
     lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(d, flush_cb);
-#if defined(GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5) || defined(HALLER_READER)
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+    lcd_disp = d;
+    size_t shared_n = 0;
+    if (uint8_t *p = camera_idle_frame(&shared_n)) {
+        display_use_shared_buf(p, shared_n);
+    } else {
+        lv_display_set_buffers(d, buf1, nullptr, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    }
+#elif defined(HALLER_READER)
     lv_display_set_buffers(d, buf1, nullptr, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
 #else
     lv_display_set_buffers(d, buf1, buf2, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
