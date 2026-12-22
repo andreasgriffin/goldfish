@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'waveshare-rp2350-touch-lcd-3-5']
   pull_request:
 
 concurrency:
@@ -56,8 +56,16 @@ jobs:
           if-no-files-found: ignore
 
   firmware:
-    name: Board firmware
+    name: Board firmware (${{ matrix.target }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: rp2350_touch_lcd_2
+            artifact: firmware-rp2350-touch-lcd-2
+          - target: rp2350_touch_lcd_3_5
+            artifact: firmware-rp2350-touch-lcd-3-5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -67,17 +75,16 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.platformio
-          key: pio-board-${{ hashFiles('firmware/platformio.ini') }}
+          key: pio-board-${{ matrix.target }}-${{ hashFiles('firmware/platformio.ini') }}
       # PlatformIO and every Python package it needs, hash-checked
       - run: uv venv ~/pio && uv pip install -p ~/pio --require-hashes -r "$GITHUB_WORKSPACE/.github/requirements/platformio.txt" && echo ~/pio/bin >> "$GITHUB_PATH"
-      - run: pio run
-      # Releases are built in firmware/Dockerfile's image (REPRODUCIBLE.md); this
-      # native build's hash is for comparing with a local build.
-      - run: (cd .pio/build/rp2350_touch_lcd_2 && sha256sum firmware.uf2) | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: pio run -e ${{ matrix.target }}
+      - name: Record firmware hash
+        run: sha256sum ".pio/build/${{ matrix.target }}/firmware.uf2" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: firmware
-          path: firmware/.pio/build/rp2350_touch_lcd_2/firmware.uf2
+          name: ${{ matrix.artifact }}
+          path: firmware/.pio/build/${{ matrix.target }}/firmware.uf2
 
   image:
     name: Reproducible-build image

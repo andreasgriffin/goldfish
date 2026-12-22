@@ -65,7 +65,12 @@ namespace th {
 extern const lv_color_t BG, SURFACE, SURFACE_2, BORDER, TEXT, TEXT_2, TEXT_3;
 extern const lv_color_t ACCENT, ACCENT_DIM, GREEN, GREEN_DIM, RED, RED_DIM, AMBER, AMBER_DIM;
 
-constexpr int W = 240, H = 320, M = 16, CW = W - 2 * M, BAR = 48;
+#ifdef GOLDFISH_BOARD_RP2350_TOUCH_LCD_3_5
+constexpr int W = 320, H = 480;
+#else
+constexpr int W = 240, H = 320;
+#endif
+constexpr int M = 16, CW = W - 2 * M, BAR = 48;
 constexpr int CARD_PX = 14, CARD_PY = 12, CARD_IW = CW - 2 * CARD_PX;   // card padding, inner width
 constexpr int BTN_H = 48;
 

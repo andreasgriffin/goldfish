@@ -891,3 +891,16 @@ example (`C/02-CAM`, OV5640 over PIO) the camera driver is ported from.
 - Test against Sparrow end to end (testnet)
 - BBQr input
 - Secure boot with picotool
+
+
+## Additional board target: Waveshare RP2350-Touch-LCD-3.5-C
+
+An experimental second hardware target is available without changing the original
+2-inch build:
+
+```sh
+pio run -e rp2350_touch_lcd_3_5
+```
+
+See [the 3.5-inch board notes](../hardware/rp2350-touch-lcd-3.5.md) for its
+pin map, controller differences and current hardware-validation caveats.
