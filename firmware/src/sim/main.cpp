@@ -32,6 +32,11 @@
 #include "src/libs/qrcode/qrcodegen.h"
 #include "src/widgets/buttonmatrix/lv_buttonmatrix_private.h"   // key positions, for run_control()
 #include "src/misc/lv_area_private.h"
+#ifdef HALLER_READER
+extern "C" {
+#include "haller.h"
+}
+#endif
 
 // The simulator's own pictures stay off the app's heap (src/sim/heap.cpp): the
 // board keeps its camera's in static RAM.
@@ -927,6 +932,67 @@ static int run_control() {
             if (!save_ppm(line + 5)) err = "cannot write the screenshot";
         } else if (!strcmp(line, "screen")) {
             printf("%d\n", (int)ui_current());
+#ifdef HALLER_READER
+        } else if (!strncmp(line, "haller_mock ", 12)) {
+            haller_result r;
+            memset(&r, 0, sizeof(r));
+            int status = 0, fp = 0, cs = 0, count = 0, off = 0;
+            char fp_text[16] = {};
+            if (sscanf(line + 12, "%d %d %15s %d %d%n", &status, &fp, fp_text, &cs, &count, &off) != 5 ||
+                count < 0 || count > HALLER_MAX_WORDS) {
+                err = "bad haller_mock header";
+            } else {
+                r.status = (haller_status)status;
+                r.fingerprint = (haller_line)fp;
+                if (strcmp(fp_text, "-") != 0) snprintf(r.fingerprint_text, sizeof(r.fingerprint_text), "%s", fp_text);
+                r.checksum_valid = cs;
+                r.count = count;
+                const char *p = line + 12 + off;
+                for (int k = 0; k < count; k++) {
+                    int eng = 0, raw = -1, doubt = 0, used = 0;
+                    if (sscanf(p, " %d:%d:%d%n", &eng, &raw, &doubt, &used) != 3) {
+                        err = "bad haller_mock word";
+                        break;
+                    }
+                    p += used;
+                    haller_word &w = r.words[k];
+                    w.word = (uint16_t)eng;
+                    w.doubtful = (uint8_t)doubt;
+                    if (raw >= 0) {
+                        if (raw == eng) {
+                            w.candidates = 1;
+                            w.candidate[0] = (uint16_t)raw;
+                            w.log_likelihood[0] = -0.1;
+                        } else {
+                            // Put the raw top-1 candidate at index 1 so haller_raw_word must
+                            // select by log-likelihood rather than assuming candidate[0].
+                            w.candidates = 2;
+                            w.candidate[0] = (uint16_t)eng;
+                            w.log_likelihood[0] = -2.0;
+                            w.candidate[1] = (uint16_t)raw;
+                            w.log_likelihood[1] = -0.1;
+                        }
+                    } else {
+                        w.candidates = 0;
+                    }
+                }
+                if (!err) {
+                    ui_sim_haller_mock(&r);
+                    pump(300);
+                }
+            }
+        } else if (!strcmp(line, "haller_reset")) {
+            ui_sim_haller_reset();
+            pump(100);
+        } else if (!strcmp(line, "haller_state")) {
+            bool verified = false;
+            int status = 0, fp = 0, count = 0, vcount = 0;
+            uint32_t doubtful = 0;
+            char fp_text[9] = {};
+            bool active = ui_sim_haller_state(&verified, &status, &fp, &count, &vcount, &doubtful, fp_text);
+            printf("active=%d verified=%d status=%d fp=%d count=%d vcount=%d doubtful=%08x fp_text=%s\n",
+                   active ? 1 : 0, verified ? 1 : 0, status, fp, count, vcount, doubtful, fp_text[0] ? fp_text : "-");
+#endif
         } else if (!strcmp(line, "hang")) {   // never comes back: for testing what catches that
             for (volatile int i = 0;; i = i + 1) {}
         } else {

@@ -2739,7 +2739,9 @@ static haller_status hl_status;
 static haller_line hl_fp;
 static char hl_fp_text[9];
 static int hl_count;
-static int16_t hl_words[HALLER_MAX_WORDS];   // the words read, for "Verified" while the list is unchanged
+static int16_t hl_words[HALLER_MAX_WORDS];          // raw OCR words shown in the list (for doubtful highlighting)
+static int16_t hl_verified_words[HALLER_MAX_WORDS]; // exact ordered word list verified by Haller
+static int hl_verified_count;                       // length of hl_verified_words, 0 unless verified
 static uint32_t hl_doubtful;   // bit k: Haller was not sure of word k (shown amber until changed)
 static uint32_t hl_read_ms;
 static unsigned hl_band_rows, hl_memo_kib;
@@ -2775,22 +2777,28 @@ static jpeg_regray_use hl_regray;   // what the re-encode used, for the reports
 #define HL_REGRAY_USE nullptr
 #endif
 
+static void haller_verification_reset() {
+    hl_status = HALLER_NOT_FOUND;
+    hl_fp = HALLER_LINE_ABSENT;
+    hl_count = 0;
+    hl_verified_count = 0;
+    hl_doubtful = 0;
+    secure_zero(hl_fp_text, sizeof(hl_fp_text));
+    secure_zero(hl_words, sizeof(hl_words));
+    secure_zero(hl_verified_words, sizeof(hl_verified_words));
+}
+
 static void haller_flow_wipe() {
     if (hl_jpeg_n) ur_decoder_reset(&ur_dec);
     hl_jpeg_n = 0;
     hl_active = false;
     hl_msg = hl_sub = nullptr;
-    hl_status = HALLER_NOT_FOUND;
-    hl_fp = HALLER_LINE_ABSENT;
-    hl_count = 0;
-    hl_doubtful = 0;
+    haller_verification_reset();
     hl_read_ms = hl_band_rows = hl_jpeg_ms = hl_memo_kib = 0;
     memset(hl_phase_ms, 0, sizeof(hl_phase_ms));
 #ifdef HALLER_LAYER_PROFILE
     memset(hl_detector_us, 0, sizeof(hl_detector_us));
 #endif
-    secure_zero(hl_fp_text, sizeof(hl_fp_text));
-    secure_zero(hl_words, sizeof(hl_words));
     hl_bar = hl_stage = hl_detail = nullptr;
 }
 
@@ -2800,12 +2808,17 @@ static bool haller_doubtful(int i) {
            ((hl_doubtful >> slots[i].piece) & 1) && slots[i].word == hl_words[slots[i].piece];
 }
 
-// Verified: the fingerprint written on the page is the words' own, and the
-// list is still exactly the words read.
+// Verified: the fingerprint written on the page matched the exact ordered word
+// list verified by the engine, and the displayed list still matches it exactly.
 static bool haller_verified() {
-    if (!hl_active || hl_status != HALLER_VERIFIED || nslots != hl_count) return false;
-    for (int i = 0; i < nslots; i++)
-        if (slots[i].word != hl_words[i]) return false;
+    if (!hl_active || hl_status != HALLER_VERIFIED || hl_fp != HALLER_LINE_MATCH ||
+        !hl_fp_text[0] || hl_verified_count <= 0 || hl_verified_count > HALLER_MAX_WORDS ||
+        hl_verified_count != hl_count || nslots != hl_verified_count)
+        return false;
+    for (int i = 0; i < nslots; i++) {
+        const int16_t w = slots[i].word;
+        if (w < 0 || w >= 2048 || w != hl_verified_words[i]) return false;
+    }
     return true;
 }
 
@@ -2927,6 +2940,7 @@ static bool haller_page_start() {
     lv_free(band);
     platform_camera_stop();   // the still remains held; only the high-resolution capture stops
     if (!hl_jpeg_n) { ur_decoder_reset(&ur_dec); return false; }
+    haller_verification_reset();
     hl_active = true;
     page_step = PAGE_HALLER;
     if (page_timer) { lv_timer_delete(page_timer); page_timer = nullptr; }
@@ -2962,6 +2976,51 @@ static void haller_fail(const char *msg, const char *sub) {
     hl_sub = sub;
     ncands = 0;
     ui_goto(UI_PAGE_FOUND);
+}
+
+// Pick the raw top-1 OCR candidate by log-likelihood rather than Haller's
+// checksum-selected w.word, so the BIP39 checksum is never used to substitute
+// or choose detected words.
+static int16_t haller_raw_word(const haller_word &w) {
+    if (!w.candidates) return -1;
+    const int candidates = w.candidates < HALLER_MAX_CANDIDATES ? w.candidates : HALLER_MAX_CANDIDATES;
+    int best = 0;
+    for (int j = 1; j < candidates; j++)
+        if (w.log_likelihood[j] > w.log_likelihood[best]) best = j;
+    return w.candidate[best] < 2048 ? int16_t(w.candidate[best]) : int16_t(-1);
+}
+
+static void haller_record_result(const haller_result *r) {
+    haller_verification_reset();
+    if (!r || r->status == HALLER_NOT_FOUND || (r->count != 12 && r->count != 24)) return;
+    hl_status = r->status;
+    hl_fp = r->fingerprint;
+    memcpy(hl_fp_text, r->fingerprint_text, sizeof(hl_fp_text));
+    hl_fp_text[sizeof(hl_fp_text) - 1] = 0;
+    hl_count = r->count;
+    new_words = r->count;
+    nslots = 0;
+    page_review_y = 0;
+    bool can_verify = r->status == HALLER_VERIFIED && r->fingerprint == HALLER_LINE_MATCH && hl_fp_text[0] != 0;
+    for (int k = 0; k < r->count; k++) {
+        const haller_word &w = r->words[k];
+        const int16_t word = haller_raw_word(w);
+        const int16_t engine_word = w.word < 2048 ? int16_t(w.word) : int16_t(-1);
+        hl_words[k] = word;
+        if (can_verify && engine_word >= 0) hl_verified_words[k] = engine_word;
+        else can_verify = false;
+        // every word goes on the list; a doubtful one is shown amber, to compare first
+        slots[nslots++] = {word, int16_t(k), false};
+        if (w.doubtful || word < 0 || word != engine_word) hl_doubtful |= 1u << k;
+    }
+    if (can_verify) {
+        hl_verified_count = r->count;
+    } else {
+        secure_zero(hl_verified_words, sizeof(hl_verified_words));
+        hl_verified_count = 0;
+    }
+    secure_zero(word_idx, sizeof(word_idx));
+    word_n = 0;
 }
 
 // The reading, in one tick: it holds the screen (about 11 to 15 s on the board,
@@ -3134,35 +3193,10 @@ static void haller_page_tick() {
     // what follows from the reading, decided before its memory goes back to LVGL (the next screen needs it)
     const char *msg = nullptr, *sub = nullptr;
     if (err == HALLER_OK && r->status != HALLER_NOT_FOUND && (r->count == 12 || r->count == 24)) {
-        // Pick the raw top-1 OCR candidate by log-likelihood rather than
-        // Haller's checksum-selected w.word, so the BIP39 checksum is never
-        // used to substitute or choose detected words.
-        auto haller_raw_word = [](const haller_word &w) -> int16_t {
-            if (!w.candidates) return -1;
-            int best = 0;
-            for (int j = 1; j < w.candidates; j++)
-                if (w.log_likelihood[j] > w.log_likelihood[best]) best = j;
-            return w.candidate[best] < 2048 ? int16_t(w.candidate[best]) : int16_t(-1);
-        };
-        hl_status = r->status;
-        hl_fp = r->fingerprint;
-        memcpy(hl_fp_text, r->fingerprint_text, sizeof(hl_fp_text));
-        hl_count = r->count;
-        new_words = r->count;
-        nslots = 0;
-        page_review_y = 0;
-        for (int k = 0; k < r->count; k++) {
-            const haller_word &w = r->words[k];
-            const int16_t word = haller_raw_word(w);
-            hl_words[k] = word;
-            haller_store_word(pic, r, k);
-            // every word goes on the list; a doubtful one is shown amber, to compare first
-            slots[nslots++] = {word, int16_t(k), false};
-            if (w.doubtful || word < 0 || word != int16_t(w.word)) hl_doubtful |= 1u << k;
-        }
-        secure_zero(word_idx, sizeof(word_idx));
-        word_n = 0;
+        haller_record_result(r);
+        for (int k = 0; k < r->count; k++) haller_store_word(pic, r, k);
     } else if (err == HALLER_ERR_MEMORY) {
+        haller_verification_reset();
         msg = "This page needs more memory than this device has";
         // Show the last phase and non-secret counts, not the scanned words.
         // Buffer usage is an estimate from the bytes written before wiping.
@@ -3201,15 +3235,18 @@ static void haller_page_tick() {
         }
         sub = hl_memory_detail;
     } else if (err == HALLER_OK && r->status != HALLER_NOT_FOUND) {
+        haller_verification_reset();
         msg = "Goldfish takes 12 or 24 words";
         sub = "Type the words";
     } else if (err == HALLER_OK) {
+        haller_verification_reset();
         const bool cut = r->failure == HALLER_FAILURE_WORDS_CUT_OFF || r->failure == HALLER_FAILURE_CARD_CUT_OFF;
         const bool small_words = r->failure == HALLER_FAILURE_TOO_SMALL;
         msg = cut ? "Some words are cut off" : small_words ? "The words are too small" : "No seed found on the page";
         sub = cut ? "Move back a little, or type the words" : small_words ? "Move closer, or type the words"
                                                                          : "Retake, or type the words";
     } else {
+        haller_verification_reset();
         msg = "The page could not be read";
         sub = "Retake, or type the words";
     }
@@ -3226,6 +3263,36 @@ static void haller_page_tick() {
 }
 
 static void haller_type_cb(lv_event_t *) { ui_seed_entry(UI_ENTER_WORDS, hl_count == 24 ? 24 : 12); }
+
+#ifdef SIM_X11
+void ui_sim_haller_mock(const haller_result *r) {
+    store_used = 0;
+    secure_zero(stored, sizeof(stored));
+    hl_read_ms = 0;
+    hl_msg = hl_sub = nullptr;
+    if (!r || r->status == HALLER_NOT_FOUND || (r->count != 12 && r->count != 24)) {
+        haller_verification_reset();
+        hl_active = true;
+        haller_fail("No seed found on the page", "Retake, or type the words");
+        return;
+    }
+    hl_active = true;
+    haller_record_result(r);
+    ui_goto(UI_PAGE_REVIEW);
+}
+void ui_sim_haller_reset() { page_flow_wipe(); }
+bool ui_sim_haller_state(bool *verified, int *status, int *fp, int *count, int *verified_count, uint32_t *doubtful,
+                         char fp_text[9]) {
+    if (verified) *verified = haller_verified();
+    if (status) *status = int(hl_status);
+    if (fp) *fp = int(hl_fp);
+    if (count) *count = hl_count;
+    if (verified_count) *verified_count = hl_verified_count;
+    if (doubtful) *doubtful = hl_doubtful;
+    if (fp_text) memcpy(fp_text, hl_fp_text, 9);
+    return hl_active;
+}
+#endif
 #endif
 
 
@@ -3770,8 +3837,8 @@ static void build_page_review() {
         // all in and the checksum fits: say so, and whether the photo read them all
         bool typed = false;
         for (int i = 0; i < nslots; i++) typed |= slots[i].typed || slots[i].piece < 0;
-        if (typed) snprintf(status, sizeof(status), ICON_CHECK "  %d words \xC2\xB7 valid seed", nslots);
-        else snprintf(status, sizeof(status), ICON_CHECK "  All %d read \xC2\xB7 valid seed", nslots);
+        if (typed) snprintf(status, sizeof(status), ICON_CHECK "  %d words \xC2\xB7 checksum valid", nslots);
+        else snprintf(status, sizeof(status), ICON_CHECK "  All %d read \xC2\xB7 checksum valid", nslots);
         snprintf(action, sizeof(action), "Matches my backup");
         act = page_confirm_cb;
         sc = GREEN;
@@ -3784,7 +3851,7 @@ static void build_page_review() {
     lv_obj_set_style_bg_color(pill, lv_color_eq(sc, GREEN) ? GREEN_DIM : lv_color_eq(sc, AMBER) ? AMBER_DIM : SURFACE_2, 0);
     lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
-    lv_obj_center(text(pill, status, &inter_15, sc));
+    lv_obj_center(text(pill, status, &inter_13, sc));
     lv_obj_align(pill, LV_ALIGN_TOP_MID, 0, BAR);
 #ifdef HALLER_READER
     int list_y = BAR + 38;

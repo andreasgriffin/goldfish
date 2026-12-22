@@ -176,3 +176,12 @@ const char *ui_child_number();        // the child number as typed
 void ui_passphrase_key(const char *key);
 // Turn screen in Enter words' and Passphrase's menu: landscape, and back.
 void ui_turn();
+#if defined(SIM_X11) && defined(HALLER_READER)
+extern "C" {
+#include "haller.h"
+}
+void ui_sim_haller_mock(const haller_result *r);
+void ui_sim_haller_reset();
+bool ui_sim_haller_state(bool *verified, int *status, int *fp, int *count, int *verified_count, uint32_t *doubtful,
+                         char fp_text[9]);
+#endif

@@ -210,14 +210,14 @@ def test_wrong_word_elsewhere_gets_no_checksum_offer_on_the_last(dev):
     dev.tap("Read")
     dev.wait_for(lambda: dev.screen == "PAGE_REVIEW", ms=20000, what="the words to be read")
     assert "All 12 read" in dev.text(), dev.text()
-    assert "valid seed" in dev.text(), dev.text()
+    assert "checksum valid" in dev.text(), dev.text()
     dev.wait(200)   # past the fade-in
     dev.tap("round")
     dev.wait_for(lambda: dev.screen == "PAGE_WORD", what="word 5 to open")
     dev.tap("Change")
     type_words(dev, "rough")
     dev.wait_for(lambda: dev.screen == "PAGE_REVIEW", what="the list to come back")
-    assert "valid seed" not in dev.text(), dev.text()
+    assert "checksum valid" not in dev.text(), dev.text()
     for _ in range(3):
         dev.scroll_down()
         dev.wait(500)
