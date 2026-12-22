@@ -10,11 +10,12 @@
 //     and suspend screen updates when the general heap cannot lend this large block.
 //   the largest block (the camera's frame) also holds the last step, the analysis of the words read, once the
 //   reading no longer needs what it found there
-//   - memo: the front of preview_buf (43,200 bytes), shown by no screen during a reading: a cache of what the networks
-//     computed; smaller is slower, down to MEMO_FLOOR (set in platformio.ini with a table of 32 entries)
-//   - the aligned tail of preview_buf for haller_small_bytes(): the unpacked model metadata and context. The int16
+//   - memo: the idle part of the contiguous scan buffers after the JPEG (the UR decoder's free tail,
+//     preview, motion reference and review strip): a cache of what the networks computed; smaller is slower,
+//     down to MEMO_FLOOR (set in platformio.ini with a table of 32 entries)
+//   - the aligned tail of those buffers for haller_small_bytes(): the unpacked model metadata and context. The int16
 //     weights are read in flash with HW_UNPACKED; the int8 networks have their own in-place weights.
-// The caller guarantees the model/context and memo are disjoint and wipes the whole preview buffer after reading.
+// The caller guarantees the JPEG, model/context and memo are disjoint and wipes the whole scan buffer after reading.
 #include <stddef.h>
 #include <stdint.h>
 extern "C" {
@@ -35,6 +36,9 @@ struct HallerUse {
     size_t memo_n, scratch_n, search_n;   // given
     const char *memory_step;             // allocation/initialization/reading phase on HALLER_ERR_MEMORY
     unsigned parallel_jobs;             // split detector/reader jobs dispatched (no picture or seed data)
+#ifdef SIM_X11
+    unsigned reader_runs, reader_columns; // simulator-only counts of actual network work
+#endif
 };
 
 size_t haller_small_bytes();

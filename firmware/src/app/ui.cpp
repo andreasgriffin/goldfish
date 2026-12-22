@@ -568,10 +568,25 @@ static void build_home() {
 #define PREV_VIEW_W PREV_W
 #define PREV_VIEW_H PREV_H
 #endif
-// Also lent to the word reader while words are read (nothing shows it then;
-// preview_image() takes it back): the board's heap can't hold all of the
-// reader's buffers.
-alignas(16) static uint8_t preview_buf[PREV_W * PREV_H];
+// These buffers remain independent during scanning, QR transactions and word
+// review. During the synchronous Haller reading only the compressed JPEG at
+// the START of ur is live. Put the idle buffers after it so the JPEG's unused
+// tail plus the preview, motion-reference and review-strip buffers can form
+// ONE contiguous neural-network memo. No extra SRAM, no smaller search or
+// row cache. Haller and the caller wipe the loan before any of them is reused.
+struct alignas(16) ScanBuffers {
+    alignas(16) UrDecoder ur;
+    alignas(16) uint8_t preview[PREV_W * PREV_H];
+    alignas(16) uint8_t steady[(PREV_W / 4) * (PREV_H / 4)];
+    alignas(16) uint8_t strip[WR_H * WR_W];
+};
+static ScanBuffers scan_buffers;
+static_assert(offsetof(ScanBuffers, ur) == 0, "the JPEG must begin the loan");
+static_assert(offsetof(ScanBuffers, preview) % 16 == 0, "preview alignment");
+static UrDecoder &ur_dec = scan_buffers.ur;
+static auto &preview_buf = scan_buffers.preview;
+static auto &steady_ref = scan_buffers.steady;
+static auto &page_strip_buf = scan_buffers.strip;
 static_assert(sizeof(preview_buf) >= WR_LEND_BYTES, "the word reader's loan doesn't fit");
 static lv_image_dsc_t preview_dsc;
 static lv_obj_t *preview_img, *scan_msg, *scan_sub, *scan_bar;
@@ -602,7 +617,6 @@ static uint32_t qr_last_read;
 static lv_obj_t *zoom_chip;
 static AddressCheck check;
 static int qr_w, qr_h;
-static UrDecoder ur_dec;
 static PsbtReview review;
 static int out_index;
 
@@ -616,7 +630,6 @@ static int out_index;
 #define STEADY_DIFF 6       // mean change per pixel between frames (of 255) that counts as moving
 #define PAGE_MIN_WORDS 8
 #define HOLD_GRACE_MS 300   // a pause this short shows nothing: the pill only shows after it
-static uint8_t steady_ref[(PREV_W / 4) * (PREV_H / 4)];   // the last preview, small: a picture of the seed, wiped by scan_stop
 static bool steady_have;
 static uint32_t steady_since, last_probe;
 // hold_missed: the ring filled on no words; nothing more shows until the view moves.
@@ -1911,7 +1924,6 @@ static bool page_picking_extra;
 // The last word's checksum-fitting suggestion, and the slot it was worked out for (-1: none).
 static int page_suggest = -1, page_suggest_slot = -1;
 static lv_timer_t *suggest_timer;
-static uint8_t page_strip_buf[WR_H * WR_W];
 static lv_image_dsc_t page_strip_dsc;
 
 // page_strip_buf as an image source, its old picture dropped from LVGL's cache.
@@ -2728,7 +2740,7 @@ static int hl_count;
 static int16_t hl_words[HALLER_MAX_WORDS];   // the words read, for "Verified" while the list is unchanged
 static uint32_t hl_doubtful;   // bit k: Haller was not sure of word k (shown amber until changed)
 static uint32_t hl_read_ms;
-static unsigned hl_band_rows;
+static unsigned hl_band_rows, hl_memo_kib;
 // Aggregate timings only: no words, fingerprints or image data are logged on the board.
 static uint32_t hl_phase_ms[3], hl_phase_tick, hl_jpeg_ms;
 static unsigned hl_phase;
@@ -2740,7 +2752,7 @@ static lv_obj_t *hl_bar, *hl_stage, *hl_detail;
 // animated QR is in progress and no signed PSBT is kept there. Quality 90 reads
 // as well as the raw picture; 80 when 90 doesn't fit (a page with much
 // detail). Wiped when the reading ends.
-static uint8_t *const hl_jpeg = reinterpret_cast<uint8_t *>(&ur_dec);
+static uint8_t *const hl_jpeg = reinterpret_cast<uint8_t *>(&scan_buffers);
 static size_t hl_jpeg_n;
 static int hl_jpeg_q;
 #ifdef SIM_X11
@@ -2759,7 +2771,7 @@ static void haller_flow_wipe() {
     hl_fp = HALLER_LINE_ABSENT;
     hl_count = 0;
     hl_doubtful = 0;
-    hl_read_ms = hl_band_rows = hl_jpeg_ms = 0;
+    hl_read_ms = hl_band_rows = hl_jpeg_ms = hl_memo_kib = 0;
     memset(hl_phase_ms, 0, sizeof(hl_phase_ms));
     secure_zero(hl_fp_text, sizeof(hl_fp_text));
     secure_zero(hl_words, sizeof(hl_words));
@@ -2947,7 +2959,7 @@ static void haller_page_tick() {
     word_reader_free();
     hl_last_stage = nullptr;
     const uint32_t read_started = lv_tick_get();
-    hl_read_ms = hl_band_rows = hl_jpeg_ms = 0;
+    hl_read_ms = hl_band_rows = hl_jpeg_ms = hl_memo_kib = 0;
     memset(hl_phase_ms, 0, sizeof(hl_phase_ms));
     hl_progress_percent = hl_progress_word = -1;
     // Reserve the largest block first. If the general heap cannot give us
@@ -2972,16 +2984,31 @@ static void haller_page_tick() {
         pic.rows_user = jr;
         pic.w = jr->width, pic.h = jr->height;
     } // haller_page_start only enters this step after the band JPEG was created.
-    // The model/context and the memo share the idle preview buffer. Reserve
-    // the aligned tail for the small unpacked model + context, preserving
-    // the engine's measured memo floor. No LVGL allocation, no fragmentation.
+    // Only bytes [0, hl_jpeg_n) of the contiguous scan buffers are live.
+    // The rest of the UR decoder, plus the preview, motion reference and
+    // strip scratch, are unused until the engine returns. Start at the next
+    // aligned byte AFTER the JPEG and keep the model/context at the far end.
+    // The engine cache is lossless; enlarging it avoids rerunning inference.
     const size_t small_n = haller_small_bytes();  // already a multiple of 16
     constexpr size_t preview_n = sizeof(preview_buf) & ~(size_t)15;
     static_assert(preview_n > MEMO_FLOOR, "Haller preview must hold its memo floor");
-    const size_t memo_n = small_n && small_n <= preview_n - MEMO_FLOOR ? preview_n - small_n : 0;
-    void *small = memo_n ? preview_buf + memo_n : nullptr;
+    size_t loan_start = (hl_jpeg_n + 15) & ~(size_t)15;
+    size_t loan_end = sizeof(scan_buffers) & ~(size_t)15;
+#ifdef SIM_X11
+    if (getenv("SIM_HALLER_PREVIEW_MEMO")) {
+        // Exact baseline for the differential test, not used on the signer.
+        loan_start = offsetof(ScanBuffers, preview);
+        loan_end = loan_start + preview_n;
+    }
+#endif
+    const size_t loan_n = hl_jpeg_n && hl_jpeg_n <= sizeof(ur_dec) &&
+                          loan_start >= hl_jpeg_n && loan_start <= loan_end ? loan_end - loan_start : 0;
+    const size_t memo_n = small_n && loan_n >= MEMO_FLOOR && small_n <= loan_n - MEMO_FLOOR
+                          ? loan_n - small_n : 0;
+    uint8_t *memo = memo_n ? hl_jpeg + loan_start : nullptr;
+    void *small = memo_n ? memo + memo_n : nullptr;
+    hl_memo_kib = (unsigned)(memo_n / 1024);
     haller_result *r = (haller_result *)alloc_aux(sizeof(haller_result));
-    uint8_t *memo = preview_buf;
     if (r) memset(r, 0, sizeof(*r));
     if (pic.rows) {
         if (ui_scratch && r) {
@@ -3031,6 +3058,7 @@ static void haller_page_tick() {
     if (getenv("SIM_HALLER_SMALL_SEARCH") && search_room > 1024) search_room = 1024;
     lv_mem_monitor_t pool;   // the LVGL pool left during the reading, for the reports
     lv_mem_monitor(&pool);
+    const uint32_t jpeg_guard = hl_jpeg_n ? ur_checksum(hl_jpeg, hl_jpeg_n) : 0;
 #endif
     hl_phase = 0;
     hl_phase_tick = lv_tick_get();
@@ -3053,16 +3081,17 @@ static void haller_page_tick() {
         uint32_t hash = 2166136261u;
         for (size_t j = 0; r && j < sizeof(*r); j++) hash = (hash ^ ((const uint8_t *)r)[j]) * 16777619u;
         fprintf(stderr, "haller: error %d status %d words %d fingerprint %d '%s' code %d result %08x memo %zu/%zu "
-                "scratch %zu/%zu search %zu/%zu model/context %zu parallel jobs %u\n",
+                "scratch %zu/%zu search %zu/%zu model/context %zu parallel jobs %u reader runs %u columns %u\n",
                 err, err == HALLER_OK ? (int)r->status : -1, err == HALLER_OK ? r->count : 0,
                 err == HALLER_OK ? (int)r->fingerprint : -1, err == HALLER_OK ? r->fingerprint_text : "",
                 err == HALLER_OK ? (int)r->check_code : -1, hash, use.memo, use.memo_n, use.scratch, use.scratch_n,
-                use.search, use.search_n, small_n, use.parallel_jobs);
+                use.search, use.search_n, small_n, use.parallel_jobs, use.reader_runs, use.reader_columns);
         fprintf(stderr, "haller: picture %s %dx%d jpeg %zu q%d band %zu rows decoded %ld; scratch %s; LVGL pool free %zu, largest %zu\n",
                 pic.rows ? "jpeg" : "whole", pic.w, pic.h, pic.rows ? hl_jpeg_n : (size_t)0, hl_jpeg_q, pic.band.n,
                 jr ? jr->decoded_rows : 0L, ui_scratch ? "UI" : "heap",
                 (size_t)pool.free_size, (size_t)pool.free_biggest_size);
-        fprintf(stderr, "haller: profile milliseconds find/layout %u words %u verify %u JPEG %u (overlap)\n",
+        fprintf(stderr, "haller: JPEG preserved %d; profile milliseconds find/layout %u words %u verify %u JPEG %u (overlap)\n",
+                !hl_jpeg_n || jpeg_guard == ur_checksum(hl_jpeg, hl_jpeg_n),
                 (unsigned)hl_phase_ms[0], (unsigned)hl_phase_ms[1], (unsigned)hl_phase_ms[2], (unsigned)hl_jpeg_ms);
     }
 #endif
@@ -3108,7 +3137,7 @@ static void haller_page_tick() {
         } else if (!small) {
             snprintf(hl_memory_detail, sizeof(hl_memory_detail),
                      "Memory: %s\nNeed %u bytes; reserve %u\nRetake or type the words.",
-                     step, (unsigned)small_n, (unsigned)(preview_n - MEMO_FLOOR));
+                     step, (unsigned)small_n, (unsigned)(loan_n >= MEMO_FLOOR ? loan_n - MEMO_FLOOR : 0));
         } else {
             lv_mem_monitor_t pool;
             lv_mem_monitor(&pool);
@@ -3139,11 +3168,12 @@ static void haller_page_tick() {
         msg = "The page could not be read";
         sub = "Retake, or type the words";
     }
-    secure_zero(preview_buf, sizeof(preview_buf));   // the cache (haller_page_read wiped it too)
     if (r) { secure_zero(r, sizeof(*r)); free_aux(r); }
     if (pic.band.p) { secure_zero(pic.band.p, pic.band.n); free_aux(pic.band.p); }
     if (jr) { secure_zero(jr, sizeof(*jr)); free_aux(jr); }
-    ur_decoder_reset(&ur_dec);   // the JPEG
+    // All result crops have now been stored. Wipe the JPEG, the expanded
+    // memo, metadata, padding and temporary picture buffers, even on error.
+    secure_zero(&scan_buffers, sizeof(scan_buffers));
     hl_jpeg_n = 0;
     hl_read_ms = lv_tick_get() - read_started;
     if (msg) haller_fail(msg, sub);
@@ -3748,7 +3778,7 @@ static void build_page_review() {
             lv_obj_t *phases = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
             lv_obj_set_width(phases, CW);
             lv_obj_align(phases, LV_ALIGN_TOP_MID, 0, BAR + 72);
-            snprintf(line, sizeof(line), "JPEG %u s (included)", (unsigned)((hl_jpeg_ms + 500) / 1000));
+            snprintf(line, sizeof(line), "JPEG %u s · memo %u KiB", (unsigned)((hl_jpeg_ms + 500) / 1000), hl_memo_kib);
             lv_obj_t *jpeg_timing = text(scr, line, &inter_13, TEXT_3, LV_TEXT_ALIGN_CENTER);
             lv_obj_set_width(jpeg_timing, CW);
             lv_obj_align(jpeg_timing, LV_ALIGN_TOP_MID, 0, BAR + 90);

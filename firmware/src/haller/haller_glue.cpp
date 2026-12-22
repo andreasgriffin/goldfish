@@ -25,6 +25,17 @@ __attribute__((weak)) void platform_haller_wait_progress(unsigned) {}
 // also registers a parallel callback). Register our own equivalent hook on
 // every reading so the detector and reader use both cores from the first scan.
 static unsigned split_jobs;
+#ifdef SIM_X11
+// GNU linker wrapping counts actual reader calls without changing the
+// vendored engine or allocating extra storage on the physical signer.
+static unsigned reader_runs, reader_columns;
+extern "C" int __real_hw8_bench_reader_logits(const uint8_t *, int, float *, void *, size_t);
+extern "C" int __wrap_hw8_bench_reader_logits(const uint8_t *img, int width, float *out, void *work, size_t size) {
+    ++reader_runs;
+    reader_columns += (unsigned)width;
+    return __real_hw8_bench_reader_logits(img, width, out, work, size);
+}
+#endif
 static void haller_parallel(void *, void (*job)(void *), void *a, void *b) {
     ++split_jobs;
     platform_parallel(job, a, b);
@@ -86,6 +97,9 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
         int8_open = true;
     }
     split_jobs = 0;
+#ifdef SIM_X11
+    reader_runs = reader_columns = 0;
+#endif
     hw8_set_parallel(haller_parallel, nullptr);
     memo = aligned(memo);
     search = aligned(search);
@@ -127,6 +141,10 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
     }
     use->memo_n = memo.n, use->scratch_n = scratch.n, use->search_n = search.n;
     use->parallel_jobs = split_jobs;
+#ifdef SIM_X11
+    use->reader_runs = reader_runs;
+    use->reader_columns = reader_columns;
+#endif
     secure_zero(scratch.p, scratch.n);   // all of it, also what haller_wipe did not mark
     secure_zero(memo.p, memo.n);
     secure_zero(search.p, search.n);

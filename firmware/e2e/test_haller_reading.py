@@ -51,13 +51,15 @@ def test_haller_reads_the_demo_page(hdev):
 
 
 def test_haller_reads_with_ui_scratch(tmp_path, monkeypatch, capfd):
-    """The adaptive cache and minimum-memory path read the same page identically."""
+    """The larger memo and row cache change only the work, never the reading or JPEG."""
     monkeypatch.setattr(device, "BINARY", HALLER_BINARY)
     reports = []
-    for min_band in (True, False):
+    for min_band, preview_memo in ((True, False), (False, False), (False, True)):
         env = {"SIM_HALLER_UI_SCRATCH": "1"}
         if min_band:
             env["SIM_HALLER_MIN_BAND"] = "1"
+        if preview_memo:
+            env["SIM_HALLER_PREVIEW_MEMO"] = "1"
         d = Device(tmp_path, env=env)
         try:
             d.tap("Scan")
@@ -70,17 +72,24 @@ def test_haller_reads_with_ui_scratch(tmp_path, monkeypatch, capfd):
         finally:
             d.close()
         log = capfd.readouterr().err
-        result = re.search(r"result ([0-9a-f]+).*parallel jobs (\d+)", log)
+        result = re.search(r"result ([0-9a-f]+) memo (\d+)/(\d+).*parallel jobs (\d+) reader runs (\d+) columns (\d+)", log)
         cache = re.search(r"band (\d+) rows decoded (\d+); scratch UI", log)
         assert result and cache, log
-        assert int(result.group(2)) > 0, log
-        reports.append((result.group(1), int(cache.group(1)), int(cache.group(2))))
-    minimum, adaptive = reports
-    assert minimum[0] == adaptive[0], reports  # no change to the recognition result
+        assert "JPEG preserved 1" in log, log
+        assert int(result.group(4)) > 0 and int(result.group(5)) > 0, log
+        reports.append((result.group(1), int(cache.group(1)), int(cache.group(2)),
+                        int(result.group(3)), int(result.group(5)), int(result.group(6))))
+    minimum, adaptive, baseline = reports
+    assert minimum[0] == adaptive[0] == baseline[0], reports  # identical whole recognition result
     assert minimum[1] == 16 * 480 and adaptive[1] > minimum[1], reports
     assert adaptive[2] < minimum[2], reports
+    assert adaptive[1] == baseline[1], reports
+    assert adaptive[3] > baseline[3], reports  # no smaller row cache, larger neural memo
     with capfd.disabled():
         print("JPEG rows decoded (minimum vs adaptive cache):", minimum[2], adaptive[2])
+        print("Neural memo bytes (preview vs expanded):", baseline[3], adaptive[3])
+        print("Actual reader runs (preview vs expanded):", baseline[4], adaptive[4])
+        print("Reader columns (preview vs expanded):", baseline[5], adaptive[5])
 
 
 def test_haller_rejects_repeated_strokes(hdev, tmp_path):

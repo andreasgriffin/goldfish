@@ -14,8 +14,8 @@ Cards are 95 x 62 mm, 8 to an A4 page; print at 100% ("actual size").
 
 Run from firmware/handwriting (fonts from ./fetch_fonts.sh):
   uv run --with pillow --with numpy python make_sheets.py --fonts data/fonts --out data/sheets
-Writes sheets.pdf and key.json ({id: {"seed": [...], "kind", "style"}}),
-which capture.py reads.
+Writes sheets.pdf and key.json ({id: {"seed": [...], "kind", "style"}})
+for comparing test results with the known answer.
 """
 import argparse
 import glob

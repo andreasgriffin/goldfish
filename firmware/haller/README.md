@@ -60,11 +60,17 @@ and its memory floors; their physical-device speedup still needs measuring. Wher
     the original 96 KiB left only 72,976 contiguous bytes in the forced-fallback simulator test, despite
     84,664 bytes being free. The larger pool is funded by the synchronous display-buffer savings, not
     the application heap or search arena;
-  - the preview buffer (43,200 bytes), which no screen shows during a reading: its aligned tail holds the small
-    model metadata and context, and its front holds the cache of network outputs (at least 36 KiB, the measured
-    MEMO_FLOOR for a table of 32 entries). HW_UNPACKED is required: on ARM the model opener otherwise tries to
+  - the idle scan buffers, placed contiguously: the UR decoder's unused tail **after** the compressed JPEG, the
+    preview (43,200 bytes), motion reference (2,700 bytes), and word-review strip (6,144 bytes). During the
+    synchronous Haller read no screen uses them. Their aligned tail holds the small model metadata and context;
+    everything between the JPEG and that tail is the lossless cache of network outputs (at least 36 KiB,
+    MEMO_FLOOR for a table of 32 entries). This can nearly double the former preview-only memo depending on JPEG
+    size, without taking RAM away from the row cache, scratch or search. The caller wipes all four buffers after
+    storing the review crops. A simulator-only switch tests the old preview-only memo against the expanded loan,
+    comparing the full recognition result and JPEG checksum and counting actual neural reader calls/columns.
+    HW_UNPACKED is required: on ARM the model opener otherwise tries to
     reorder and copy the unused int16 weights into RAM, even though recognition uses the int8 networks in flash.
-    The simulator now exercises the scalar model-open path as well, where this option matters. No model or
+    The simulator exercises the scalar model-open path as well, where this option matters. No model or
     context allocation is made from the LVGL pool.
 
 - **The picture**: the engine never holds the whole 480 x 360 picture (172,800 bytes). It asks for rows
