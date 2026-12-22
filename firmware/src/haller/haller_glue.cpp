@@ -5,6 +5,9 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
+#ifdef SIM_X11
+#include <stdio.h>
+#endif
 #include <wally_bip32.h>
 #include <wally_bip39.h>
 #include <wally_core.h>
@@ -28,11 +31,19 @@ static unsigned split_jobs;
 #ifdef SIM_X11
 // GNU linker wrapping counts actual reader calls without changing the
 // vendored engine or allocating extra storage on the physical signer.
-static unsigned reader_runs, reader_columns;
+static unsigned reader_runs, reader_columns, reader_stage_runs[10];
+static int reader_stage = HALLER_STAGE_LOAD;
+static haller_progress_fn reader_progress;
+static void *reader_progress_user;
+static void haller_count_progress(const haller_progress *p, void *) {
+    reader_stage = (int)p->stage;
+    if (reader_progress) reader_progress(p, reader_progress_user);
+}
 extern "C" int __real_hw8_bench_reader_logits(const uint8_t *, int, float *, void *, size_t);
 extern "C" int __wrap_hw8_bench_reader_logits(const uint8_t *img, int width, float *out, void *work, size_t size) {
     ++reader_runs;
     reader_columns += (unsigned)width;
+    if (reader_stage >= 0 && reader_stage < 10) ++reader_stage_runs[reader_stage];
     return __real_hw8_bench_reader_logits(img, width, out, work, size);
 }
 #endif
@@ -99,6 +110,10 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
     split_jobs = 0;
 #ifdef SIM_X11
     reader_runs = reader_columns = 0;
+    memset(reader_stage_runs, 0, sizeof(reader_stage_runs));
+    reader_stage = HALLER_STAGE_LOAD;
+    reader_progress = progress;
+    reader_progress_user = user;
 #endif
     hw8_set_parallel(haller_parallel, nullptr);
     memo = aligned(memo);
@@ -129,10 +144,19 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
     if (err == HALLER_ERR_MEMORY) use->memory_step = "context initialization";
     if (err == HALLER_OK) {
         haller_set_fingerprint(ctx, fingerprint, nullptr);
-        err = pic.pixels ? haller_read(ctx, pic.pixels, pic.w, pic.h, pic.w, progress, user, r)
-              : pic.rows ? haller_read_rows(ctx, pic.rows, pic.rows_user, pic.w, pic.h, pic.band.p, pic.band.n, progress,
-                                            user, r)
+#ifdef SIM_X11
+        const haller_progress_fn report_progress = progress ? haller_count_progress : nullptr;
+#else
+        const haller_progress_fn report_progress = progress;
+#endif
+        err = pic.pixels ? haller_read(ctx, pic.pixels, pic.w, pic.h, pic.w, report_progress, user, r)
+              : pic.rows ? haller_read_rows(ctx, pic.rows, pic.rows_user, pic.w, pic.h, pic.band.p, pic.band.n,
+                                            report_progress, user, r)
                          : HALLER_ERR_ARGUMENT;
+#ifdef SIM_X11
+        reader_progress = nullptr;
+        reader_progress_user = nullptr;
+#endif
         if (err == HALLER_ERR_MEMORY) use->memory_step = "reading setup";
         use->memo = used_from_start(memo.p, memo.n);
         use->scratch = used_from_start(scratch.p, scratch.n);
@@ -144,6 +168,11 @@ int haller_page_read(const HallerPicture &pic, void *small, HallerBlock memo, Ha
 #ifdef SIM_X11
     use->reader_runs = reader_runs;
     use->reader_columns = reader_columns;
+    fprintf(stderr, "haller: reader stages load/find/closer/lines/numbers/order/words/reread/fingerprint/code "
+                    "%u/%u/%u/%u/%u/%u/%u/%u/%u/%u\n",
+            reader_stage_runs[0], reader_stage_runs[1], reader_stage_runs[2], reader_stage_runs[3],
+            reader_stage_runs[4], reader_stage_runs[5], reader_stage_runs[6], reader_stage_runs[7],
+            reader_stage_runs[8], reader_stage_runs[9]);
 #endif
     secure_zero(scratch.p, scratch.n);   // all of it, also what haller_wipe did not mark
     secure_zero(memo.p, memo.n);

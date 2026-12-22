@@ -77,6 +77,8 @@ void hw_merge_space(const float *lp, int classes, int frames, float *out);
  */
 void hw_combine_forms(const float *full, const float *shortf, int n, float penalty, int abbreviations, float *out,
                       float *lead);
+void hw_combine_raw_forms(const float *raw, const int32_t *abbreviable, int abbreviated, int n, float penalty,
+                          int abbreviations, float *out, float *lead);
 
 /*
  * Probabilities of the numbers 1 to count (out, doubles) on the outputs lp

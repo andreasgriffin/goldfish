@@ -7,6 +7,7 @@ the 2x camera-band capture and restartable grayscale JPEG.
 import re
 import shutil
 import subprocess
+import statistics
 
 import pytest
 from PIL import Image, ImageDraw
@@ -51,10 +52,19 @@ def test_haller_reads_the_demo_page(hdev):
 
 
 def test_haller_reads_with_ui_scratch(tmp_path, monkeypatch, capfd):
-    """The larger memo and row cache change only the work, never the reading or JPEG."""
+    """The larger memo and row cache preserve recognition and JPEG, with repeatable timing reports."""
     monkeypatch.setattr(device, "BINARY", HALLER_BINARY)
-    reports = []
-    for min_band, preview_memo in ((True, False), (False, False), (False, True)):
+    # Two samples per mode, interleaved to reduce order/warm-up bias.
+    modes = (
+        ("minimum", True, False),
+        ("adaptive", False, False),
+        ("baseline", False, True),
+        ("baseline", False, True),
+        ("adaptive", False, False),
+        ("minimum", True, False),
+    )
+    reports = {name: [] for name in ("minimum", "adaptive", "baseline")}
+    for mode, min_band, preview_memo in modes:
         env = {"SIM_HALLER_UI_SCRATCH": "1"}
         if min_band:
             env["SIM_HALLER_MIN_BAND"] = "1"
@@ -72,24 +82,58 @@ def test_haller_reads_with_ui_scratch(tmp_path, monkeypatch, capfd):
         finally:
             d.close()
         log = capfd.readouterr().err
-        result = re.search(r"result ([0-9a-f]+) memo (\d+)/(\d+).*parallel jobs (\d+) reader runs (\d+) columns (\d+)", log)
+        result = re.search(r"result ([0-9a-f]+) read (\d+) memo (\d+)/(\d+).*parallel jobs (\d+) reader runs (\d+) columns (\d+)", log)
         cache = re.search(r"band (\d+) rows decoded (\d+); scratch UI", log)
-        assert result and cache, log
+        stages = re.search(r"reader stages load/find/closer/lines/numbers/order/words/reread/fingerprint/code "
+                           r"(\d+)/(\d+)/(\d+)/(\d+)/(\d+)/(\d+)/(\d+)/(\d+)/(\d+)/(\d+)", log)
+        profile = re.search(r"profile milliseconds find/layout (\d+) words (\d+) verify (\d+) JPEG (\d+)", log)
+        assert result and cache and stages and profile, log
         assert "JPEG preserved 1" in log, log
-        assert int(result.group(4)) > 0 and int(result.group(5)) > 0, log
-        reports.append((result.group(1), int(cache.group(1)), int(cache.group(2)),
-                        int(result.group(3)), int(result.group(5)), int(result.group(6))))
-    minimum, adaptive, baseline = reports
-    assert minimum[0] == adaptive[0] == baseline[0], reports  # identical whole recognition result
-    assert minimum[1] == 16 * 480 and adaptive[1] > minimum[1], reports
-    assert adaptive[2] < minimum[2], reports
-    assert adaptive[1] == baseline[1], reports
-    assert adaptive[3] > baseline[3], reports  # no smaller row cache, larger neural memo
+        assert int(result.group(5)) > 0 and int(result.group(6)) > 0, log
+        reports[mode].append({
+            "hash": result.group(1),
+            "read_ms": int(result.group(2)),
+            "memo_used": int(result.group(3)),
+            "memo_capacity": int(result.group(4)),
+            "band_bytes": int(cache.group(1)),
+            "rows_decoded": int(cache.group(2)),
+            "reader_runs": int(result.group(6)),
+            "reader_columns": int(result.group(7)),
+            "stages": tuple(int(stages.group(i)) for i in range(1, 11)),
+            "phases": tuple(int(profile.group(i)) for i in range(1, 5)),
+        })
+
+    all_reports = [r for mode in reports.values() for r in mode]
+    assert len(all_reports) == 6
+    assert len({r["hash"] for r in all_reports}) == 1, all_reports  # byte-identical recognition result
+
+    minimum, adaptive, baseline = (reports[name] for name in ("minimum", "adaptive", "baseline"))
+    assert all(r["band_bytes"] == 16 * 480 for r in minimum), minimum
+    assert all(r["band_bytes"] > 16 * 480 for r in adaptive), adaptive
+    assert all(r["band_bytes"] == b["band_bytes"] for r, b in zip(adaptive, baseline)), (adaptive, baseline)
+    assert statistics.median(r["rows_decoded"] for r in adaptive) < statistics.median(
+        r["rows_decoded"] for r in minimum
+    )
+    assert statistics.median(r["memo_capacity"] for r in adaptive) > statistics.median(
+        r["memo_capacity"] for r in baseline
+    )
+    # This sample has no checksum-driven rereads; require no inference-work regression, not an impossible
+    # strict reduction. Other pages must exercise the reread scheduler before a speedup can be claimed.
+    assert max(r["reader_runs"] for r in adaptive) <= max(r["reader_runs"] for r in baseline), (adaptive, baseline)
+    assert max(r["reader_columns"] for r in adaptive) <= max(r["reader_columns"] for r in baseline), (adaptive, baseline)
+
     with capfd.disabled():
-        print("JPEG rows decoded (minimum vs adaptive cache):", minimum[2], adaptive[2])
-        print("Neural memo bytes (preview vs expanded):", baseline[3], adaptive[3])
-        print("Actual reader runs (preview vs expanded):", baseline[4], adaptive[4])
-        print("Reader columns (preview vs expanded):", baseline[5], adaptive[5])
+        for name in ("minimum", "adaptive", "baseline"):
+            values = reports[name]
+            total = [r["read_ms"] for r in values]
+            phases = [r["phases"] for r in values]
+            print(f"{name}: read ms median/range {statistics.median(total):.0f}/"
+                  f"{min(total)}-{max(total)}; memo capacity median "
+                  f"{statistics.median(r['memo_capacity'] for r in values):.0f} bytes")
+            print(f"{name}: phase ms medians find/words/verify/JPEG "
+                  f"{tuple(int(statistics.median(p[i] for p in phases)) for i in range(4))}; "
+                  f"reader runs/columns {tuple((r['reader_runs'], r['reader_columns']) for r in values)}")
+            print(f"{name}: stage reader counts {tuple(r['stages'] for r in values)}")
 
 
 def test_haller_rejects_repeated_strokes(hdev, tmp_path):

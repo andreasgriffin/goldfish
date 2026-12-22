@@ -167,12 +167,9 @@ typedef struct {
     int w, h;
     const uint8_t *pixels;        /* copy of the crop */
     int ink_width;                /* 0: no ink found (no outputs) */
-    uint8_t *ink;                 /* HW_INPUT_HEIGHT x ink_width */
     int frames;
     float *log_probs;             /* classes x frames, the outputs of the reader */
     float *scores;                /* scores of the dictionary words on log_probs, NULL until asked */
-    float *raw_full, *raw_short;  /* scores of the full and abbreviated forms of a word crop, the digits before the
-                                     word paying prefix_cost; NULL until asked */
 } hw_line_memo;
 
 /* memos of word crops a reading keeps (the cache of the reader outputs); a board build sets a smaller table */
@@ -861,8 +858,8 @@ int hw_det_code_link(hw_ctx *ctx, hw_maps *m);
 /* hw_card_of on the cards of the detection */
 int hw_det_card_of(const hw_det *d, double x, double y, double shrink);
 
-/* The memo of the crops: the key of a crop (FNV-1a of its size and pixels), its entry if read already, else NULL.
-   Also used by the fuzzing targets (tools/hw_inject.c). */
+/* The memo of the crops: the key of a crop (FNV-1a of its size and pixels). Entries with pixels are checked by
+   memcmp; entries without a pixel copy are matched by the 64-bit hash and dimensions. Also used by fuzzing targets. */
 uint64_t hw_crop_hash(const uint8_t *p, int w, int h);
 hw_line_memo *hw_memo_find(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t hash);
 

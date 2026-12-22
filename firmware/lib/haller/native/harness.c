@@ -764,6 +764,27 @@ void hw_combine_forms(const float *full, const float *shortf, int n, float penal
     }
 }
 
+/* Same combination for the decoder's compact output: n full scores followed by the abbreviated scores and their
+   word indices. This avoids materializing a second n-word array in the crop memo. */
+void hw_combine_raw_forms(const float *raw, const int32_t *abbreviable, int abbreviated, int n, float penalty,
+                          int abbreviations, float *out, float *lead)
+{
+    for (int i = 0; i < n; i++) {
+        out[i] = raw[i];
+        lead[i] = -__builtin_inf();
+    }
+    if (abbreviations)
+        for (int k = 0; k < abbreviated; k++) {
+            const int i = abbreviable[k];
+            const float short_score = raw[n + k];
+            if (hw_is_finite(short_score)) {
+                const float penalized = short_score - penalty;
+                lead[i] = penalized - raw[i];
+                out[i] = hw_logaddexpf_np(raw[i], penalized);
+            }
+        }
+}
+
 /* p: exp in float64 of the outputs with the space merged into the blank (hw_merge_space), HW_NUM_CLASSES x frames */
 static void merged_probabilities(const float *lp, int classes, int frames, double *p)
 {

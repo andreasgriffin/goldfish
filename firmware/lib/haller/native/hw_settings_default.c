@@ -279,9 +279,9 @@ const hw_settings hw_settings_default = {
     /* ---------- reading of the words */
     /* readings kept per word (the following ones are negligible) */
     .candidates = 30,
-    /* While the seed is not valid, at most MAX_REREADS words, least probable first, are read again on their other
-     * crop variants; both readings are combined, a word missing from one of them getting FUSION_FLOOR there. 8 with
-     * the multitask reader, chosen on the tuning pages only (4 with the two networks of Haller-1) */
+    /* While the seed is not valid, at most MAX_REREADS words are read again on their other crops. The next
+     * word is the one whose candidate selected by the current checksum analysis has the least posterior support;
+     * priorities are recomputed after every fusion. A word missing from one crop gets FUSION_FLOOR there. */
     .max_rereads = 8,
     .fusion_floor = -9.210340371976182,
     /* Word scores of the reader are divided by a temperature so that they are calibrated log-likelihoods for

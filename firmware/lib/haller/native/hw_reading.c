@@ -94,26 +94,19 @@ static int is_plausible(const hw_ctx *ctx, const hw_analysis *a)
 
 /* ---------- reading of one crop ---------- */
 
-/* scores of the full and abbreviated forms of every word for the outputs of a memo entry (the space merged into the
-   blank unless space_grammar, digits and space paying prefix_cost), kept in it: 0, 1 if the memo is exhausted
-   (nothing kept), HW_FAIL on error */
-static int word_raw(hw_ctx *ctx, hw_line_memo *m)
+/* Raw dictionary scores for one crop. They are temporary: the memo keeps the expensive network log-probabilities,
+   not two 2,048-word score arrays. The caller's scratch arena retains raw and releases the decoder work afterwards. */
+static int word_raw(hw_ctx *ctx, hw_line_memo *m, hw_arena *a, float **out)
 {
-    if (m->raw_full)
-        return 0;
     const hw_engine *e = ctx->e;
     const hw_settings *s = ctx->s;
     const int n = e->words, frames = m->frames;
-    hw_arena a = hw_scratch(ctx);
-    float *raw = hw_take(&a, (size_t)(n + e->abbreviated) * sizeof(float));
-    float *lp = hw_take(&a, (size_t)e->classes * frames * sizeof(float));
-    void *work = hw_take(&a, hw_decoder_work_size(e->trie) + 8);
-    if (a.failed)
+    float *raw = hw_take(a, (size_t)(n + e->abbreviated) * sizeof(float));
+    uint8_t *keep = a->next;
+    float *lp = hw_take(a, (size_t)e->classes * frames * sizeof(float));
+    void *work = hw_take(a, hw_decoder_work_size(e->trie) + 8);
+    if (a->failed)
         return HW_FAIL;
-    /* the two arrays kept in the memo entry; the memo full: emptied by the caller, then the crop again */
-    float *full = hw_take(&ctx->arena, (size_t)n * sizeof(float)), *shortf = hw_take(&ctx->arena, (size_t)n * sizeof(float));
-    if (!full || !shortf)
-        return 1;
     int classes = e->classes;
     const float *in = m->log_probs;
     if (!s->space_grammar && classes != HW_NUM_CLASSES) {
@@ -138,13 +131,8 @@ static int word_raw(hw_ctx *ctx, hw_line_memo *m)
         hw_word_scores(e->trie, in, frames, e->beam, work, raw);
     else
         hw_word_scores_classes(e->trie, in, classes, frames, e->beam, work, raw);
-    memcpy(full, raw, (size_t)n * sizeof(float));
-    for (int i = 0; i < n; i++)
-        shortf[i] = -__builtin_inff();
-    for (int k = 0; k < e->abbreviated; k++)
-        shortf[e->abbreviable[k]] = raw[n + k];
-    m->raw_full = full;
-    m->raw_short = shortf;
+    hw_rewind(a, keep);   /* raw remains; the merged outputs and decoder workspace are reusable */
+    *out = raw;
     return 0;
 }
 
@@ -209,63 +197,27 @@ static int read_word(hw_ctx *ctx, const hw_layout *l, int k, int variant, double
         return 0;
     }
     out->ink = 1;
-    int raw = word_raw(ctx, m);
-    if (raw == 1) {
-        /* the memo is a cache: emptied when exhausted, then the crop again */
-        hw_ctx_clear(ctx);
-#ifdef HW_RECUT_CROPS
-        uint8_t *px;
-        if (hw_recut(ctx, &image, &px))
-            return HW_FAIL;
-        const int got = hw_line_outputs(ctx, px, image.w, image.h, 0, &m);
-        hw_recut_done(ctx, &image, px);
-        if (got <= 0)
-            return HW_FAIL;
-#else
-        if (hw_line_outputs(ctx, image.pixels, image.w, image.h, 0, &m) <= 0)
-            return HW_FAIL;
-#endif
-        raw = word_raw(ctx, m);
-        if (raw == 1) {
-            /* the crop and the arrays do not fit the empty memo together: the entry without its pixels */
-            hw_ctx_clear(ctx);
-            ctx->memo_bare = 1;
-#ifdef HW_RECUT_CROPS
-            if (hw_recut(ctx, &image, &px)) {
-                ctx->memo_bare = 0;
-                return HW_FAIL;
-            }
-            const int again = hw_line_outputs(ctx, px, image.w, image.h, 0, &m);
-            hw_recut_done(ctx, &image, px);
-#else
-            const int again = hw_line_outputs(ctx, image.pixels, image.w, image.h, 0, &m);
-#endif
-            ctx->memo_bare = 0;
-            if (again <= 0)
-                return HW_FAIL;
-            raw = word_raw(ctx, m);
-        }
-    }
-    if (raw)
-        return HW_FAIL;
     const int n = e->words;
     hw_arena a = hw_scratch(ctx);
+    float *raw;
+    if (word_raw(ctx, m, &a, &raw))
+        return HW_FAIL;
     float *model = hw_take(&a, (size_t)n * sizeof(float)), *lead = hw_take(&a, (size_t)n * sizeof(float));
     ranked *r = hw_take(&a, (size_t)n * sizeof(ranked)), *tmp = hw_take(&a, (size_t)n * sizeof(ranked));
     float *merged = hw_take(&a, (size_t)HW_NUM_CLASSES * m->frames * sizeof(float));
     float *work = hw_take(&a, (size_t)(m->frames + 1) * sizeof(float));
     if (a.failed)
         return HW_FAIL;
-    hw_combine_forms(m->raw_full, m->raw_short, n, (float)penalty, s->abbreviations, model, lead);
     /* evidence of an abbreviation: best abbreviated form less best full word (float32) */
-    float best_full = m->raw_full[0], best_short = m->raw_short[0];
-    for (int i = 1; i < n; i++) {
-        if (m->raw_full[i] > best_full)
-            best_full = m->raw_full[i];
-        if (m->raw_short[i] > best_short)
-            best_short = m->raw_short[i];
-    }
+    float best_full = raw[0], best_short = -__builtin_inff();
+    for (int i = 1; i < n; i++)
+        if (raw[i] > best_full)
+            best_full = raw[i];
+    for (int j = 0; j < e->abbreviated; j++)
+        if (raw[n + j] > best_short)
+            best_short = raw[n + j];
     *evidence = (double)(best_short - best_full);
+    hw_combine_raw_forms(raw, e->abbreviable, e->abbreviated, n, (float)penalty, s->abbreviations, model, lead);
     const float temperature = (float)s->temperature;
     for (int i = 0; i < n; i++)
         r[i].score = model[i] / temperature, r[i].index = i;
@@ -576,24 +528,34 @@ static int read_layout(hw_ctx *ctx, const hw_layout *l, double min_seed_probabil
 #ifdef HW_LEAN_SEARCH
     uint8_t *reading_end = ctx->search.next;
 #endif
-    /* the least probable words read again on their other crops */
+    /* Re-read the word whose checksum-selected candidate has the least support. Re-rank after each fusion:
+       the best seed can change, so a static ordering by the top word's confidence wastes some rereads. */
     if (l->variants > 1) {
-        int least[64];
-        double tp[64];
-        for (int k = 0; k < count; k++) {
-            tp[k] = top_probability(ctx, &words[k]);
-            int at = k;
-            while (at > 0 && tp[least[at - 1]] > tp[k]) {
-                least[at] = least[at - 1];
-                at--;
-            }
-            least[at] = k;
-        }
+        int position[64];
+        uint8_t reread_done[64] = {0};
+        for (int p = 0; p < count; p++)
+            position[l->orders.order[0][p]] = p;
         const int rereads = s->max_rereads < count ? s->max_rereads : count;
         for (int i = 0; i < rereads; i++) {
             if (reading.analysis.status == 2)
                 break;
-            const int k = least[i];
+            int k = -1;
+            double least = 0, least_top = 0;
+            for (int j = 0; j < count; j++) {
+                if (reread_done[j])
+                    continue;
+                const double top = top_probability(ctx, &words[j]);
+                const int32_t selected = reading.analysis.mnemonic
+                                             ? reading.analysis.mnemonic[position[j]]
+                                             : words[j].word[0];
+                const int at = find_word(words[j].word, words[j].n, selected);
+                const double support = at < 0 ? 0.0 : top * hw_exp(words[j].score[at] - words[j].score[0]);
+                if (k < 0 || support < least || (support == least && top < least_top))
+                    k = j, least = support, least_top = top;
+            }
+            if (k < 0)
+                break;
+            reread_done[k] = 1;
             stage_word(ctx, "reread", i + 1, rereads);
             hw_word_reading best, other;
             int have = 0;
@@ -674,10 +636,27 @@ static int read_layout(hw_ctx *ctx, const hw_layout *l, double min_seed_probabil
 #ifdef HW_LEAN_SEARCH
     ctx->analysis_keep = 0;   /* the pool made: no later step reads an analysis state */
 #endif
-    int any = 0;
-    for (int o = 1; o < l->orders.n; o++)
-        any |= readings[o].analysis.status != 0;
-    if (any) {
+    /* Number OCR only resolves an ambiguity between surviving seed orders. A unique valid checksum result
+       wins without line-number OCR; if only one order is plausible, numbers cannot change the selected order. */
+    int plausible_orders = 0, valid_orders = 0, valid_order = -1;
+    for (int o = 0; o < l->orders.n; o++) {
+        plausible_orders += readings[o].analysis.status != 0;
+        if (readings[o].analysis.status == 2)
+            valid_orders++, valid_order = o;
+    }
+    if (valid_orders == 1) {
+        *out = readings[valid_order];
+        in_order(words, out);
+#ifndef HW_LEAN_SEARCH
+        if (!out->analysis.state
+            && hw_analyze(ctx, out->words, count, out->doubtful, out->min_seed_probability, &out->analysis))
+            return HW_FAIL;
+#endif
+        if (plausible && is_plausible(ctx, &out->analysis) && plausible->n < HW_PLAUSIBLE)
+            plausible->seed[plausible->n++] = out->analysis.mnemonic;
+        return 0;
+    }
+    if (plausible_orders > 1) {
         stage_word(ctx, "order", -1, -1);
         const int o = numbered_order(ctx, l);
         if (o == -2)

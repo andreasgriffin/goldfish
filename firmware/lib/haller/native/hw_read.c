@@ -288,14 +288,15 @@ hw_line_memo *hw_memo_find(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uin
     const size_t n = (size_t)w * (size_t)h;
     for (int i = 0; i < ctx->memos; i++) {
         hw_line_memo *m = &ctx->memo[i];
-        if (m->pixels && m->hash == hash && m->w == w && m->h == h && !memcmp(m->pixels, pixels, n))
+        if (m->hash == hash && m->w == w && m->h == h
+            && (!m->pixels || !memcmp(m->pixels, pixels, n)))
             return m;
     }
     return NULL;
 }
 
-/* a new entry of the memo for the crop; copy 0: the pixels are not copied and the entry is never found again (an
-   entry too large for the empty memo: read without being kept, its outputs valid as those of any entry) */
+/* a new entry of the memo for the crop; copy 0: pixels are not copied, but the entry remains findable by its
+   64-bit crop hash and dimensions (an entry too large for the empty memo can still serve later reads of that crop) */
 static int new_memo(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t hash, int copy, hw_line_memo **out)
 {
     const hw_engine *e = ctx->e;
@@ -319,8 +320,8 @@ static int new_memo(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t h
 #ifdef HW_MEMORY_STATS
     fprintf(stderr, "WORDWORK %d %d %zu\n", w, h, wsize);
 #endif
-    void *work = hw_take(&a, wsize);
     uint8_t *ink = hw_take(&a, (size_t)e->word.input_height * e->word.max_input_width);
+    void *work = hw_take(&a, wsize);
     if (a.failed)
         return -1;
     int box[4];
@@ -331,24 +332,23 @@ static int new_memo(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t h
         return -1;   /* (an engine without a reader: the fuzzing targets give the outputs, tools/hw_inject.c) */
     if (width > 0) {
         m.ink_width = width;
-        m.ink = hw_take(&ctx->arena, (size_t)e->word.input_height * width);
         const int frames = width / 4 > 1 ? width / 4 : 1;
         m.log_probs = hw_take(&ctx->arena, (size_t)e->classes * frames * sizeof(float));
-        if (!m.ink || !m.log_probs)
+        if (!m.log_probs)
             return -1;
-        memcpy(m.ink, ink, (size_t)e->word.input_height * width);
-        /* the log-probabilities of the reader */
-        hw_arena b = hw_scratch(ctx);
+        /* The ink map is needed only as input to this inference. Keep it in scratch, then reuse the word-locator's
+           workspace for the network workspace; the memo needs only the resulting log-probabilities. */
+        hw_rewind(&a, ink + (size_t)e->word.input_height * width);
 #if defined(HW_DETECTOR_ORIENT) && defined(HW8_BENCH)
         /* board bench build: the scratch part holds the work of the int8 reader, as on the board; the reader of the
            bench (int8 or int16) runs in its own buffer */
         static void *own;   /* bench only: kept between calls, grown when needed */
         static size_t own_size;
         const size_t nsize = hw8_bench_reader_work(width) + 8;
-        void *nwork = hw_take(&b, nsize);
+        void *nwork = hw_take(&a, nsize);
 #ifdef HW8_IN_PLACE
         /* a device build: the int8 reader runs in that work (0: no int8 reader, the engine's own below) */
-        m.frames = nwork ? hw8_bench_reader_logits(m.ink, width, m.log_probs, nwork, nsize) : -1;
+        m.frames = nwork ? hw8_bench_reader_logits(ink, width, m.log_probs, nwork, nsize) : -1;
         if (m.frames < 0)
             return -1;
         if (m.frames == 0) {
@@ -361,15 +361,15 @@ static int new_memo(hw_ctx *ctx, const uint8_t *pixels, int w, int h, uint64_t h
         }
         if (!nwork || !own)
             return -1;
-        m.frames = hw_network_logits(e->net, m.ink, width, own, m.log_probs);
+        m.frames = hw_network_logits(e->net, ink, width, own, m.log_probs);
 #ifdef HW8_IN_PLACE
         }
 #endif
 #else
-        void *nwork = hw_take(&b, hw_network_work_size(e->net, width) + 8);
+        void *nwork = hw_take(&a, hw_network_work_size(e->net, width) + 8);
         if (!nwork)
             return -1;
-        m.frames = hw_network_logits(e->net, m.ink, width, nwork, m.log_probs);
+        m.frames = hw_network_logits(e->net, ink, width, nwork, m.log_probs);
 #endif
         if (m.frames != frames)
             return -1;
@@ -394,8 +394,8 @@ int hw_line_outputs(hw_ctx *ctx, const uint8_t *pixels, int w, int h, int scores
     const uint64_t hash = hw_crop_hash(pixels, w, h);
     hw_line_memo *m = hw_memo_find(ctx, pixels, w, h, hash);
     if (!m && new_memo(ctx, pixels, w, h, hash, !ctx->memo_bare, &m)) {
-        /* the memo is a cache: emptied when the memory is exhausted, then the crop again; an entry larger than the
-           empty memo is read without its pixels kept (never found again) */
+        /* the memo is a cache: emptied when memory is exhausted, then the crop is read again. If its pixels do not
+           fit, keep the outputs as a bare entry; later requests can still find it by hash and dimensions. */
         hw_ctx_clear(ctx);
         if (new_memo(ctx, pixels, w, h, hash, 1, &m)) {
             hw_ctx_clear(ctx);

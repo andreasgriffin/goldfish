@@ -3080,11 +3080,11 @@ static void haller_page_tick() {
     if (err != HALLER_ERR_ARGUMENT) {   // for the reports: what the reading used of each block, and its result
         uint32_t hash = 2166136261u;
         for (size_t j = 0; r && j < sizeof(*r); j++) hash = (hash ^ ((const uint8_t *)r)[j]) * 16777619u;
-        fprintf(stderr, "haller: error %d status %d words %d fingerprint %d '%s' code %d result %08x memo %zu/%zu "
+        fprintf(stderr, "haller: error %d status %d words %d fingerprint %d '%s' code %d result %08x read %u memo %zu/%zu "
                 "scratch %zu/%zu search %zu/%zu model/context %zu parallel jobs %u reader runs %u columns %u\n",
                 err, err == HALLER_OK ? (int)r->status : -1, err == HALLER_OK ? r->count : 0,
                 err == HALLER_OK ? (int)r->fingerprint : -1, err == HALLER_OK ? r->fingerprint_text : "",
-                err == HALLER_OK ? (int)r->check_code : -1, hash, use.memo, use.memo_n, use.scratch, use.scratch_n,
+                err == HALLER_OK ? (int)r->check_code : -1, hash, (unsigned)(lv_tick_get() - read_started), use.memo, use.memo_n, use.scratch, use.scratch_n,
                 use.search, use.search_n, small_n, use.parallel_jobs, use.reader_runs, use.reader_columns);
         fprintf(stderr, "haller: picture %s %dx%d jpeg %zu q%d band %zu rows decoded %ld; scratch %s; LVGL pool free %zu, largest %zu\n",
                 pic.rows ? "jpeg" : "whole", pic.w, pic.h, pic.rows ? hl_jpeg_n : (size_t)0, hl_jpeg_q, pic.band.n,
